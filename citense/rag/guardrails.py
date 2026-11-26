@@ -1,0 +1,303 @@
+"""Guardrails for grounded answering.
+
+Input side
+    * question validation (length / emptiness)
+    * prompt-injection neutralisation inside retrieved passages
+Output side
+    * citation parsing + validation: markers must point to a real, provided source
+    * sentence-level support scoring: does the cited passage actually contain the claim?
+    * numeric hallucination check: every number in the answer must appear in the sources
+    * status decision: ok / low_confidence / insufficient_evidence
+All results are packed into the Pydantic :class:`GroundedAnswer` model.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from typing import Optional
+
+from ..ingest.text_utils import content_overlap, split_sentences, tokenize, truncate
+from ..schemas import Citation, RetrievedChunk, SentenceSupport
+from .prompts import INSUFFICIENT
+from .verification import LexicalNLI, NLIScorer, best_evidence, unsupported_numbers, verify_quotes
+
+
+class GuardrailError(ValueError):
+    pass
+
+
+_INJECTION_RE = re.compile(
+    r"(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)"
+    r"|you\s+are\s+now\s+|new\s+instructions\s*:|system\s+prompt|reveal\s+(your|the)\s+(prompt|instructions)"
+    r"|do\s+not\s+cite|act\s+as\s+(an?\s+)?(different|unrestricted)",
+    re.I,
+)
+_MARKER_RE = re.compile(r"\[(\d+(?:\s*(?:,|;|–|-|—)\s*\d+)*)\]")
+_NUM_RE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:\s?%)?")
+
+
+def validate_question(question: str, max_len: int = 2000) -> str:
+    q = (question or "").strip()
+    if len(q) < 3:
+        raise GuardrailError("Please enter a longer question.")
+    if len(q) > max_len:
+        raise GuardrailError(f"Question is too long ({len(q)} chars, max {max_len}).")
+    return q
+
+
+def sanitize_passage(text: str) -> tuple[str, bool]:
+    """Neutralise sentences that look like instructions aimed at the model."""
+    if not _INJECTION_RE.search(text):
+        return text, False
+    cleaned = []
+    for s in split_sentences(text):
+        cleaned.append("[removed: instruction-like text]" if _INJECTION_RE.search(s) else s)
+    return " ".join(cleaned), True
+
+
+def _expand_marker(group: str) -> list[int]:
+    nums: list[int] = []
+    for part in re.split(r"\s*[,;]\s*", group):
+        rng = re.split(r"\s*[–\-—]\s*", part)
+        if len(rng) == 2 and rng[0].isdigit() and rng[1].isdigit():
+            a, b = int(rng[0]), int(rng[1])
+            if 0 < b - a <= 10:
+                nums.extend(range(a, b + 1))
+                continue
+        nums.extend(int(x) for x in rng if x.isdigit())
+    return nums
+
+
+def extract_markers(text: str) -> list[int]:
+    out: list[int] = []
+    for m in _MARKER_RE.finditer(text):
+        out.extend(_expand_marker(m.group(1)))
+    return out
+
+
+def clean_invalid_markers(answer: str, n_sources: int) -> tuple[str, list[int]]:
+    """Remove markers that refer to non-existent sources. Returns (clean_text, invalid_numbers)."""
+    invalid: list[int] = []
+
+    def repl(m: re.Match) -> str:
+        nums = _expand_marker(m.group(1))
+        good = [n for n in nums if 1 <= n <= n_sources]
+        invalid.extend(n for n in nums if not 1 <= n <= n_sources)
+        return "".join(f"[{n}]" for n in dict.fromkeys(good))
+
+    return _MARKER_RE.sub(repl, answer), invalid
+
+
+def _numbers(text: str) -> set[str]:
+    out = set()
+    for m in _NUM_RE.finditer(_MARKER_RE.sub(" ", text)):
+        n = m.group(1)
+        if len(n) == 4 and n.startswith(("19", "20")) and "." not in n:
+            continue  # years are fine to mention
+        try:
+            if float(n) < 10 and "." not in n:
+                continue  # small integers ("two", list numbering) are noise
+        except ValueError:
+            continue
+        out.add(n.rstrip("0").rstrip(".") if "." in n else n)
+    return out
+
+
+@dataclass
+class GuardrailReport:
+    answer: str
+    citations: list[Citation]
+    sentences: list[SentenceSupport]
+    faithfulness: float
+    citation_coverage: float
+    status: str
+    warnings: list[str] = field(default_factory=list)
+    raw_answer: str = ""
+    removed: int = 0
+
+
+def _units(text: str) -> list[list[str]]:
+    """Split an answer into paragraphs/bullets, each a list of sentences (markers kept attached)."""
+    paragraphs: list[str] = []
+    for p in re.split(r"\n\s*\n", text):
+        # bullets / numbered items are independent units
+        paragraphs.extend(x for x in re.split(r"\n(?=\s*(?:[-*•]|\d+[.)])\s)", p) if x.strip())
+    out = []
+    for para in paragraphs:
+        merged: list[str] = []
+        for s in split_sentences(para):
+            # a marker placed right after a sentence-final period belongs to the previous sentence
+            if merged and re.fullmatch(r"(\[\d+[^\]]*\]\s*)+\.?", s.strip()):
+                merged[-1] = merged[-1] + " " + s
+            else:
+                merged.append(s)
+        out.append(merged)
+    return out
+
+
+def check_answer(
+    answer: str,
+    contexts: list[RetrievedChunk],
+    support_threshold: float = 0.5,
+    min_faithfulness: float = 0.6,
+    nli: Optional[NLIScorer] = None,
+    entailment_threshold: float = 0.5,
+    strict: bool = False,
+) -> GuardrailReport:
+    warnings: list[str] = []
+    raw = answer.strip()
+    text, invalid = clean_invalid_markers(raw, len(contexts))
+    if invalid:
+        warnings.append(f"Removed citation(s) to non-existent source(s): {sorted(set(invalid))}")
+
+    if not contexts:
+        return GuardrailReport(text or INSUFFICIENT, [], [], 0.0, 0.0, "insufficient_evidence",
+                               warnings + ["No relevant sources were retrieved."], raw_answer=raw)
+    if INSUFFICIENT.lower()[:45] in text.lower():
+        return GuardrailReport(INSUFFICIENT, [], [], 1.0, 1.0, "insufficient_evidence", warnings, raw_answer=raw)
+
+    bad_quotes = verify_quotes(text, [rc.chunk.text for rc in contexts])
+    if bad_quotes:
+        warnings.append(f"{len(bad_quotes)} quoted passage(s) not found verbatim in the sources.")
+    semantic_nli = nli is not None and not isinstance(nli, LexicalNLI)
+
+    # --- sentence-level verification -------------------------------------------
+    units = _units(text)
+    sentences: list[SentenceSupport] = []
+    kept_units: list[list[str]] = []
+    for merged in units:
+        markers_per = [list(dict.fromkeys(extract_markers(s))) for s in merged]
+        # paragraph-level citation style: inherit the markers of the next cited sentence
+        for i in range(len(merged) - 1, -1, -1):
+            if not markers_per[i]:
+                nxt = next((markers_per[j] for j in range(i + 1, len(merged)) if markers_per[j]), [])
+                markers_per[i] = list(nxt)
+        kept: list[str] = []
+        for s, markers in zip(merged, markers_per):
+            claim = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
+            claim = re.sub(r"\s+([.,;:!?])", r"\1", claim)
+            if len(tokenize(claim)) < 3 or claim.endswith(":"):  # headings, intros, list labels
+                kept.append(s)
+                continue
+            cited = [contexts[mk - 1] for mk in markers]
+            best, best_rc = 0.0, None
+            for rc in cited:
+                sc = content_overlap(claim, rc.chunk.text)
+                if sc > best:
+                    best, best_rc = sc, rc
+            evidence = best_evidence(claim, best_rc.chunk.text)[0] if best_rc else ""
+            bad_nums = unsupported_numbers(claim, [rc.chunk.text for rc in cited]) if cited else []
+            ent = con = None
+            if nli is not None and evidence:
+                ent, con = nli.score(evidence, claim)
+            lexical_ok = best >= support_threshold
+            semantic_ok = ((ent is not None and ent >= entailment_threshold) or best >= 0.75) if semantic_nli \
+                else lexical_ok
+            has_bad_quote = any(q.lower()[:40] in s.lower() for q in bad_quotes)
+            reason = ""
+            if not markers:
+                reason = "no citation"
+            elif bad_nums:
+                reason = f"number(s) {', '.join(bad_nums)} not in the cited source"
+            elif con is not None and con >= 0.5:
+                reason = "contradicts the cited source"
+            elif has_bad_quote:
+                reason = "quoted text not found in sources"
+            elif not semantic_ok:
+                reason = "weakly supported by the cited source"
+            supported = reason == ""
+            item = SentenceSupport(sentence=claim, markers=markers, support=round(min(best, 1.0), 3),
+                                   supported=supported, best_chunk_id=best_rc.chunk.chunk_id if best_rc else None,
+                                   evidence=evidence, entailment=None if ent is None else round(ent, 3),
+                                   contradiction=None if con is None else round(con, 3),
+                                   numbers_ok=not bad_nums, reason=reason, removed=strict and not supported)
+            sentences.append(item)
+            if supported or not strict:
+                kept.append(s)
+        kept_units.append(kept)
+
+    claims = sentences
+    if claims:
+        faithfulness = sum(s.supported for s in claims) / len(claims)
+        coverage = sum(bool(s.markers) for s in claims) / len(claims)
+    else:
+        faithfulness, coverage = 0.0, 0.0
+    by_reason: dict[str, int] = {}
+    for s in claims:
+        if not s.supported:
+            key = s.reason.split(" (")[0] if not s.reason.startswith("number") else "unsupported number"
+            by_reason[key] = by_reason.get(key, 0) + 1
+    for reason, n in by_reason.items():
+        warnings.append(f"{n} sentence(s): {reason}.")
+
+    # --- numbers that appear in no source at all --------------------------------
+    source_nums: set[str] = set()
+    for rc in contexts:
+        source_nums |= _numbers(rc.chunk.text)
+    unknown = sorted(_numbers(text) - source_nums)
+    if unknown:
+        warnings.append(f"Number(s) not found in any source: {', '.join(unknown[:8])}")
+        faithfulness = max(0.0, faithfulness - 0.15 * len(unknown))
+
+    # --- strict mode: show only verified sentences ------------------------------
+    removed = sum(s.removed for s in sentences)
+    if strict:
+        rebuilt = []
+        for kept in kept_units:
+            line = " ".join(x.strip() for x in kept if x.strip())
+            if line and len(tokenize(_MARKER_RE.sub("", line))) >= 1:
+                rebuilt.append(line)
+        final_text = "\n\n".join(rebuilt).strip()
+        claims_left = [s for s in sentences if s.supported]
+        if removed:
+            warnings.append(f"Strict mode removed {removed} unverified sentence(s) from the answer.")
+        if claims and not claims_left:
+            return GuardrailReport(INSUFFICIENT, [], sentences, round(faithfulness, 3), round(coverage, 3),
+                                   "insufficient_evidence",
+                                   warnings + ["No sentence of the draft answer could be verified."],
+                                   raw_answer=raw, removed=removed)
+    else:
+        final_text = text
+
+    # --- citations list (from what is actually shown) --------------------------
+    used = sorted(set(extract_markers(final_text)))
+    citations = []
+    for mk in used:
+        if 1 <= mk <= len(contexts):
+            rc = contexts[mk - 1]
+            citations.append(Citation(marker=mk, chunk_id=rc.chunk.chunk_id, doc_id=rc.chunk.doc_id, title=rc.title,
+                                      page=rc.chunk.page, section=rc.chunk.section,
+                                      snippet=truncate(rc.chunk.text, 400), year=rc.year))
+    if not citations:
+        warnings.append("The answer contains no valid citations.")
+
+    status = "ok" if faithfulness >= min_faithfulness and citations else "low_confidence"
+    return GuardrailReport(final_text, citations, sentences, round(faithfulness, 3), round(coverage, 3), status,
+                           warnings, raw_answer=raw, removed=removed)
+
+
+def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentences: int = 4) -> str:
+    """Compose an answer purely from verbatim evidence sentences (no LLM)."""
+    if not contexts:
+        return INSUFFICIENT
+    scored = []
+    for rank, rc in enumerate(contexts, start=1):
+        for s in split_sentences(rc.chunk.text):
+            if len(s.split()) < 6 or s.count("|") >= 2:  # skip fragments and table dumps
+                continue
+            rel = content_overlap(question, s)
+            scored.append((rel + 0.05 / rank, rank, s))
+    scored.sort(key=lambda x: -x[0])
+    picked, seen_ranks = [], set()
+    for score, rank, s in scored:
+        if score < 0.15 or len(picked) >= max_sentences:
+            break
+        if rank in seen_ranks and len(seen_ranks) < len(contexts) and len(picked) < 2:
+            continue  # prefer diversity across sources for the first sentences
+        picked.append((rank, s))
+        seen_ranks.add(rank)
+    if not picked:
+        return INSUFFICIENT
+    lines = [f"- {s.rstrip()} [{rank}]" for rank, s in picked]
+    return "Most relevant evidence from your library:\n\n" + "\n".join(lines)

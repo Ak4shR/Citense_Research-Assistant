@@ -1,0 +1,12 @@
+[server]
+# The file watcher crashes on torch internals when sentence-transformers is loaded; not needed for users.
+fileWatcherType = "none"
+maxUploadSize = 200
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#257de0"
+base = "light"
+font = "sans serif"

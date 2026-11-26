@@ -1,0 +1,27 @@
+# ---- Core (required) ----
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4            # TF-IDF, NMF topic model, K-means, PCA, silhouette
+pydantic>=2.6
+pypdf>=4.0
+requests>=2.31
+python-dotenv>=1.0
+
+# ---- Retrieval + verification models ----
+sentence-transformers>=3.0   # bge-small embeddings, ms-marco cross-encoder reranker, NLI cross-encoder
+faiss-cpu>=1.8               # vector index
+
+# ---- LLM orchestration (Llama 3 via Ollama) ----
+langchain-core>=0.3          # LCEL generation chain
+langchain-ollama>=0.2        # ChatOllama (Llama 3)
+langchain-openai>=0.2        # optional OpenAI-compatible endpoints (vLLM, LM Studio, Groq…)
+langgraph>=0.2               # planner / retriever / writer / fact-checker agent graph
+
+# ---- App / dashboards ----
+streamlit>=1.40
+plotly>=5.20
+
+# ---- Testing ----
+pytest>=8.0
+reportlab>=4.0               # test fixtures + sample-PDF generator

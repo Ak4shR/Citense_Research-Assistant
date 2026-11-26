@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "citense"
+version = "1.0.0"
+description = "Citense - citation-grounded RAG and multi-agent literature reviews over academic papers (Llama 3, LangChain, LangGraph, hybrid FAISS/BM25, NLI verification)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+    "pydantic>=2.6",
+    "pypdf>=4.0",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# Full experience: neural embeddings, FAISS, cross-encoder reranking, UI.
+full = [
+    "sentence-transformers>=3.0",
+    "faiss-cpu>=1.8",
+    "streamlit>=1.40",
+    "plotly>=5.20",
+    "python-dotenv>=1.0",
+]
+# LLM orchestration: LangChain LCEL chain + LangGraph agents (Llama 3 via Ollama).
+agents = [
+    "langchain-core>=0.3",
+    "langchain-ollama>=0.2",
+    "langchain-openai>=0.2",
+    "langgraph>=0.2",
+]
+# Optional tracing / evaluation integrations.
+integrations = ["langsmith>=0.2", "ragas>=0.2", "datasets>=2.19"]
+dev = ["pytest>=8.0", "reportlab>=4.0"]
+
+[project.scripts]
+citense = "citense.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["citense*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

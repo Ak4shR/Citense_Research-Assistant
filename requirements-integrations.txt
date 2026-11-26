@@ -1,0 +1,5 @@
+# Optional extras: LangSmith tracing and RAGAS evaluation.
+# Install with:  pip install -r requirements-integrations.txt
+langsmith>=0.2
+ragas>=0.2
+datasets>=2.19
