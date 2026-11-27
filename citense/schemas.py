@@ -281,3 +281,67 @@ class LiteratureReview(BaseModel):
     backend: str = ""
     latency_ms: float = 0.0
     warnings: list[str] = Field(default_factory=list)
+
+
+# --------------------------------------------------------------------------- paper intelligence (agents)
+class PaperReport(BaseModel):
+    """Structured, citation-checked report on one paper (dashboard view)."""
+
+    doc_id: str
+    title: str
+    authors: list[str] = Field(default_factory=list)
+    year: Optional[int] = None
+    n_pages: int = 0
+    source: str = ""
+    sections: list[ReviewSection] = Field(default_factory=list)
+    references: list[Citation] = Field(default_factory=list)
+    extraction: Optional[PaperExtraction] = None
+    keywords: list[str] = Field(default_factory=list)
+    overall_faithfulness: float = Field(0.0, ge=0.0, le=1.0)
+    steps: list[AgentStep] = Field(default_factory=list)
+    backend: str = ""
+    latency_ms: float = 0.0
+    warnings: list[str] = Field(default_factory=list)
+    report_markdown: str = ""
+    created_at: str = Field(default_factory=utcnow)
+
+    def section(self, title: str) -> Optional[ReviewSection]:
+        return next((s for s in self.sections if s.title == title), None)
+
+
+class ComparisonCell(BaseModel):
+    doc_id: str
+    aspect: str
+    text: str = ""
+    citations: list[Citation] = Field(default_factory=list)
+    faithfulness: float = Field(0.0, ge=0.0, le=1.0)
+    status: Literal["verified", "not_reported"] = "not_reported"
+
+
+class PaperComparison(BaseModel):
+    """Side-by-side comparison of several papers produced by the comparison agents."""
+
+    doc_ids: list[str]
+    titles: dict[str, str] = Field(default_factory=dict)
+    years: dict[str, Optional[int]] = Field(default_factory=dict)
+    aspects: list[str] = Field(default_factory=list)
+    cells: list[ComparisonCell] = Field(default_factory=list)
+    summary: str = ""
+    similarities: list[str] = Field(default_factory=list)
+    differences: list[str] = Field(default_factory=list)
+    best_for: list[dict[str, str]] = Field(default_factory=list)
+    synthesis_source: str = "rules"
+    results: list[dict[str, Any]] = Field(default_factory=list)
+    datasets: dict[str, list[str]] = Field(default_factory=dict)
+    methods: dict[str, list[str]] = Field(default_factory=dict)
+    similarity: list[list[float]] = Field(default_factory=list)
+    overall_faithfulness: float = Field(0.0, ge=0.0, le=1.0)
+    steps: list[AgentStep] = Field(default_factory=list)
+    backend: str = ""
+    latency_ms: float = 0.0
+    warnings: list[str] = Field(default_factory=list)
+    report_markdown: str = ""
+    created_at: str = Field(default_factory=utcnow)
+
+    def cell(self, doc_id: str, aspect: str) -> Optional[ComparisonCell]:
+        return next((c for c in self.cells if c.doc_id == doc_id and c.aspect == aspect), None)

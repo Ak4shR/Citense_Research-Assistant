@@ -187,6 +187,7 @@ class Citense:
     def delete_document(self, doc_id: str) -> bool:
         fp = self.db.get_file_path(doc_id)
         ok = self.db.delete_document(doc_id)
+        self._report_path(doc_id).unlink(missing_ok=True)
         if fp:
             try:
                 Path(fp).unlink(missing_ok=True)
@@ -242,6 +243,42 @@ class Citense:
             slug = _re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")[:60] or "review"
             (out_dir / f"{_dt.now():%Y%m%d-%H%M%S}_{slug}.md").write_text(review.report_markdown, encoding="utf-8")
         return review
+
+    # ------------------------------------------------------------------ paper reports & comparisons (agents)
+    def _report_path(self, doc_id: str) -> Path:
+        safe = "".join(ch for ch in doc_id if ch.isalnum() or ch in "-_")[:80] or "paper"
+        return self.settings.workspace / "reports" / f"{safe}.json"
+
+    def cached_report(self, doc_id: str):
+        from .schemas import PaperReport
+
+        p = self._report_path(doc_id)
+        if p.exists():
+            try:
+                return PaperReport.model_validate_json(p.read_text(encoding="utf-8"))
+            except ValueError:
+                p.unlink(missing_ok=True)
+        return None
+
+    def paper_report(self, doc_id: str, refresh: bool = False, progress=None, max_rounds: int = 2):
+        """Structured, fact-checked report on one paper (cached on disk; ``refresh`` regenerates it)."""
+        from .agents.paper_intel import PaperReportAgents
+
+        if not refresh and (cached := self.cached_report(doc_id)) is not None:
+            return cached
+        report = PaperReportAgents(self, self.pipeline, max_rounds=max_rounds, use_llm_extraction=self.ai_connected,
+                                   progress=progress).run(doc_id)
+        p = self._report_path(doc_id)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(report.model_dump_json(), encoding="utf-8")
+        return report
+
+    def compare_papers(self, doc_ids: list[str], progress=None, max_rounds: int = 2):
+        """Side-by-side, fact-checked comparison of 2-6 papers by the comparison agents."""
+        from .agents.paper_intel import PaperComparisonAgents
+
+        return PaperComparisonAgents(self, self.pipeline, max_rounds=max_rounds,
+                                     use_llm_extraction=self.ai_connected, progress=progress).run(doc_ids)
 
     def list_reviews(self) -> list[Path]:
         d = self.settings.workspace / "reviews"

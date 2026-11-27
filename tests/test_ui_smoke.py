@@ -137,15 +137,32 @@ def test_ask_page_streaming_and_non_streaming(seeded):
     assert not st.errors
 
 
-def test_compare_page_extract_and_dashboards(seeded):
+def test_compare_page_runs_agents(seeded):
     st, run, app = seeded
-    assert run(PAGES["5_Compare"]) == "stopped"  # nothing extracted yet
-    st.pressed.add("Process new papers")
+    assert run(PAGES["5_Compare"]) == "stopped"  # nothing compared yet -> ready state
+    st.pressed.add("Compare papers")
     assert run(PAGES["5_Compare"]) == "done"
-    assert len(app.db.list_extractions()) == 8
-    st.choices.update({"Metric": "exact match", "chart_metric": "exact match"})
-    assert run(PAGES["5_Compare"]) == "done"
-    assert not st.errors
+    comps = st.session_state["comparisons"]
+    comp = next(iter(comps.values()))
+    assert len(comp.doc_ids) == 3 and len(comp.cells) == 18
+    assert any("cz-matrix" in str(v) for k, v in st.rendered if k == "markdown")
+    st.choices["Measure"] = comp.results[0]["metric"] if comp.results else None
+    assert run(PAGES["5_Compare"]) == "done"  # re-render from session cache
+    assert not st.errors, st.errors
+
+
+def test_paper_report_page_generates_and_caches(seeded):
+    st, run, app = seeded
+    assert run(PAGES["8_Paper_report"]) == "stopped"  # no report yet
+    st.pressed.add("Generate report")
+    assert run(PAGES["8_Paper_report"]) == "done"
+    doc_id = st.session_state["report_doc"]
+    assert app.cached_report(doc_id) is not None
+    assert any("cz-paperhead" in str(v) for k, v in st.rendered if k == "markdown")
+    st.rendered.clear()
+    assert run(PAGES["8_Paper_report"]) == "done"  # opens from cache without regenerating
+    assert any("Regenerate report" in str(v) or k == "markdown" for k, v in st.rendered)
+    assert not st.errors, st.errors
 
 
 def test_evaluate_page_flows(seeded):
@@ -229,3 +246,15 @@ def test_pages_with_real_streamlit_apptest(tmp_path, monkeypatch):
     for path in PAGES.values():
         page = AppTest.from_file(str(path), default_timeout=120).run()
         assert not page.exception, f"{path.name}: {page.exception}"
+
+
+def test_demo_mode_hides_destructive_actions(seeded, monkeypatch):
+    st, run, app = seeded
+    monkeypatch.setenv("CITENSE_DEMO_MODE", "1")
+    st.choices["Paper"] = app.documents()[0].doc_id
+    st.pressed.update({"Delete paper", "Rebuild search index", "Clear question history"})
+    n = len(app.documents())
+    assert run(PAGES["1_Library"]) == "done"
+    assert run(PAGES["7_Settings"]) == "done"
+    assert len(app.documents()) == n and "confirm_delete" not in st.session_state
+    assert not st.errors, st.errors

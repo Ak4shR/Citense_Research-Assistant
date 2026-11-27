@@ -17,35 +17,41 @@ from citense.config import load_settings  # noqa: E402
 from citense.schemas import GroundedAnswer  # noqa: E402
 
 # Validated categorical palette (fixed order - colour follows the entity, never its rank).
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-SEQUENTIAL = ["#eaf2fc", "#b7d3f5", "#7fb0ec", "#4a8fe3", "#257de0", "#1a5fae", "#10407a"]
+# Validated categorical palette for dark surfaces (CVD-safe, fixed order; papers keep their colour everywhere).
+PALETTE = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
+SEQUENTIAL = ["#0e1a33", "#13305e", "#1b4a8c", "#2370cd", "#338ced", "#6aabf1", "#b6d5f8"]
 
 STATUS_STYLE = {
-    "ok": ("verified", "Grounded", "#047857", "#ecfdf5"),
-    "low_confidence": ("warning", "Low confidence", "#b45309", "#fffbeb"),
-    "insufficient_evidence": ("search_off", "Insufficient evidence", "#475569", "#f1f5f9"),
-    "error": ("error", "Error", "#b91c1c", "#fef2f2"),
+    "ok": ("verified", "Verified", "#4ade80", "rgba(34,197,94,.12)"),
+    "low_confidence": ("warning", "Low confidence", "#fbbf24", "rgba(251,191,36,.12)"),
+    "insufficient_evidence": ("search_off", "Not enough evidence", "#94a3b8", "rgba(148,163,184,.12)"),
+    "error": ("error", "Error", "#f87171", "rgba(248,113,113,.12)"),
 }
 
-# Navigation: (script path relative to Home.py, label, material icon). Grouped like a product sidebar.
+# Navigation: (script path relative to Home.py, label, material icon).
 NAV = [
     ("Workspace", [("Home.py", "Overview", ":material/space_dashboard:"),
                    ("pages/1_Library.py", "Library", ":material/library_books:")]),
+    ("Analyse", [("pages/8_Paper_report.py", "Paper reports", ":material/summarize:"),
+                 ("pages/5_Compare.py", "Compare papers", ":material/compare:")]),
     ("Research", [("pages/2_Ask.py", "Ask", ":material/forum:"),
-                  ("pages/3_Review.py", "Literature review", ":material/auto_stories:")]),
-    ("Explore", [("pages/4_Insights.py", "Insights", ":material/insights:"),
-                 ("pages/5_Compare.py", "Compare studies", ":material/compare_arrows:")]),
+                  ("pages/3_Review.py", "Literature review", ":material/auto_stories:"),
+                  ("pages/4_Insights.py", "Themes & trends", ":material/insights:")]),
     ("Account", [("pages/7_Settings.py", "Settings", ":material/tune:")]),
 ]
 
-LOGO_SVG = (
-    '<svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<rect width="32" height="32" rx="9" fill="url(#czg)"/>'
-    '<path d="M9 10.5h9.5M9 15h14M9 19.5h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>'
-    '<circle cx="22.5" cy="20.5" r="3.2" stroke="#fff" stroke-width="2"/>'
-    '<defs><linearGradient id="czg" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#6366f1"/>'
-    '<stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>'
-)
+LOGO_PATH = ROOT / "app" / "assets" / "logo.svg"
+FAVICON_PATH = ROOT / "app" / "assets" / "favicon.png"
+
+
+def _logo_svg(size: int = 32) -> str:
+    try:
+        svg = LOGO_PATH.read_text(encoding="utf-8")
+        svg = re.sub(r'width="\d+" height="\d+"', f'width="{size}" height="{size}"', svg, count=1)
+        return re.sub(r"<!--.*?-->", "", svg, flags=re.S)
+    except OSError:
+        return ""
+
 
 # Inline SVG icons (Lucide, ISC licence) - no icon font needed, so they render even offline.
 _ICON_PATHS = {
@@ -53,7 +59,7 @@ _ICON_PATHS = {
     "auto_stories": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     "insights": '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
     "compare_arrows": '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
-    "science": '<path d="M4.5 3h15"/><path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3"/><path d="M6 14h12"/>',
+    "report": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 15v2"/><path d="M12 11v6"/><path d="M17 7v10"/>',
     "lock": '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     "library_add": '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 7v6"/><path d="M9 10h6"/>',
     "inbox": '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
@@ -62,6 +68,13 @@ _ICON_PATHS = {
     "search_off": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/>',
     "error": '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
     "info": '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    "sparkles": '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+    "layers": '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+    "database": '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+    "chart": '<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="5" width="3" height="12"/>',
+    "alert": '<path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="10"/>',
+    "tag": '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>',
 }
 
 
@@ -73,117 +86,196 @@ def svg_icon(name: str, size: int = 20) -> str:
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
 :root {
-  --cz-ink:#0f172a; --cz-muted:#64748b; --cz-faint:#94a3b8; --cz-border:#e6e8ef; --cz-bg:#f6f7fb;
-  --cz-surface:#ffffff; --cz-accent:#4f46e5; --cz-accent-soft:#eef2ff;
-  --cz-radius:14px; --cz-shadow:0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.05);
+  --cz-bg:#070a13; --cz-ink:#eef1fa; --cz-text:#cfd5e6; --cz-muted:#8f9bb6; --cz-faint:#5f6b86;
+  --cz-glass:rgba(255,255,255,.035); --cz-glass-2:rgba(255,255,255,.06); --cz-border:rgba(148,163,184,.14);
+  --cz-border-2:rgba(148,163,184,.24); --cz-accent:#8b7cff; --cz-accent-2:#22d3ee; --cz-radius:16px;
+  --cz-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 12px 40px -18px rgba(0,0,0,.65);
+  --cz-grad:linear-gradient(135deg,#7c5cff 0%,#4f7dff 55%,#19c6e6 100%);
 }
 html, body, .stApp, button, input, textarea, select { font-family:'Inter', system-ui, -apple-system, sans-serif; }
-.stApp { background: var(--cz-bg); }
+.stApp { background: var(--cz-bg); color: var(--cz-text); }
+/* aurora background + faint grid, fixed behind everything */
+.stApp::before { content:""; position:fixed; inset:-20%; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(38% 32% at 18% 12%, rgba(124,92,255,.22), transparent 70%),
+    radial-gradient(34% 30% at 85% 8%, rgba(25,198,230,.16), transparent 70%),
+    radial-gradient(40% 36% at 70% 92%, rgba(79,125,255,.14), transparent 70%);
+  filter: blur(10px); animation: czAurora 24s ease-in-out infinite alternate; }
+.stApp::after { content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.35;
+  background-image: linear-gradient(rgba(148,163,184,.05) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(148,163,184,.05) 1px, transparent 1px);
+  background-size: 44px 44px; mask-image: radial-gradient(ellipse at 50% 0%, #000 30%, transparent 75%); }
+@keyframes czAurora { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(-3%,2%,0) scale(1.08); } }
+@keyframes czUp { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes czShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+[data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"] { background: transparent !important; position: relative; z-index: 1; }
 #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] { visibility:hidden; height:0; }
-[data-testid="stHeader"] { background: transparent; }
-.block-container { padding-top: 2.2rem; padding-bottom: 4rem; max-width: 1240px; }
-h1, h2, h3, h4 { color: var(--cz-ink); letter-spacing: -0.015em; }
-h3 { font-size: 1.12rem !important; font-weight: 650 !important; }
+.block-container { padding-top: 2rem; padding-bottom: 4rem; max-width: 1280px; }
+h1, h2, h3, h4, h5 { color: var(--cz-ink) !important; letter-spacing: -0.02em; }
+h3 { font-size: 1.1rem !important; font-weight: 650 !important; }
+p, li, label, .stMarkdown { color: var(--cz-text); }
+a { color: #a99bff; }
+hr { border-color: var(--cz-border) !important; }
 
 /* ---------- sidebar ---------- */
-[data-testid="stSidebar"] { background: linear-gradient(180deg,#0f172a 0%,#131c33 100%); border-right: 1px solid #1e293b; }
-[data-testid="stSidebar"] * { color: #cbd5e1; }
+[data-testid="stSidebar"] { background: rgba(8,11,22,.72) !important; backdrop-filter: blur(18px);
+  border-right: 1px solid var(--cz-border); }
+[data-testid="stSidebar"] * { color: #c9d1e6; }
 [data-testid="stSidebarNav"] { display:none; }
-.cz-brand { display:flex; align-items:center; gap:10px; padding: 4px 6px 14px; }
-.cz-brand b { color:#fff !important; font-size:1.18rem; letter-spacing:-.02em; }
-.cz-brand span { display:block; font-size:.72rem; color:#94a3b8 !important; margin-top:-2px; }
-.cz-navlabel { font-size:.68rem; text-transform:uppercase; letter-spacing:.09em; color:#64748b !important;
-  font-weight:600; margin: 14px 8px 4px; }
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] { border-radius:9px; padding: 5px 10px; margin: 1px 0; transition: background .15s; }
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover { background: rgba(148,163,184,.12); }
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p { color:#e2e8f0 !important; font-weight:500; font-size:.92rem; }
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { color:#a5b4fc !important; }
+.cz-brand { display:flex; align-items:center; gap:11px; padding: 2px 6px 14px; }
+.cz-brand b { font-size:1.22rem; font-weight:800; letter-spacing:-.03em;
+  background: linear-gradient(90deg,#ffffff,#cfc7ff 60%,#8be9fb); -webkit-background-clip:text; background-clip:text; color:transparent !important; }
+.cz-brand span { display:block; font-size:.72rem; color:#7f8aa6 !important; margin-top:-1px; }
+.cz-navlabel { font-size:.66rem; text-transform:uppercase; letter-spacing:.12em; color:#5f6b86 !important; font-weight:700; margin: 16px 8px 5px; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] { border-radius:10px; padding: 6px 10px; margin: 1px 0;
+  transition: background .2s, transform .2s; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover { background: rgba(139,124,255,.10); transform: translateX(2px); }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] p { color:#dfe4f3 !important; font-weight:500; font-size:.92rem; }
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { color:#9d90ff !important; }
 [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"],
-[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"] { background: rgba(99,102,241,.25) !important; }
-.cz-sidecard { margin-top: 22px; padding: 12px 14px; border-radius: 12px;
-  background: rgba(148,163,184,.08); border: 1px solid rgba(148,163,184,.14); font-size:.8rem; line-height:1.55; }
-.cz-sidecard b { color:#f1f5f9 !important; font-weight:600; }
-.cz-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:1px; }
-[data-testid="stSidebar"] hr { border-color:#1e293b; }
+[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"] {
+  background: linear-gradient(90deg, rgba(124,92,255,.28), rgba(79,125,255,.10)) !important;
+  box-shadow: inset 2px 0 0 #8b7cff; }
+.cz-sidecard { margin-top: 22px; padding: 12px 14px; border-radius: 14px; background: var(--cz-glass);
+  border: 1px solid var(--cz-border); font-size:.8rem; line-height:1.6; }
+.cz-sidecard b { color:#f1f4fb !important; font-weight:650; }
+.cz-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:7px; vertical-align:1px; box-shadow:0 0 10px currentColor; }
 
-/* ---------- page header ---------- */
-.cz-header { margin: 0 0 22px; }
-.cz-eyebrow { font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color: var(--cz-accent); margin-bottom:6px; }
-.cz-title { font-size: 1.9rem !important; font-weight: 700 !important; color: var(--cz-ink); letter-spacing:-.025em; line-height:1.15 !important; margin:0 !important; padding:0 !important; }
-.cz-subtitle { color: var(--cz-muted); font-size: .98rem; margin-top: 8px; max-width: 780px; line-height:1.55; }
+/* ---------- headers ---------- */
+.cz-header { margin: 0 0 22px; animation: czUp .5s ease both; }
+.cz-eyebrow { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.14em; color:#9d90ff; margin-bottom:8px; }
+.cz-title { font-size: 2.05rem !important; font-weight: 800 !important; letter-spacing:-.035em; line-height:1.12 !important;
+  margin:0 !important; padding:0 !important; background: linear-gradient(92deg,#ffffff 0%,#dcd6ff 55%,#9be9fb 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent !important; }
+.cz-subtitle { color: var(--cz-muted); font-size: .98rem; margin-top: 10px; max-width: 820px; line-height:1.6; }
+.cz-grad-text { background: var(--cz-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
 
-/* ---------- cards / tiles ---------- */
-.cz-card { background: var(--cz-surface); border:1px solid var(--cz-border); border-radius: var(--cz-radius);
-  padding: 18px 20px; box-shadow: var(--cz-shadow); min-height: 112px; margin-bottom: 12px; }
-.cz-card h4 { margin:0 0 4px; font-size:.98rem; font-weight:650; padding:0; }
-.cz-card p { margin:0; color: var(--cz-muted); font-size:.88rem; line-height:1.55; }
+/* ---------- glass cards ---------- */
+.cz-card, .cz-kpi, .cz-list, .cz-panel { background: var(--cz-glass); border:1px solid var(--cz-border);
+  border-radius: var(--cz-radius); box-shadow: var(--cz-shadow); backdrop-filter: blur(14px);
+  animation: czUp .55s ease both; transition: border-color .25s, transform .25s, box-shadow .25s; }
+.cz-card { padding: 18px 20px; min-height: 116px; margin-bottom: 14px; position: relative; overflow: hidden; }
+.cz-card:hover, .cz-kpi:hover, .cz-panel:hover { border-color: rgba(139,124,255,.38); transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgba(139,124,255,.10), 0 18px 50px -20px rgba(124,92,255,.45); }
+.cz-card::after { content:""; position:absolute; inset:0 0 auto 0; height:1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.18), transparent); }
+.cz-card h4 { margin:0 0 6px; font-size:1rem; font-weight:650; padding:0; color: var(--cz-ink); }
+.cz-card p { margin:0; color: var(--cz-muted); font-size:.89rem; line-height:1.6; }
+.cz-panel { padding: 18px 22px; margin-bottom: 14px; }
+.cz-panel h4 { margin: 0 0 10px; padding: 0; font-size: .82rem; text-transform: uppercase; letter-spacing: .1em;
+  color: #a99bff !important; display:flex; align-items:center; gap:8px; }
+.cz-panel .body { color: var(--cz-text); font-size: .93rem; line-height: 1.65; }
+.cz-panel .body ul { margin: 0; padding-left: 18px; } .cz-panel .body li { margin: 3px 0; }
+.cz-panel.muted .body { color: var(--cz-faint); font-style: italic; }
+.cz-panel.tldr { background: linear-gradient(135deg, rgba(124,92,255,.14), rgba(25,198,230,.06)); border-color: rgba(139,124,255,.30); }
+.cz-panel.tldr .body { font-family:'Source Serif 4', Georgia, serif; font-size: 1.08rem; color: #eef0fa; }
 .cz-kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 4px 0 22px; }
-.cz-kpi { background: var(--cz-surface); border:1px solid var(--cz-border); border-radius: var(--cz-radius);
-  padding: 16px 18px; box-shadow: var(--cz-shadow); }
-.cz-kpi .lbl { font-size:.8rem; color: var(--cz-muted); font-weight:500; }
-.cz-kpi .val { font-size:1.75rem; font-weight:700; color: var(--cz-ink); letter-spacing:-.02em; margin-top:4px; }
-.cz-kpi .sub { font-size:.76rem; color: var(--cz-faint); margin-top:2px; }
-.cz-hero { border-radius: 18px; padding: 28px 30px; margin-bottom: 22px; color:#fff;
-  background: radial-gradient(900px 260px at 90% -30%, rgba(255,255,255,.20), transparent),
-              linear-gradient(120deg,#4338ca 0%,#6d28d9 55%,#7c3aed 100%); box-shadow: 0 12px 30px rgba(79,70,229,.25); }
-.cz-hero .cz-eyebrow { color: rgba(255,255,255,.75); }
-.cz-hero h2 { color:#fff !important; margin:0; padding:0; font-size:1.7rem; font-weight:700; letter-spacing:-.025em; }
-.cz-hero p { color: rgba(255,255,255,.86); margin:10px 0 0; max-width: 720px; line-height:1.6; }
-.cz-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
-.cz-chip { font-size:.75rem; font-weight:500; padding:4px 11px; border-radius:999px; background: rgba(255,255,255,.14);
-  border:1px solid rgba(255,255,255,.24); color:#fff; }
-.cz-feature { display:flex; gap:12px; align-items:flex-start; }
-.cz-ico { flex:0 0 38px; height:38px; border-radius:11px; display:flex; align-items:center; justify-content:center;
-  background: var(--cz-accent-soft); color: var(--cz-accent); }
+.cz-kpi { padding: 16px 18px; }
+.cz-kpi:nth-child(2) { animation-delay: .05s; } .cz-kpi:nth-child(3) { animation-delay: .1s; } .cz-kpi:nth-child(4) { animation-delay: .15s; }
+.cz-kpi .lbl { font-size:.78rem; color: var(--cz-muted); font-weight:500; }
+.cz-kpi .val { font-size:1.8rem; font-weight:800; letter-spacing:-.03em; margin-top:4px;
+  background: linear-gradient(90deg,#fff,#cfc7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.cz-kpi .sub { font-size:.74rem; color: var(--cz-faint); margin-top:2px; }
+.cz-hero { position:relative; overflow:hidden; border-radius: 22px; padding: 34px 34px 30px; margin-bottom: 24px;
+  background: linear-gradient(135deg, rgba(124,92,255,.20), rgba(79,125,255,.10) 50%, rgba(25,198,230,.10));
+  border: 1px solid rgba(139,124,255,.30); box-shadow: 0 30px 80px -40px rgba(124,92,255,.6); animation: czUp .5s ease both; }
+.cz-hero::before { content:""; position:absolute; right:-80px; top:-120px; width:420px; height:420px; border-radius:50%;
+  background: radial-gradient(circle, rgba(139,124,255,.35), transparent 65%); filter: blur(8px); }
+.cz-hero .logo { position:absolute; right:34px; top:30px; opacity:.95; filter: drop-shadow(0 12px 30px rgba(124,92,255,.55)); }
+.cz-hero h2 { margin:0; padding:0; font-size:2.25rem; font-weight:800; letter-spacing:-.04em; line-height:1.1; max-width: 720px;
+  background: linear-gradient(92deg,#fff 0%,#e2ddff 50%,#9be9fb 100%); -webkit-background-clip:text; background-clip:text; color:transparent !important; }
+.cz-hero p { color: #c3cae0; margin:14px 0 0; max-width: 680px; line-height:1.65; font-size: 1.02rem; }
+.cz-feature { display:flex; gap:13px; align-items:flex-start; }
+.cz-ico { flex:0 0 40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+  color:#fff; background: var(--cz-grad); box-shadow: 0 8px 22px -8px rgba(124,92,255,.7); }
+.cz-chips { display:flex; flex-wrap:wrap; gap:7px; margin-top: 10px; }
+.cz-chip { font-size:.75rem; font-weight:550; padding:4px 10px; border-radius:999px; background: rgba(139,124,255,.12);
+  border:1px solid rgba(139,124,255,.28); color:#d9d3ff; }
+.cz-chip.cyan { background: rgba(34,211,238,.10); border-color: rgba(34,211,238,.28); color:#a5f0fb; }
 .cz-status { display:grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)); gap:10px; }
-.cz-stat { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--cz-border);
-  border-radius:12px; background: var(--cz-surface); }
-.cz-stat .n { font-size:.82rem; font-weight:600; color: var(--cz-ink); }
-.cz-stat .m { font-size:.76rem; color: var(--cz-muted); line-height:1.4; word-break: break-word; }
+.cz-stat { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border:1px solid var(--cz-border); border-radius:12px; background: var(--cz-glass); }
+.cz-stat .n { font-size:.82rem; font-weight:600; color: var(--cz-ink); } .cz-stat .m { font-size:.76rem; color: var(--cz-muted); line-height:1.4; }
 .cz-led { flex:0 0 9px; height:9px; border-radius:50%; margin-top:5px; }
-.cz-empty { text-align:center; padding: 46px 20px; border:1.5px dashed #d5d9e4; border-radius: 16px; background:#fbfbfe; margin: 8px 0 16px; }
-.cz-empty .ico { color: var(--cz-accent); display:flex; justify-content:center; }
-.cz-empty h4 { margin:8px 0 4px; padding:0; } .cz-empty p { color: var(--cz-muted); margin:0; }
-.cz-list { background: var(--cz-surface); border:1px solid var(--cz-border); border-radius: var(--cz-radius); padding: 4px 18px; box-shadow: var(--cz-shadow); }
+.cz-empty { text-align:center; padding: 48px 20px; border:1.5px dashed rgba(139,124,255,.30); border-radius: 18px;
+  background: rgba(139,124,255,.04); margin: 8px 0 16px; animation: czUp .5s ease both; }
+.cz-empty .ico { color: #9d90ff; display:flex; justify-content:center; }
+.cz-empty h4 { margin:10px 0 4px; padding:0; } .cz-empty p { color: var(--cz-muted); margin:0; }
+.cz-list { padding: 4px 18px; }
 .cz-list-item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--cz-border); }
 .cz-list-item:last-child { border-bottom:none; }
-.cz-list-item .t { font-weight:550; color: var(--cz-ink); font-size:.92rem; }
-.cz-list-item .s { color: var(--cz-muted); font-size:.8rem; margin-top:2px; }
+.cz-list-item .t { font-weight:600; color: var(--cz-ink); font-size:.92rem; } .cz-list-item .s { color: var(--cz-muted); font-size:.8rem; margin-top:2px; }
+.cz-step { flex:0 0 30px; height:30px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  font-weight:800; color:#fff; background: var(--cz-grad); }
+
+/* ---------- paper headers & comparison matrix ---------- */
+.cz-paperhead { padding: 22px 24px; }
+.cz-paperhead .ttl { font-size: 1.45rem; font-weight: 800; letter-spacing: -.03em; color: var(--cz-ink); line-height: 1.25; }
+.cz-paperhead .meta { color: var(--cz-muted); font-size: .88rem; margin-top: 6px; }
+.cz-pcard { padding: 14px 16px; border-left: 3px solid var(--pc, #8b7cff); }
+.cz-pcard .nm { font-weight: 750; color: var(--cz-ink); font-size: .95rem; } .cz-pcard .tt { color: var(--cz-muted); font-size: .8rem; margin-top: 3px; line-height: 1.4; }
+.cz-matrix-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid var(--cz-border); background: var(--cz-glass);
+  backdrop-filter: blur(14px); animation: czUp .55s ease both; }
+table.cz-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 760px; font-size: .86rem; }
+.cz-matrix th, .cz-matrix td { padding: 12px 14px; vertical-align: top; border-bottom: 1px solid var(--cz-border); text-align: left; }
+.cz-matrix thead th { position: sticky; top: 0; background: rgba(13,17,32,.92); color: var(--cz-ink); font-weight: 700; font-size: .84rem; }
+.cz-matrix thead th span.sw { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:7px; vertical-align: 0; }
+.cz-matrix tbody th { width: 150px; color: #b9b0ff; font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em;
+  background: rgba(139,124,255,.05); }
+.cz-matrix td { color: var(--cz-text); line-height: 1.55; }
+.cz-matrix td.nr { color: var(--cz-faint); font-style: italic; }
+.cz-matrix tbody tr:hover td, .cz-matrix tbody tr:hover th { background: rgba(139,124,255,.06); }
+.cz-matrix tbody tr:last-child td, .cz-matrix tbody tr:last-child th { border-bottom: none; }
 
 /* ---------- answer ---------- */
-.cz-answer { font-family:'Source Serif 4', Georgia, serif; font-size:1.06rem; line-height:1.72; color:#1e293b; }
-.cite { display:inline-block; background: var(--cz-accent-soft); color:#4338ca; border-radius:6px; padding:0 6px;
-  font-family:'Inter',sans-serif; font-size:0.72em; font-weight:650; margin:0 1px; vertical-align: 2px; }
-.badge { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:3px 10px 3px 8px; font-size:0.78em; font-weight:600; }
+.cz-answer { font-family:'Source Serif 4', Georgia, serif; font-size:1.06rem; line-height:1.75; color:#e6e9f5; }
+.cite { display:inline-block; background: rgba(139,124,255,.18); color:#cfc7ff; border:1px solid rgba(139,124,255,.35);
+  border-radius:6px; padding:0 5px; font-family:'Inter',sans-serif; font-size:0.68em; font-weight:700; margin:0 1px; vertical-align: 2px; cursor: help; }
+.badge { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:3px 10px 3px 8px; font-size:0.78em; font-weight:650; }
 .badge svg { flex: 0 0 auto; }
 .cz-meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin: 14px 0 6px; }
-.cz-pill { font-size:.76rem; color: var(--cz-muted); background:#f1f5f9; border-radius:999px; padding:3px 10px; font-weight:500; }
-.cz-pill b { color: var(--cz-ink); font-weight:650; }
-.src-card { border:1px solid var(--cz-border); border-radius:12px; padding:10px 14px; margin-bottom:8px; background:#fcfcfe; }
+.cz-pill { font-size:.76rem; color: var(--cz-muted); background: rgba(148,163,184,.08); border:1px solid var(--cz-border);
+  border-radius:999px; padding:3px 10px; font-weight:500; }
+.cz-pill b { color: var(--cz-ink); font-weight:700; }
+.src-card { border:1px solid var(--cz-border); border-radius:12px; padding:10px 14px; margin-bottom:8px; background: var(--cz-glass); }
 .src-meta { color: var(--cz-muted); font-size:0.82em; }
-.unsupported { background: rgba(239,68,68,.12); border-radius:4px; }
+.unsupported { background: rgba(248,113,113,.16); border-radius:4px; }
 .muted { color: var(--cz-muted); font-size:0.9em; }
 
-/* ---------- Streamlit widgets ---------- */
+/* ---------- Streamlit widgets (dark glass) ---------- */
 div.stButton > button, div.stDownloadButton > button, div.stFormSubmitButton > button {
-  border-radius: 10px; font-weight: 550; border:1px solid var(--cz-border); box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  border-radius: 11px; font-weight: 600; border:1px solid var(--cz-border-2) !important; background: var(--cz-glass-2) !important;
+  color: var(--cz-ink) !important; transition: all .2s; }
+div.stButton > button:hover, div.stDownloadButton > button:hover { border-color: rgba(139,124,255,.55) !important; transform: translateY(-1px); }
 div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"],
 button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primaryFormSubmit"] {
-  background: linear-gradient(135deg,#4f46e5,#7c3aed) !important; border: none !important; color:#fff !important; }
-[data-testid="stMetric"] { background: var(--cz-surface); border:1px solid var(--cz-border); border-radius: 12px; padding: 12px 14px; }
+  background: linear-gradient(110deg,#7c5cff 0%,#5b6dff 40%,#19c6e6 50%,#5b6dff 60%,#7c5cff 100%) !important;
+  background-size: 250% 100% !important; border: none !important; color:#fff !important;
+  box-shadow: 0 10px 30px -12px rgba(124,92,255,.8); }
+div.stButton > button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover { animation: czShine 1.6s linear infinite; }
+[data-testid="stMetric"] { background: var(--cz-glass); border:1px solid var(--cz-border); border-radius: 14px; padding: 12px 14px; }
 [data-testid="stMetricLabel"] p { color: var(--cz-muted); font-size:.8rem; }
-[data-testid="stExpander"] details { border:1px solid var(--cz-border) !important; border-radius: 12px !important; background: var(--cz-surface); }
-[data-testid="stExpander"] summary p { font-weight:550; }
-.stTabs [data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid var(--cz-border); }
-.stTabs [data-baseweb="tab"] { padding: 8px 14px; font-weight:550; }
-.stTabs [aria-selected="true"] p { color: var(--cz-accent) !important; }
-[data-testid="stDataFrame"] { border:1px solid var(--cz-border); border-radius: 12px; overflow:hidden; }
-[data-testid="stChatMessage"] { background: var(--cz-surface); border:1px solid var(--cz-border); border-radius: 16px;
-  padding: 14px 18px; box-shadow: var(--cz-shadow); margin-bottom: 10px; }
-[data-testid="stFileUploaderDropzone"] { border-radius: 14px; background:#fbfbfe; }
-[data-testid="stAlert"] { border-radius: 12px; }
+[data-testid="stMetricValue"] { color: var(--cz-ink); }
+[data-testid="stExpander"] details { border:1px solid var(--cz-border) !important; border-radius: 14px !important; background: var(--cz-glass) !important; }
+[data-testid="stExpander"] summary p { font-weight:600; color: var(--cz-ink); }
+.stTabs [data-baseweb="tab-list"] { gap: 6px; border-bottom: 1px solid var(--cz-border); }
+.stTabs [data-baseweb="tab"] { padding: 9px 14px; font-weight:600; border-radius: 10px 10px 0 0; }
+.stTabs [aria-selected="true"] p { color: #b9b0ff !important; }
+.stTabs [data-baseweb="tab-highlight"] { background: var(--cz-grad) !important; height: 2px; }
+[data-testid="stDataFrame"] { border:1px solid var(--cz-border); border-radius: 14px; overflow:hidden; }
+[data-testid="stChatMessage"] { background: var(--cz-glass); border:1px solid var(--cz-border); border-radius: 18px;
+  padding: 14px 18px; box-shadow: var(--cz-shadow); margin-bottom: 10px; backdrop-filter: blur(14px); }
+[data-testid="stChatInput"] { background: transparent; }
+[data-testid="stChatInput"] > div { border-radius: 16px !important; border: 1px solid rgba(139,124,255,.35) !important;
+  background: rgba(13,17,32,.85) !important; box-shadow: 0 0 0 4px rgba(124,92,255,.08); }
+[data-testid="stFileUploaderDropzone"] { border-radius: 16px; background: rgba(139,124,255,.05) !important; border: 1.5px dashed rgba(139,124,255,.35) !important; }
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] { background: rgba(255,255,255,.04) !important;
+  border-color: var(--cz-border-2) !important; border-radius: 11px !important; }
+[data-baseweb="tag"] { background: rgba(139,124,255,.22) !important; border-radius: 8px !important; }
+[data-testid="stAlert"] { border-radius: 14px; background: rgba(139,124,255,.08) !important; border: 1px solid rgba(139,124,255,.25); }
+[data-testid="stProgress"] > div > div > div > div { background: var(--cz-grad) !important; }
+code { color: #c4b8ff !important; background: rgba(139,124,255,.12) !important; }
 </style>
 """
 
@@ -195,7 +287,7 @@ def _md(html_str: str) -> None:
 def sidebar(app=None) -> None:
     """Brand, grouped navigation and a compact status card (replaces Streamlit's default page list)."""
     with st.sidebar:
-        _md(f'<div class="cz-brand">{LOGO_SVG}<div><b>Citense</b><span>Research copilot</span></div></div>')
+        _md(f'<div class="cz-brand">{_logo_svg(34)}<div><b>Citense</b><span>Research intelligence</span></div></div>')
         link = getattr(st, "page_link", None)
         for group, items in NAV:
             _md(f'<div class="cz-navlabel">{group}</div>')
@@ -210,11 +302,11 @@ def sidebar(app=None) -> None:
             try:
                 stats = app.db.stats()
                 connected = getattr(app, "ai_connected", not app.llm.is_extractive)
-                color = "#22c55e" if connected else "#f59e0b"
+                color = "#4ade80" if connected else "#fbbf24"
                 state = "AI assistant ready" if connected else "Quote mode (AI not connected)"
                 n = stats["documents"]
                 _md(f'<div class="cz-sidecard"><b>{n} paper{"s" * (n != 1)}</b> in your library<br>'
-                    f'<span class="cz-dot" style="background:{color}"></span>{state}</div>')
+                    f'<span class="cz-dot" style="background:{color};color:{color}"></span>{state}</div>')
             except Exception:
                 pass
 
@@ -234,7 +326,8 @@ def llm_health(app, ttl: float = 60.0) -> tuple[bool, str]:
 
 def page(title: str, icon: str = "📚", subtitle: str = "", eyebrow: str = "", header: bool = True):
     """Configure the page, inject the design system, draw the sidebar and the page header."""
-    st.set_page_config(page_title=f"{title} · Citense", page_icon=icon, layout="wide",
+    page_icon = str(FAVICON_PATH) if FAVICON_PATH.exists() else icon
+    st.set_page_config(page_title=f"{title} · Citense", page_icon=page_icon, layout="wide",
                        initial_sidebar_state="expanded")
     _md(CSS)
     app = None
@@ -268,14 +361,61 @@ def empty_state(title: str, text: str, icon: str = "inbox") -> None:
 
 def section(title: str, caption: str = "") -> None:
     cap = f'<div class="cz-subtitle" style="margin-top:2px;font-size:.88rem">{caption}</div>' if caption else ""
-    _md(f'<div style="margin:26px 0 12px"><h3 style="margin:0;padding:0">{html.escape(title)}</h3>{cap}</div>')
+    _md(f'<div style="margin:28px 0 12px"><h3 style="margin:0;padding:0">{html.escape(title)}</h3>{cap}</div>')
 
 
-@st.cache_resource(show_spinner="Loading Citense models and index…")
+def demo_mode() -> bool:
+    """Public demo deployments set CITENSE_DEMO_MODE=1: destructive actions are hidden from visitors."""
+    import os
+
+    return os.environ.get("CITENSE_DEMO_MODE", "").lower() in {"1", "true", "yes"}
+
+
+def chips(items, cls: str = "") -> str:
+    return '<div class="cz-chips">' + "".join(f'<span class="cz-chip {cls}">{html.escape(str(i))}</span>'
+                                              for i in items) + "</div>"
+
+
+def cited_html(text: str, citations=None) -> str:
+    """Escape text, render '- ' lines as a list and [n] markers as chips (tooltip: page and section)."""
+    tips = {c.marker: f"p.{c.page}" + (f" · {c.section}" if c.section else "") for c in (citations or [])}
+    esc = html.escape(text.strip())
+    esc = re.sub(r"\[(\d+)\]", lambda m: f'<span class="cite" title="{html.escape(tips.get(int(m.group(1)), ""))}">'
+                                         f'{m.group(1)}</span>', esc)
+    lines = [ln.strip() for ln in esc.splitlines() if ln.strip()]
+    if lines and all(ln.startswith(("- ", "* ", "• ")) for ln in lines):
+        return "<ul>" + "".join(f"<li>{ln[2:].strip()}</li>" for ln in lines) + "</ul>"
+    return "<br>".join(lines)
+
+
+def panel(title: str, body_html: str, icon: str = "", cls: str = "") -> None:
+    ico = svg_icon(icon, 15) if icon else ""
+    _md(f'<div class="cz-panel {cls}"><h4>{ico}{html.escape(title)}</h4><div class="body">{body_html}</div></div>')
+
+
+def _secrets_to_env() -> None:
+    """On hosts that use Streamlit secrets (e.g. Streamlit Community Cloud), expose them as env variables."""
+    import os
+
+    try:
+        for k, v in dict(st.secrets).items():
+            if isinstance(v, (str, int, float, bool)) and k.isupper():
+                os.environ.setdefault(k, str(v))
+    except Exception:  # no secrets file configured
+        pass
+
+
+@st.cache_resource(show_spinner="Loading Citense…")
 def get_app():
+    import os
+
     from citense.service import Citense
 
-    return Citense(load_settings())
+    _secrets_to_env()
+    app = Citense(load_settings())
+    if os.environ.get("CITENSE_AUTOLOAD_DEMO", "").lower() in {"1", "true", "yes"} and not app.documents():
+        app.ingest_samples()  # hosted demo: start with the sample library
+    return app
 
 
 def stretch(func) -> dict:
@@ -302,22 +442,27 @@ def style_fig(fig, height: int = 380):
     """Recessive grid/axes, thin marks, fixed colour order, hover on."""
     fig.update_layout(
         height=height, margin=dict(l=10, r=10, t=40, b=10), colorway=PALETTE,
-        font=dict(size=13), legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-        hoverlabel=dict(font_size=12), plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(size=13, color="#cfd5e6", family="Inter, sans-serif"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(color="#cfd5e6")),
+        title_font=dict(color="#eef1fa", size=15),
+        hoverlabel=dict(font_size=12, bgcolor="#141a2e", bordercolor="#2b3350", font_color="#eef1fa"),
+        plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
     )
-    fig.update_xaxes(showgrid=False, linecolor="rgba(128,128,128,.4)")
-    fig.update_yaxes(gridcolor="rgba(128,128,128,.15)", zeroline=False)
+    fig.update_xaxes(showgrid=False, linecolor="rgba(148,163,184,.25)", tickfont=dict(color="#8f9bb6"),
+                     title_font=dict(color="#8f9bb6"))
+    fig.update_yaxes(gridcolor="rgba(148,163,184,.10)", zeroline=False, tickfont=dict(color="#8f9bb6"),
+                     title_font=dict(color="#8f9bb6"))
     return fig
 
 
 def color_map(values) -> dict:
     """Stable entity->colour mapping (sorted names, fixed order; >8 entities fold to grey)."""
-    names = sorted({str(v) for v in values})
-    return {n: (PALETTE[i] if i < len(PALETTE) else "#9ca3af") for i, n in enumerate(names)}
+    names = list(dict.fromkeys(str(v) for v in values)) if not isinstance(values, (set, frozenset)) else sorted(values)
+    return {n: (PALETTE[i] if i < len(PALETTE) else "#64748b") for i, n in enumerate(names)}
 
 
 def status_badge(status: str) -> str:
-    icon, label, color, bg = STATUS_STYLE.get(status, ("info", status, "#475569", "#f1f5f9"))
+    icon, label, color, bg = STATUS_STYLE.get(status, ("info", status, "#94a3b8", "rgba(148,163,184,.12)"))
     return f'<span class="badge" style="color:{color};background:{bg}">{svg_icon(icon, 14)}{label}</span>'
 
 
@@ -396,7 +541,7 @@ def health_table(app) -> None:
         st.session_state["_health"] = (app.llm.name, time.time(), health)
     cells = []
     for name, (ok, msg) in health.items():
-        color = "#22c55e" if ok else ("#cbd5e1" if name in OPTIONAL_COMPONENTS else "#f59e0b")
+        color = "#4ade80" if ok else ("#475569" if name in OPTIONAL_COMPONENTS else "#fbbf24")
         cells.append(f'<div class="cz-stat"><span class="cz-led" style="background:{color}"></span><div>'
                      f'<div class="n">{html.escape(name)}</div><div class="m">{html.escape(msg)}</div></div></div>')
     _md(f'<div class="cz-status">{"".join(cells)}</div>')

@@ -70,6 +70,12 @@ def _parallel(fn: Callable[[Any], Any], items: list, workers: int = 4) -> list:
 
 
 class LiteratureReviewAgents:
+    # Subclasses (paper reports, comparisons) override these.
+    strict: Optional[bool] = None  # None = follow the user's setting; True = always remove unverified sentences
+    transform_queries = True  # query rewriting + HyDE on the first pass (retries always widen the search)
+    writer_template = ("Write the '{title}' section of a literature review (one paragraph, 80-160 words) "
+                       "answering: {question}")
+
     def __init__(self, pipeline: RAGPipeline, max_sections: int = 4, max_rounds: int = 2,
                  prefer_langgraph: bool = True, progress: Optional[Callable[[str, float], None]] = None):
         self.pipeline = pipeline
@@ -78,6 +84,9 @@ class LiteratureReviewAgents:
         self.max_sections = max(2, min(max_sections, 6))
         self.max_rounds = max(1, max_rounds)
         self.progress = progress
+        self.app = self._build_graph(prefer_langgraph)
+
+    def _build_graph(self, prefer_langgraph: bool):
         graph, self.backend = new_graph(ReviewState, prefer_langgraph)
         graph.add_node("planner", self.planner)
         graph.add_node("retriever", self.retriever)
@@ -90,7 +99,10 @@ class LiteratureReviewAgents:
         graph.add_edge("writer", "fact_checker")
         graph.add_conditional_edges("fact_checker", self.route, {"retry": "retriever", "compose": "composer"})
         graph.add_edge("composer", END)
-        self.app = graph.compile()
+        return graph.compile()
+
+    def writer_instruction(self, section: ReviewSection) -> str:
+        return self.writer_template.format(title=section.title, question=section.question)
 
     # ------------------------------------------------------------------ helpers
     def _step(self, state: ReviewState, agent: str, action: str, detail: str, t0: float) -> list[AgentStep]:
@@ -151,7 +163,9 @@ class LiteratureReviewAgents:
             s = sections[i]
             # each retry widens the search and forces query rewriting
             overrides: dict[str, Any] = {"top_k": min(base_k + 3 * s.attempts, 15)}
-            if s.attempts:
+            if not self.transform_queries:  # scoped to known-relevant papers: no expansion, no relevance refusal
+                overrides.update(use_query_rewriting=False, use_hyde=False, min_rerank_score=0.0)
+            elif s.attempts:
                 overrides["use_query_rewriting"] = True
             q = f"{state['topic']}: {s.question}" if s.attempts else s.question
             return i, self.pipeline.prepare(q, doc_ids=state.get("doc_ids"), year_range=state.get("year_range"),
@@ -180,8 +194,7 @@ class LiteratureReviewAgents:
             if self.llm.is_extractive:
                 return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5)
             task = PreparedQuery(
-                question=(f"Write the '{sections[i].title}' section of a literature review (one paragraph, "
-                          f"80-160 words) answering: {sections[i].question}"),
+                question=self.writer_instruction(sections[i]),
                 search_query=prep.search_query, contexts=prep.contexts, messages=[],
                 context_text=prep.context_text)
             from ..rag.prompts import ANSWER_SYSTEM, ANSWER_USER
@@ -211,7 +224,7 @@ class LiteratureReviewAgents:
             for i, s in enumerate(sections):
                 if s.status not in ("pending", "retry"):
                     continue
-                ans = self.pipeline.finalize(prepared[i], drafts.get(i, INSUFFICIENT))
+                ans = self.pipeline.finalize(prepared[i], drafts.get(i, INSUFFICIENT), strict=self.strict)
                 s.attempts += 1
                 s.text = ans.answer
                 s.citations = ans.citations

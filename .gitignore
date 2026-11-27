@@ -8,3 +8,4 @@ workspace/
 build/
 dist/
 .DS_Store
+.streamlit/secrets.toml

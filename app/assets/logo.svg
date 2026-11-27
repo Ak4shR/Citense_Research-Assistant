@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-label="Citense">
+  <defs>
+    <linearGradient id="cz-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="0.55" stop-color="#4F7DFF"/>
+      <stop offset="1" stop-color="#19C6E6"/>
+    </linearGradient>
+    <radialGradient id="cz-shine" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(18 10) rotate(50) scale(46)">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#cz-bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#cz-shine)"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="16.5" stroke="#FFFFFF" stroke-opacity="0.22"/>
+  <!-- "C": an open citation arc whose ends are evidence nodes -->
+  <path d="M42.6 21.2A15.2 15.2 0 1 0 42.6 42.8" stroke="#FFFFFF" stroke-width="5.4" stroke-linecap="round"/>
+  <circle cx="43.4" cy="21.4" r="4.1" fill="#FFFFFF"/>
+  <circle cx="43.4" cy="42.6" r="4.1" fill="#FFFFFF"/>
+  <!-- linked claim -->
+  <path d="M30.5 32H39.8" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="28.8" cy="32" r="3.4" fill="#FFFFFF" fill-opacity="0.95"/>
+  <circle cx="43.4" cy="32" r="2.4" fill="#FFFFFF" fill-opacity="0.85"/>
+</svg>

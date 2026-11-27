@@ -12,9 +12,9 @@ showSidebarNavigation = false
 toolbarMode = "minimal"
 
 [theme]
-base = "light"
-primaryColor = "#4f46e5"
-backgroundColor = "#f6f7fb"
-secondaryBackgroundColor = "#eef0f6"
-textColor = "#0f172a"
+base = "dark"
+primaryColor = "#8b7cff"
+backgroundColor = "#070a13"
+secondaryBackgroundColor = "#111729"
+textColor = "#e6e9f5"
 font = "sans serif"

@@ -1,193 +1,180 @@
-"""Compare: structured data extraction + cross-study dashboards + statistics."""
+"""Compare papers: agents read several papers and lay them side by side in a dashboard."""
 from __future__ import annotations
 
-import numpy as np
+import html
+import re
+
 import streamlit as st
 
-from citense.analysis.compare import best_per_dataset, coverage_matrix, filter_results, leaderboard, trend_frame
-from citense.analysis.stats import compare_groups, describe_by, paired_comparison, trend_test
-from ui import PALETTE, SEQUENTIAL, empty_state, get_app, page, plotly_ok, stretch, style_fig
+from ui import (PALETTE, cited_html, empty_state, get_app, page, panel, plotly_ok, section, stretch, style_fig,
+                svg_icon)
 
-page("Compare studies", "📊", subtitle="Pull the methods, datasets and results out of every paper into one table, then compare them with charts and simple statistics.", eyebrow="Explore")
+page("Compare papers", "🧮", eyebrow="Analyse",
+     subtitle="Pick two to six papers. Citense's agents read each one, fill in the same aspects for all of them, "
+              "fact-check every cell and summarise how they agree and differ.")
 app = get_app()
-
 docs = app.documents()
-if not docs:
-    empty_state("No papers yet", "Add papers on the Library page, or load the demo library from the Overview page.", icon="library_add")
+if len(docs) < 2:
+    empty_state("Add at least two papers", "Comparisons need two or more papers. Add some on the Library page, or "
+                "load the demo library from the Overview page.", icon="library_add")
     st.stop()
 
-# ------------------------------------------------------------------ extraction controls
-n_ext = len(app.db.list_extractions())
-with st.container(border=True):
-    st.markdown(f"**Study details** · {n_ext} of {len(docs)} papers processed. Citense reads each paper and "
-                "records its objective, methods, datasets, sample size, findings and reported results. Every "
-                "number is checked against a sentence in the paper.")
-    c1, c2, c3 = st.columns([1.2, 1.2, 1])
-    use_llm = c3.toggle("Use AI", value=not app.llm.is_extractive,
-                        help="Off = faster, simpler pattern-based reading (no AI needed).")
-    run_missing = c1.button("Process new papers", type="primary", disabled=n_ext == len(docs))
-    run_all = c2.button("Process all again")
-    if run_missing or run_all:
-        bar = st.progress(0.0)
-        try:
-            app.extract_all(only_missing=not run_all, use_llm=use_llm,
-                            progress=lambda f, t: bar.progress(min(f, 1.0), text=f"Reading: {t[:60]}"))
-        finally:
-            bar.empty()
-        st.rerun()
+labels = {d.doc_id: f"{d.title} ({d.year or 'n.d.'})" for d in docs}
+prev = [d for d in st.session_state.get("compare_ids", []) if d in labels]
+selected = st.multiselect("Papers to compare", list(labels), default=prev or list(labels)[:3],
+                          format_func=lambda k: labels[k], max_selections=6,
+                          help="Choose between 2 and 6 papers.")
+c1, _ = st.columns([1, 4])
+go = c1.button("Compare papers", type="primary", disabled=len(selected) < 2, **stretch(st.button))
+if len(selected) < 2:
+    st.caption("Select at least two papers.")
 
-studies = app.studies_df()
-results = app.results_df()
-if studies.empty:
-    st.info("No study details yet. Click **Process new papers** to get started.")
+key = tuple(selected)
+results = st.session_state.setdefault("comparisons", {})
+if go:
+    bar = st.progress(0.0, text="Starting…")
+    try:
+        results[key] = app.compare_papers(selected, progress=lambda label, f: bar.progress(min(max(f, 0.0), 1.0),
+                                                                                             text=label))
+        st.session_state["compare_ids"] = selected
+    except Exception as e:
+        bar.empty()
+        st.error(f"Could not compare these papers: {e}")
+        st.stop()
+    bar.empty()
+
+comp = results.get(key)
+if comp is None:
+    empty_state("Ready when you are", "Click <b>Compare papers</b> to build the side-by-side view.", icon="compare_arrows")
     st.stop()
 
-tab_studies, tab_results, tab_charts, tab_stats = st.tabs(["Studies", "Results", "Charts", "Statistics"])
 
-# ------------------------------------------------------------------ studies
-with tab_studies:
-    st.dataframe(studies.drop(columns=["doc_id"]), hide_index=True, **stretch(st.dataframe))
-    pick = st.selectbox("Inspect a study", studies["doc_id"], format_func=lambda d: studies.set_index("doc_id").loc[d, "title"])
-    ex = app.db.get_extraction(pick)
-    if ex:
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown(f"**Objective:** {ex.objective or '—'}")
-            st.markdown(f"**Methods:** {', '.join(ex.methods) or '—'}")
-            st.markdown(f"**Datasets:** {', '.join(ex.datasets) or '—'}")
-            st.markdown(f"**Sample size:** {ex.sample_size or '—'}")
-        with c2:
-            st.markdown("**Key findings**")
-            for f in ex.key_findings or ["—"]:
-                st.markdown(f"- {f}")
-            st.markdown("**Limitations**")
-            for f in ex.limitations or ["—"]:
-                st.markdown(f"- {f}")
-        for w in ex.warnings:
-            st.caption(f"⚠️ {w}")
-    st.download_button("Studies CSV", studies.to_csv(index=False), "citense_studies.csv")
+def short(d: str) -> str:
+    from citense.agents.paper_intel import short_name
 
-if results.empty:
-    with tab_results:
-        st.info("No quantitative results were extracted.")
-    st.stop()
+    return short_name(comp.titles.get(d, d))
 
-metrics = results["metric"].value_counts().index.tolist()
 
-# ------------------------------------------------------------------ results table
-with tab_results:
-    c1, c2, c3, c4 = st.columns([1, 2, 2, 1])
-    metric = c1.selectbox("Metric", ["(all)"] + metrics)
-    ds_sel = c2.multiselect("Datasets", sorted(results["dataset"].unique()))
-    m_sel = c3.multiselect("Methods", sorted(results["method"].unique()))
-    verified = c4.toggle("Verified only", value=False, help="Only numbers whose evidence sentence was found in the paper.")
-    view = filter_results(results, None if metric == "(all)" else metric, ds_sel or None, m_sel or None, verified)
-    st.dataframe(view.drop(columns=["doc_id"]), hide_index=True, **stretch(st.dataframe),
-                 column_config={"verified": st.column_config.CheckboxColumn("verified")})
-    st.caption(f"{len(view)} results · {view['verified'].mean():.0%} verified against source text" if len(view) else "")
-    st.download_button("Results CSV", view.to_csv(index=False), "citense_results.csv")
+names = {d: short(d) for d in comp.doc_ids}
+colors = {d: PALETTE[i % len(PALETTE)] for i, d in enumerate(comp.doc_ids)}
 
-# ------------------------------------------------------------------ dashboards
-with tab_charts:
-    if plotly_ok():
+# ---------------------------------------------------------------- paper cards
+cols = st.columns(len(comp.doc_ids))
+for col, d in zip(cols, comp.doc_ids):
+    n_ok = sum(c.status == "verified" for c in comp.cells if c.doc_id == d)
+    col.markdown(f'<div class="cz-panel cz-pcard" style="--pc:{colors[d]}"><div class="nm">'
+                 f'<span style="color:{colors[d]}">●</span> {html.escape(names[d])}</div>'
+                 f'<div class="tt">{html.escape(comp.titles[d])} · {comp.years.get(d) or "n.d."}</div>'
+                 f'<div class="tt">{n_ok}/{len(comp.aspects)} aspects found</div></div>', unsafe_allow_html=True)
+
+# ---------------------------------------------------------------- at a glance
+st.markdown(
+    f'<div class="cz-panel tldr"><h4>{svg_icon("sparkles", 15)}At a glance</h4>'
+    f'<div class="body">{html.escape(comp.summary)}</div></div>', unsafe_allow_html=True)
+c1, c2 = st.columns(2, gap="medium")
+with c1:
+    panel("Similarities", ("<ul>" + "".join(f"<li>{html.escape(s)}</li>" for s in comp.similarities) + "</ul>")
+          if comp.similarities else "No clear overlaps found.", "layers", "" if comp.similarities else "muted")
+with c2:
+    panel("Differences", ("<ul>" + "".join(f"<li>{html.escape(s)}</li>" for s in comp.differences) + "</ul>")
+          if comp.differences else "No clear differences found.", "compare_arrows", "" if comp.differences else "muted")
+if comp.best_for:
+    panel("Which paper when", "<ul>" + "".join(
+        f"<li><b>{html.escape(b.get('paper', ''))}</b>: {html.escape(b.get('use_when', ''))}</li>"
+        for b in comp.best_for) + "</ul>", "target")
+if comp.synthesis_source == "llm":
+    st.caption("This summary was written by the AI from the verified table below.")
+
+# ---------------------------------------------------------------- comparison matrix
+section("Side by side", "Each cell was researched in that paper only and fact-checked. Hover a number for its page.")
+head = "".join(f'<th><span class="sw" style="background:{colors[d]}"></span>{html.escape(names[d])}</th>'
+               for d in comp.doc_ids)
+rows = []
+for aspect in comp.aspects:
+    tds = []
+    for d in comp.doc_ids:
+        c = comp.cell(d, aspect)
+        if c is None or c.status != "verified":
+            tds.append('<td class="nr">Not reported</td>')
+        else:
+            tds.append(f"<td>{cited_html(c.text, c.citations)}</td>")
+    rows.append(f"<tr><th>{html.escape(aspect)}</th>{''.join(tds)}</tr>")
+st.markdown(f'<div class="cz-matrix-wrap"><table class="cz-matrix"><thead><tr><th></th>{head}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>', unsafe_allow_html=True)
+
+# ---------------------------------------------------------------- results, overlap, similarity
+section("Numbers and overlap")
+tab_res, tab_overlap, tab_sim, tab_trace = st.tabs(["Reported results", "Datasets & methods", "Content similarity",
+                                                     "How it was made"])
+import pandas as pd  # noqa: E402
+
+with tab_res:
+    if not comp.results:
+        st.info("None of these papers reported results Citense could extract.")
+    elif plotly_ok():
         import plotly.express as px
+
+        df = pd.DataFrame(comp.results)
+        counts = df.groupby("metric")["doc_id"].nunique().sort_values(ascending=False)
+        shared = [m for m, n in counts.items() if n >= 2]
+        options = shared or list(counts.index)
+        metric = st.selectbox("Measure", options, help="Measures reported by two or more papers are listed first."
+                              if shared else "No measure is shared by two papers; showing each paper's own.")
+        sub = df[df["metric"] == metric].copy()
+        sub["label"] = sub["method"] + (" · " + sub["dataset"] if sub["dataset"].nunique() > 1 else "")
+        higher = bool(sub["higher_is_better"].iloc[0])
+        sub = sub.sort_values("value", ascending=not higher)
+        fig = px.bar(sub, x="value", y="label", color="paper", orientation="h", text="value",
+                     color_discrete_map={names[d]: colors[d] for d in comp.doc_ids},
+                     labels={"value": metric, "label": "", "paper": "Paper"})
+        fig.update_traces(texttemplate="%{text:.4g}", textposition="outside", marker_line_width=0, cliponaxis=False)
+        fig.update_layout(title=f"{metric} ({'higher' if higher else 'lower'} is better)", bargap=0.35)
+        fig.update_yaxes(categoryorder="array", categoryarray=list(sub["label"])[::-1])
+        st.plotly_chart(style_fig(fig, height=max(280, 44 * len(sub) + 110)), **stretch(st.plotly_chart))
+        st.caption("Papers use different setups, so treat cross-paper numbers as a guide, not a controlled experiment.")
+        st.dataframe(df[["paper", "method", "dataset", "metric", "value"]].rename(columns=str.capitalize),
+                     hide_index=True, **stretch(st.dataframe))
+
+with tab_overlap:
+    def overlap(kind: dict[str, list[str]], label: str):
+        items = sorted({x for v in kind.values() for x in v}, key=str.lower)
+        if not items:
+            st.caption(f"No {label.lower()} found.")
+            return
+        table = pd.DataFrame({names[d]: ["✓" if x in kind.get(d, []) else "" for x in items] for d in comp.doc_ids},
+                             index=items)
+        table.index.name = label
+        st.dataframe(table, **stretch(st.dataframe))
+
+    c1, c2 = st.columns(2)
+    with c1:
+        overlap(comp.datasets, "Dataset")
+    with c2:
+        overlap(comp.methods, "Method")
+
+with tab_sim:
+    if comp.similarity and plotly_ok():
         import plotly.graph_objects as go
 
-        c1, c2 = st.columns([1, 3])
-        metric_c = c1.selectbox("Metric", metrics, key="chart_metric")
-        sub = results[results["metric"] == metric_c]
-        datasets = sorted(sub["dataset"].unique())
-
-        st.markdown(f"#### Leaderboard – best reported **{metric_c}** per method × dataset")
-        lb = leaderboard(results, metric_c)
-        if not lb.empty:
-            mat = lb.drop(columns=["mean"])
-            fig = px.imshow(mat, text_auto=".1f", aspect="auto", color_continuous_scale=SEQUENTIAL,
-                            labels=dict(color=metric_c, x="dataset", y="method"))
-            fig.update_traces(hovertemplate="%{y} on %{x}: %{z:.2f}<extra></extra>")
-            st.plotly_chart(style_fig(fig, 80 + 38 * len(mat)), **stretch(st.plotly_chart))
-
-        left, right = st.columns(2)
-        with left:
-            ds_pick = st.selectbox("Dataset", datasets, key="bar_ds")
-            bar_df = (sub[sub["dataset"] == ds_pick].groupby("method", as_index=False)["value"].max()
-                      .sort_values("value"))
-            fig = px.bar(bar_df, x="value", y="method", orientation="h", text="value",
-                         color_discrete_sequence=[PALETTE[0]])
-            fig.update_traces(texttemplate="%{text:.1f}", textposition="outside", marker_line_width=0,
-                              hovertemplate="%{y}: %{x:.2f}<extra></extra>")
-            fig.update_layout(title=f"{metric_c} on {ds_pick}", xaxis_title=metric_c, yaxis_title=None)
-            st.plotly_chart(style_fig(fig, 120 + 34 * len(bar_df)), **stretch(st.plotly_chart))
-        with right:
-            st.markdown("&nbsp;")
-            bpd = best_per_dataset(results, metric_c)
-            st.markdown("**State of the art per dataset**")
-            st.dataframe(bpd, hide_index=True, **stretch(st.dataframe))
-
-        st.markdown(f"#### Trend over publication years – {metric_c}")
-        trend_ds = st.selectbox("Dataset for trend", ["(all datasets)"] + datasets, key="trend_ds")
-        tsub = sub[sub["year"].notna()].copy()
-        if trend_ds != "(all datasets)":
-            tsub = tsub[tsub["dataset"] == trend_ds]
-        if len(tsub) >= 2:
-            # scatter forms validate only 3 categorical slots: fold the rest into "Other"
-            top3 = tsub["dataset"].value_counts().index[:3].tolist()
-            tsub["series"] = np.where(tsub["dataset"].isin(top3), tsub["dataset"], "Other")
-            cmap = {d: PALETTE[i] for i, d in enumerate(top3)} | {"Other": "#9ca3af"}
-            fig = px.scatter(tsub, x="year", y="value", color="series", color_discrete_map=cmap,
-                             hover_data={"method": True, "title": True, "dataset": True, "series": False})
-            fig.update_traces(marker=dict(size=10, line=dict(width=2, color="white")))
-            tr = trend_test(results, metric_c, None if trend_ds == "(all datasets)" else trend_ds)
-            if tr:
-                xs = np.array([tsub["year"].min(), tsub["year"].max()], dtype=float)
-                fig.add_trace(go.Scatter(x=xs, y=tr.intercept + tr.slope_per_year * xs, mode="lines", name="OLS trend",
-                                         line=dict(width=2, dash="dash", color="#6b7280")))
-            fig.update_layout(xaxis=dict(dtick=1), yaxis_title=metric_c, legend_title=None)
-            st.plotly_chart(style_fig(fig), **stretch(st.plotly_chart))
-            tf = trend_frame(results, metric_c, None if trend_ds == "(all datasets)" else trend_ds)
-            if tr:
-                st.caption(tr.interpretation)
-            with st.expander("Per-year table"):
-                st.dataframe(tf, hide_index=True, **stretch(st.dataframe))
-        else:
-            st.caption("Not enough dated results for a trend.")
-
-        st.markdown("#### Evidence coverage – results per paper × dataset")
-        cov = coverage_matrix(results)
-        if not cov.empty:
-            fig = px.imshow(cov, text_auto=True, aspect="auto", color_continuous_scale=SEQUENTIAL)
-            fig.update_traces(hovertemplate="%{y}<br>%{x}: %{z} results<extra></extra>")
-            st.plotly_chart(style_fig(fig, 80 + 34 * len(cov)), **stretch(st.plotly_chart))
-
-# ------------------------------------------------------------------ statistics
-with tab_stats:
-    st.caption("These numbers come from different papers with different setups, so treat them as a summary of "
-               "what has been reported, not as a controlled experiment. Comparisons within the same paper are fairest.")
-    metric_s = st.selectbox("Metric", metrics, key="stat_metric")
-    st.markdown("**Summary by method** (average with 95% confidence range)")
-    st.dataframe(describe_by(results, "method", metric_s), hide_index=True, **stretch(st.dataframe))
-    methods = sorted(results.loc[results["metric"] == metric_s, "method"].unique())
-    if len(methods) >= 2:
-        c1, c2 = st.columns(2)
-        a = c1.selectbox("Method A", methods, index=0)
-        b = c2.selectbox("Method B", methods, index=1)
-        if a != b:
-            gc = compare_groups(results, metric_s, a, b)
-            st.markdown(f"**Across all papers:** {gc.interpretation}")
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Average difference", f"{gc.mean_diff:+.2f}")
-            m2.metric("95% confidence range", f"[{gc.ci_low:.2f}, {gc.ci_high:.2f}]" if not np.isnan(gc.ci_low) else "—")
-            m3.metric("p-value", f"{gc.welch_p:.3g}" if not np.isnan(gc.welch_p) else "—",
-                      help="Below 0.05 usually means the difference is unlikely to be chance.")
-            m4.metric("Effect size", f"{gc.cohens_d:.2f}" if not np.isnan(gc.cohens_d) else "—",
-                      help="Cohen's d: about 0.2 small, 0.5 medium, 0.8 large.")
-            with st.expander("Full statistics"):
-                st.json(gc.to_dict())
-            pc = paired_comparison(results, metric_s, a, b)
-            st.markdown(f"**Within the same paper and dataset:** "
-                        f"{pc.n_pairs} pair(s) · {a} wins {pc.wins_a}, {b} wins {pc.wins_b}, ties {pc.ties}"
-                        + (f" · mean diff {pc.mean_diff:+.2f}" if pc.n_pairs else ""))
-            if pc.n_pairs:
-                st.dataframe(pc.pairs, hide_index=True, **stretch(st.dataframe))
+        labels_short = [names[d] for d in comp.doc_ids]
+        fig = go.Figure(go.Heatmap(z=comp.similarity, x=labels_short, y=labels_short, zmin=0, zmax=1,
+                                   colorscale=[[0, "#0e1a33"], [0.5, "#2370cd"], [1, "#b6d5f8"]],
+                                   text=[[f"{v:.2f}" for v in row] for row in comp.similarity],
+                                   texttemplate="%{text}", hovertemplate="%{y} ↔ %{x}: %{z:.2f}<extra></extra>",
+                                   colorbar=dict(title="Similarity", tickfont=dict(color="#8f9bb6"))))
+        fig.update_layout(title="How similar the papers' content is (1 = identical)")
+        st.plotly_chart(style_fig(fig, height=360 + 20 * len(labels_short)), **stretch(st.plotly_chart))
     else:
-        st.caption("At least two methods with this measure are needed for a comparison.")
+        st.caption("Similarity isn't available for these papers yet.")
+
+with tab_trace:
+    st.caption("Plan → extract facts → research each paper → analyse → fact-check → research gaps again → "
+               "summarise → assemble")
+    st.dataframe(pd.DataFrame([{"Step": s.agent, "What it did": s.detail, "Time (ms)": s.ms} for s in comp.steps]),
+                 hide_index=True, **stretch(st.dataframe))
+
+matrix = pd.DataFrame({names[d]: [re.sub(r"\s*\[\d+\]", "", (comp.cell(d, a).text if comp.cell(d, a) else ""))
+                                  for a in comp.aspects] for d in comp.doc_ids}, index=comp.aspects)
+c1, c2, _ = st.columns([1, 1, 3])
+c1.download_button("Download comparison", comp.report_markdown, file_name="paper-comparison.md", mime="text/markdown")
+c2.download_button("Download table (CSV)", matrix.to_csv(), file_name="paper-comparison.csv", mime="text/csv")

@@ -1,3 +1,6 @@
+# CPU-only PyTorch wheels (much smaller; Citense needs no GPU). Harmless on macOS/Windows.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # ---- Core (required) ----
 numpy>=1.26
 pandas>=2.1
@@ -9,6 +12,7 @@ requests>=2.31
 python-dotenv>=1.0
 
 # ---- Retrieval + verification models ----
+torch>=2.2
 sentence-transformers>=3.0   # bge-small embeddings, ms-marco cross-encoder reranker, NLI cross-encoder
 faiss-cpu>=1.8               # vector index
 

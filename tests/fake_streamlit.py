@@ -218,6 +218,7 @@ def make_plotly():
     for fn in ("imshow", "bar", "scatter", "line", "box", "histogram"):
         setattr(px, fn, (lambda kind: lambda *a, **k: FakeFig(kind, *a, **k))(fn))
     go.Scatter = lambda *a, **k: ("Scatter", k)
+    go.Heatmap = lambda *a, **k: ("Heatmap", k)
     go.Figure = lambda *a, **k: FakeFig("figure")
     plotly.express, plotly.graph_objects = px, go
     return {"plotly": plotly, "plotly.express": px, "plotly.graph_objects": go}

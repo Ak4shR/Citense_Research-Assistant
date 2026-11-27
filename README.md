@@ -1,12 +1,29 @@
-# Citense
+<p align="center"><img src="app/assets/logo.svg" width="84" alt="Citense logo"></p>
 
-**Citation-grounded research assistant for academic papers.** Citense answers questions and writes literature reviews **only from the papers in your library**. Every sentence carries a numbered citation, and each one is checked against its source before you see it.
+<h1 align="center">Citense</h1>
 
-It uses **Llama 3.3 70B** in the cloud (free tier of Cloudflare Workers AI, or locally via Ollama), orchestrated with **LangChain** and **LangGraph**, with hybrid **FAISS + BM25** retrieval, **cross-encoder reranking**, **query rewriting + HyDE**, and an **NLI-based fact checker**. A **Streamlit + Plotly** dashboard adds topic modelling, clustering and trend analysis over your corpus.
+<p align="center"><b>Research intelligence for academic papers.</b><br>
+Structured paper reports, side-by-side comparison dashboards and cited answers, with every statement checked
+against the page it came from.</p>
 
-![tests](https://github.com/Ak4shR/citense/actions/workflows/ci.yml/badge.svg)
-![python](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue)
-![license](https://img.shields.io/badge/license-MIT-green)
+<p align="center">
+<img src="https://github.com/Ak4shR/citense/actions/workflows/ci.yml/badge.svg" alt="tests">
+<img src="https://img.shields.io/badge/python-3.10%E2%80%933.12-blue" alt="python">
+<img src="https://img.shields.io/badge/license-MIT-green" alt="license">
+</p>
+
+Citense is not just a chatbot over PDFs. Its agents read papers the way a researcher does and produce
+**dashboards**:
+
+- a **paper report** for any single paper: summary, research problem, contributions, method and architecture,
+  data and setup, results (with charts of every reported number) and limitations;
+- a **comparison dashboard** for 2–6 papers: a fact-checked side-by-side matrix, shared-metric results charts,
+  dataset and method overlap, content similarity, and a summary of similarities, differences and "which paper when".
+
+It also answers questions across your library, writes referenced literature reviews, and maps themes and
+trends. Under the hood: **Llama 3.3 70B** (Cloudflare Workers AI free tier, or local via Ollama), **LangChain**
+and **LangGraph** agents, hybrid **FAISS + BM25** retrieval with **cross-encoder reranking**, **query rewriting +
+HyDE**, and an **NLI-based fact checker**, in a **Streamlit + Plotly** web app.
 
 ---
 
@@ -14,6 +31,7 @@ It uses **Llama 3.3 70B** in the cloud (free tier of Cloudflare Workers AI, or l
 - [What it does](#what-it-does)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
+- [Deploy for free](#deploy-for-free)
 - [Using the app](#using-the-app)
 - [CLI](#cli)
 - [How hallucinations are reduced](#how-hallucinations-are-reduced)
@@ -30,16 +48,15 @@ It uses **Llama 3.3 70B** in the cloud (free tier of Cloudflare Workers AI, or l
 
 | Feature | Details |
 |---|---|
-| **Cited Q&A** | Ask a question and get an answer built only from retrieved passages, with `[n]` citations that link to the paper, page and section. |
-| **Multi-agent literature reviews** | A LangGraph graph of **Planner → Retriever → Writer → Fact-checker → Composer** agents writes a sectioned review. Weak sections go back to retrieval with a wider search. |
-| **Hybrid retrieval** | BM25 (implemented from scratch) + dense `bge-small-en-v1.5` embeddings in FAISS, merged with Reciprocal Rank Fusion. |
-| **Reranking** | Cross-encoder `ms-marco-MiniLM-L-6-v2` rescoring of the fused candidates. |
-| **Query rewriting + HyDE** | Llama 3 rewrites the question into several search queries and drafts a hypothetical passage, which is embedded in *document* space. All rankings are fused. |
-| **Hallucination guardrails** | Evidence-only prompting, citation validation, number and quote verification, NLI entailment/contradiction checks, strict mode that removes unsupported sentences, and refusal when the evidence is insufficient. |
-| **Research insights** | TF-IDF + NMF topic modelling, K-means paper clustering (k chosen by silhouette), PCA paper map, and rising/declining term trends with linear regression, in Plotly dashboards. |
-| **Study comparison** | Structured extraction of methods, datasets and metrics; leaderboards and SciPy statistics (Welch t, Mann–Whitney, Cohen's d, bootstrap CIs). |
-| **Evaluation suite** | Retrieval ablation (hit@k, recall@k, MRR, nDCG), answer faithfulness and citation metrics, and a hallucination benchmark comparing *LLM-only* with *RAG* and *RAG + verification*. |
-| **Observability** | Every step is traced to local JSONL, with optional LangSmith mirroring. |
+| **Paper reports** | LangGraph agents plan the report, extract structured facts (methods, datasets, every reported number with its evidence sentence), research and write each section from that paper only, fact-check it and research weak sections again. Results are charted; the report exports to Markdown or JSON. |
+| **Compare papers** | Select 2–6 papers. Agents research every paper on the same six aspects (problem, approach and architecture, data and setup, key results, strengths, limitations), fact-check every cell, then synthesise similarities, differences and "best for" guidance from the verified table. Includes shared-metric charts, dataset/method overlap and a content-similarity heatmap. |
+| **Cited Q&A** | Answers built only from retrieved passages, with `[n]` citations to paper, page and section. |
+| **Literature reviews** | Planner → retriever → writer → fact-checker → composer agents write a sectioned, referenced review. |
+| **Hybrid retrieval** | BM25 (implemented from scratch) + dense `bge-small-en-v1.5` embeddings in FAISS, merged with Reciprocal Rank Fusion, then cross-encoder reranking. |
+| **Query rewriting + HyDE** | Llama 3 rewrites questions into several search queries and drafts a hypothetical passage that is embedded in document space. |
+| **Hallucination guardrails** | Evidence-only prompting, citation validation, number and quote verification, NLI entailment and contradiction checks, removal of unverified statements, and insufficient-evidence refusals. Reports and comparisons always run in strict mode. |
+| **Themes & trends** | TF-IDF + NMF topics, K-means paper clusters (k chosen by silhouette), PCA paper map, rising and declining terms. |
+| **Evaluation suite** | Retrieval ablation (hit@k, recall@k, MRR, nDCG), answer faithfulness and citation metrics, and a hallucination benchmark comparing LLM-only with RAG and RAG + verification. |
 
 ---
 
@@ -74,6 +91,35 @@ flowchart LR
     W --> FC[Fact-checker<br/>NLI + number checks]
     FC -->|weak section and rounds left| RT
     FC -->|all verified or max rounds| C[Composer<br/>renumber, dedupe, gaps, references]
+    C --> E((end))
+```
+
+**Paper report agents:**
+
+```mermaid
+flowchart LR
+    S((start)) --> P[Planner<br/>report outline]
+    P --> X[Extractor<br/>methods, datasets, numbers, keywords]
+    X --> R[Retriever<br/>search within the paper]
+    R --> W[Writer<br/>cited section drafts]
+    W --> F[Fact-checker<br/>strict verification]
+    F -->|weak sections| R
+    F --> C[Composer<br/>dashboard + Markdown]
+    C --> E((end))
+```
+
+**Comparison agents:**
+
+```mermaid
+flowchart LR
+    S((start)) --> P[Planner<br/>papers x aspects]
+    P --> X[Extractor<br/>structured facts per paper]
+    X --> R[Retriever<br/>per paper, per aspect]
+    R --> A[Analyst<br/>fills every cell, one call per paper]
+    A --> F[Fact-checker<br/>verifies every cell]
+    F -->|papers with gaps| R
+    F --> Y[Synthesizer<br/>similarities, differences, best for]
+    Y --> C[Composer<br/>matrix, charts, similarity]
     C --> E((end))
 ```
 
@@ -115,17 +161,27 @@ citense samples && streamlit run app/Home.py
 
 ---
 
+## Deploy for free
+
+Citense deploys to **Streamlit Community Cloud** straight from this repository (main file `app/Home.py`,
+Python 3.11). Add your Cloudflare credentials as app secrets, plus `CITENSE_AUTOLOAD_DEMO = "1"` and
+`CITENSE_DEMO_MODE = "1"` for a public demo. A `Dockerfile` is included for any container host. Full steps:
+[`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+---
+
 ## Using the app
 
 | Page | What you can do |
 |---|---|
-| **Overview** | See your library at a glance and what Citense can do; load the demo library. |
+| **Overview** | Your library at a glance, shortcuts to reports and comparisons, and the demo library. |
 | **Library** | Upload PDFs, import papers from arXiv, paste text, and manage your papers. |
-| **Ask** | Ask questions and get cited answers; open **Sources** and **How this answer was checked** under any answer. |
-| **Literature review** | Enter a topic to get a structured, referenced review; download it as Markdown. |
-| **Insights** | Main themes, groups of similar papers, and ideas gaining or losing attention over time. |
-| **Compare studies** | Methods, datasets and results from every paper in one table, with charts and simple statistics. |
-| **Settings** | Answer length, sources per answer, fact-checking strictness, and your data. |
+| **Paper reports** | Generate (or reopen) a structured, fact-checked report on any paper; download it as Markdown or JSON. |
+| **Compare papers** | Pick 2–6 papers for a side-by-side matrix, results charts, overlap and similarity, and a written summary. |
+| **Ask** | Cited answers across your library, with **Sources** and **How this answer was checked** under each answer. |
+| **Literature review** | A structured, referenced review on any topic. |
+| **Themes & trends** | Main themes, groups of similar papers, and ideas gaining or losing attention over time. |
+| **Settings** | Answer length, sources per answer, verification strictness, and your data. |
 
 Developer tools (retrieval ablations, answer-quality metrics and the hallucination benchmark) are available through `citense eval` and the hidden `/Evaluate` page; service configuration lives in `.env` (`citense configure`), not in the UI.
 
@@ -198,13 +254,14 @@ Reports are saved to `workspace/eval/` and shown on the Evaluate page. The demo 
 bash test.sh          # or: .venv/bin/python -m pytest -q
 ```
 
-**165 tests** cover:
+**187 tests** cover:
 - the chunker and loaders;
 - BM25, RRF and the retriever;
 - query rewriting and HyDE;
 - guardrails, NLI and the number/quote checks;
 - the LangChain chain (with a fake `langchain_core`);
-- the agent graph (planner fallback, retry loop, max rounds, insufficient evidence, cross-section dedupe);
+- the agent graphs (planner fallback, retry loop, max rounds, insufficient evidence, cross-section dedupe);
+- paper report and comparison agents (strict verification removing invented claims, extractive fallbacks, caching, input validation);
 - insights (topics, silhouette-selected k, trend slopes, empty library);
 - the evaluation metrics and the hallucination benchmark;
 - the CLI and Streamlit page smoke tests.
@@ -237,7 +294,7 @@ Settings come from the defaults, then `workspace/settings.json`, then `CITENSE_*
 
 ```
 citense/
-  agents/         LangGraph review agents (graph.py: StateGraph / MiniStateGraph, review.py: agents)
+  agents/         LangGraph agents: review.py (literature reviews), paper_intel.py (paper reports, comparisons)
   analysis/       insights.py (TF-IDF, NMF, K-means, trends), compare.py, stats.py
   evaluation/     metrics, ablation runner, hallucination benchmark, RAGAS adapter
   extraction/     LLM + rule-based structured study extraction
@@ -249,7 +306,7 @@ citense/
   observability/  JSONL + LangSmith tracing
   service.py      Citense facade used by the UI and CLI
   cli.py          command-line interface
-app/              Streamlit app (Home + 7 pages)
+app/              Streamlit app (Overview + 7 pages, assets/ with logo and favicon)
 data/sample/      8 synthetic demo papers (md + pdf) + labelled eval set
 docs/REPORT.md    full technical report: stack, learning resources, build guide
 tests/            pytest suite

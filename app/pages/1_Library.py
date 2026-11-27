@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from ui import empty_state, get_app, page, stretch
+from ui import demo_mode, empty_state, get_app, page, stretch
 
 page("Library", "📁", subtitle="Upload PDFs, import papers from arXiv and manage what Citense can cite.", eyebrow="Workspace")
 app = get_app()
@@ -113,7 +113,7 @@ with tab_manage:
                     except OSError:
                         st.caption("PDF file missing")
             with c3:
-                if st.button("Delete paper", type="secondary"):
+                if not demo_mode() and st.button("Delete paper", type="secondary"):
                     st.session_state["confirm_delete"] = sel
             if st.session_state.get("confirm_delete") == sel:
                 st.warning("Delete this paper and everything extracted from it? This cannot be undone.")
@@ -127,7 +127,7 @@ with tab_manage:
                     st.text(c.text[:1200])
         st.divider()
         st.markdown("**Rebuild search index** · use this if search results seem out of date.")
-        if st.button("Rebuild search index"):
+        if not demo_mode() and st.button("Rebuild search index"):
             bar = st.progress(0.0)
             n_chunks = app.reindex(lambda f, label: bar.progress(min(f, 1.0), text=label[:60]))
             bar.empty()

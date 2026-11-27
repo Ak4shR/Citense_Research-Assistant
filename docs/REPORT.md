@@ -15,6 +15,10 @@ It goes with the code in this repository; file paths refer to it.
 
 Citense is a local research assistant for academic papers. You add PDFs (or pull them from arXiv), then:
 
+- **open a paper report**: a structured, fact-checked dashboard of one paper (summary, problem, contributions,
+  method and architecture, data, charted results, limitations);
+- **compare papers**: select 2–6 papers and get a side-by-side matrix, shared-metric charts, dataset/method
+  overlap, content similarity and a summary of how they agree and differ;
 - **ask questions** and get answers where every sentence cites a passage from your papers;
 - **generate a literature review**: a team of LangGraph agents plans sections, retrieves evidence, writes, fact-checks and assembles a cited report;
 - **explore the corpus**: topics, clusters and trends in interactive Plotly dashboards;
@@ -133,6 +137,18 @@ The agents form a LangGraph `StateGraph` over a typed state (`topic, sections, p
 - **Composer**: renumbers citations globally, removes evidence repeated across sections, adds a *Gaps* section for unsupported parts, and builds the reference list.
 
 If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (nodes, edges, conditional edges, recursion limit). The agents are identical on both backends, and the UI shows which backend ran.
+
+### 3.7b Paper reports and comparisons (`agents/paper_intel.py`)
+- **Paper report graph:** Planner (fixed seven-section outline) → Extractor (structured facts and distinctive
+  TF-IDF keywords) → Retriever (searches only that paper; no query expansion or relevance refusal, since the
+  paper is known to be relevant) → Writer → Fact-checker (always strict) → retry → Composer. Reports are cached
+  as JSON in the workspace and invalidated when the paper is deleted.
+- **Comparison graph:** Planner (papers × six aspects) → Extractor → Retriever (one scoped search per paper per
+  aspect, merged round-robin) → Analyst (one JSON call per paper fills every aspect with cited sentences) →
+  Fact-checker (strict verification of every cell; unsupported cells become "Not reported") → retry for papers
+  with gaps → Synthesizer (similarities, differences, "best for", written only from the verified table) →
+  Composer (shared-metric results, dataset/method overlap, cosine similarity of mean paper embeddings).
+- Both graphs fall back to quoted evidence when no AI service is connected, so they are fully testable offline.
 
 ### 3.8 Research insights (`analysis/insights.py`)
 - **Topic modelling**: TF-IDF (uni+bi-grams, English stop words, `min_df` scaled to corpus size) on chunks, then **NMF**. The number of topics is chosen automatically from the corpus size unless you set it. Paper-topic weights are averaged over each paper's chunks and normalised.

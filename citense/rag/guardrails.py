@@ -277,6 +277,10 @@ def check_answer(
                            warnings, raw_answer=raw, removed=removed)
 
 
+_METADATA_LINE = re.compile(r"^\s*(authors?|year|keywords?|doi|arxiv|affiliations?|correspondence|e-?mail)\s*:",
+                            re.IGNORECASE)
+
+
 def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentences: int = 4) -> str:
     """Compose an answer purely from verbatim evidence sentences (no LLM)."""
     if not contexts:
@@ -285,6 +289,8 @@ def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentenc
     for rank, rc in enumerate(contexts, start=1):
         for s in split_sentences(rc.chunk.text):
             if len(s.split()) < 6 or s.count("|") >= 2:  # skip fragments and table dumps
+                continue
+            if _METADATA_LINE.match(s):  # "Authors: ...", "Year: 2024", "Keywords: ..." are not evidence
                 continue
             rel = content_overlap(question, s)
             scored.append((rel + 0.05 / rank, rank, s))

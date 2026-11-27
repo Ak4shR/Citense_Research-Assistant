@@ -109,6 +109,8 @@ class RAGPipeline:
             timings["condense"] = (time.perf_counter() - t) * 1000
         use_rw = retrieval_overrides.pop("use_query_rewriting", None)
         use_hyde = retrieval_overrides.pop("use_hyde", None)
+        min_rel = retrieval_overrides.pop("min_rerank_score", None)
+        min_rel = self.settings.min_rerank_score if min_rel is None else float(min_rel)
         use_rw = self.settings.use_query_rewriting if use_rw is None else use_rw
         use_hyde = self.settings.use_hyde if use_hyde is None else use_hyde
         cfg = retrieval_config_from(self.settings, **retrieval_overrides)
@@ -133,7 +135,7 @@ class RAGPipeline:
         contexts = [r for r in res.chunks if r.score >= self.settings.min_relevance]
         # refuse early when even the best passage is judged irrelevant by the reranker
         reranked = [r.rerank_score for r in contexts if r.rerank_score is not None]
-        if reranked and max(reranked) < self.settings.min_rerank_score:
+        if reranked and max(reranked) < min_rel:
             warnings.append("None of your papers seem to cover this question closely enough to answer it.")
             contexts = []
         for rc in contexts:
@@ -149,12 +151,15 @@ class RAGPipeline:
         return PreparedQuery(q, search_q, contexts, messages, timings, warnings, context_text,
                              [search_q] + rewrites)
 
-    def finalize(self, prepared: PreparedQuery, raw_answer: str, gen_ms: float = 0.0) -> GroundedAnswer:
+    def finalize(self, prepared: PreparedQuery, raw_answer: str, gen_ms: float = 0.0,
+                 strict: Optional[bool] = None) -> GroundedAnswer:
+        """Verify an answer. ``strict`` overrides the strict-mode setting (reports and comparisons force it on)."""
         with self.tracer.span("guardrails", "parser", inputs={"answer": raw_answer[:2000]}) as sp:
             rep = check_answer(raw_answer, prepared.contexts, self.settings.support_threshold,
                                self.settings.min_faithfulness, nli=self.nli,
                                entailment_threshold=self.settings.entailment_threshold,
-                               strict=self.settings.strict_mode and not self.llm.is_extractive)
+                               strict=(self.settings.strict_mode if strict is None else strict)
+                               and not self.llm.is_extractive)
             sp.outputs = {"status": rep.status, "faithfulness": rep.faithfulness, "warnings": rep.warnings}
         timings = dict(prepared.timings)
         if gen_ms:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from ui import get_app, page
+from ui import demo_mode, get_app, page
 
 page("Settings", "⚙️", subtitle="Choose how Citense answers and manage your data.", eyebrow="Account")
 app = get_app()
@@ -60,7 +60,7 @@ else:
 st.subheader("Your data")
 st.caption(f"Papers, history and reviews are stored on this computer in `{app.settings.workspace}`.")
 c1, _ = st.columns([1, 3])
-if c1.button("Clear question history"):
+if not demo_mode() and c1.button("Clear question history"):
     with app.db.connect() as con:
         con.execute("DELETE FROM qa_history")
     st.success("Question history cleared.")
