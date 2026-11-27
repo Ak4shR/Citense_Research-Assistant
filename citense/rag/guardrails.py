@@ -136,6 +136,53 @@ def _units(text: str) -> list[list[str]]:
     return out
 
 
+_FRAMING_RE = re.compile(r"^(?:however|moreover|additionally|in addition|furthermore|overall|finally|also|"
+                         r"in summary|in short|notably|importantly|specifically|in particular|that said)\s*,?\s+",
+                         re.I)
+
+
+def _premises(evidence: str, chunk_text: str) -> list[str]:
+    """Evidence to test a claim against: the best sentence window and, for passages that fit the NLI model, the
+    whole passage (claims often combine two sentences, e.g. 'limited to 300 answers and a single model')."""
+    out = [evidence] if evidence else []
+    if chunk_text and len(chunk_text.split()) <= 320 and chunk_text.strip() != evidence.strip():
+        out.append(chunk_text)
+    return out
+
+
+def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_threshold: float,
+                  entailment_threshold: float) -> dict:
+    """Check one claim against its cited passages. Returns overlap, evidence, NLI scores and a reason ('' = ok)."""
+    core = _FRAMING_RE.sub("", claim).strip() or claim
+    best, best_rc = 0.0, None
+    for rc in cited:
+        sc = content_overlap(core, rc.chunk.text)
+        if sc > best:
+            best, best_rc = sc, rc
+    evidence = best_evidence(core, best_rc.chunk.text)[0] if best_rc else ""
+    bad_nums = unsupported_numbers(claim, [rc.chunk.text for rc in cited]) if cited else []
+    ent = con = None
+    if nli is not None and evidence:
+        scores = [nli.score(p, core) for p in _premises(evidence, best_rc.chunk.text)]
+        ent = max(e for e, _ in scores)
+        con = scores[0][1]  # contradiction is judged against the most targeted evidence
+    lexical_ok = best >= support_threshold
+    if semantic_nli:
+        semantic_ok = (ent is not None and ent >= entailment_threshold) or best >= 0.75 or \
+            (lexical_ok and ent is not None and ent >= 0.2 and (con or 0.0) < 0.2)
+    else:
+        semantic_ok = lexical_ok
+    reason = ""
+    if bad_nums:
+        reason = f"number(s) {', '.join(bad_nums)} not in the cited source"
+    elif con is not None and con >= 0.5:
+        reason = "contradicts the cited source"
+    elif not semantic_ok:
+        reason = "weakly supported by the cited source"
+    return {"overlap": best, "rc": best_rc, "evidence": evidence, "ent": ent, "con": con, "bad_nums": bad_nums,
+            "reason": reason}
+
+
 def check_answer(
     answer: str,
     contexts: list[RetrievedChunk],
@@ -164,6 +211,7 @@ def check_answer(
 
     # --- sentence-level verification -------------------------------------------
     units = _units(text)
+    repaired = 0
     sentences: list[SentenceSupport] = []
     kept_units: list[list[str]] = []
     for merged in units:
@@ -181,31 +229,32 @@ def check_answer(
                 kept.append(s)
                 continue
             cited = [contexts[mk - 1] for mk in markers]
-            best, best_rc = 0.0, None
-            for rc in cited:
-                sc = content_overlap(claim, rc.chunk.text)
-                if sc > best:
-                    best, best_rc = sc, rc
-            evidence = best_evidence(claim, best_rc.chunk.text)[0] if best_rc else ""
-            bad_nums = unsupported_numbers(claim, [rc.chunk.text for rc in cited]) if cited else []
-            ent = con = None
-            if nli is not None and evidence:
-                ent, con = nli.score(evidence, claim)
-            lexical_ok = best >= support_threshold
-            semantic_ok = ((ent is not None and ent >= entailment_threshold) or best >= 0.75) if semantic_nli \
-                else lexical_ok
+            v = _verify_claim(claim, cited, nli, semantic_nli, support_threshold, entailment_threshold)
             has_bad_quote = any(q.lower()[:40] in s.lower() for q in bad_quotes)
-            reason = ""
+            fixable = v["reason"] == "weakly supported by the cited source" or v["reason"].startswith("number(s)")
+            if markers and fixable and not has_bad_quote:
+                # citation repair: the claim may be right but cite the wrong passage - re-point it if another
+                # retrieved passage supports it on its own
+                options = []
+                for idx, rc in enumerate(contexts, start=1):
+                    if idx in markers:
+                        continue
+                    alt = _verify_claim(claim, [rc], nli, semantic_nli, support_threshold, entailment_threshold)
+                    if alt["reason"] == "":
+                        options.append(((alt["ent"] or 0.0), alt["overlap"], -idx, idx, alt))
+                if options:
+                    *_, idx, alt = max(options, key=lambda o: o[:3])
+                    v, markers = alt, [idx]
+                    s = _MARKER_RE.sub("", s).rstrip()
+                    s = (s[:-1] + f" [{idx}]" + s[-1]) if s and s[-1] in ".!?" else f"{s} [{idx}]"
+                    repaired += 1
             if not markers:
-                reason = "no citation"
-            elif bad_nums:
-                reason = f"number(s) {', '.join(bad_nums)} not in the cited source"
-            elif con is not None and con >= 0.5:
-                reason = "contradicts the cited source"
-            elif has_bad_quote:
-                reason = "quoted text not found in sources"
-            elif not semantic_ok:
-                reason = "weakly supported by the cited source"
+                v["reason"] = "no citation"
+            elif has_bad_quote and v["reason"] in ("", "weakly supported by the cited source"):
+                v["reason"] = "quoted text not found in sources"
+            reason = v["reason"]
+            best, best_rc, evidence, ent, con, bad_nums = (v["overlap"], v["rc"], v["evidence"], v["ent"], v["con"],
+                                                            v["bad_nums"])
             supported = reason == ""
             item = SentenceSupport(sentence=claim, markers=markers, support=round(min(best, 1.0), 3),
                                    supported=supported, best_chunk_id=best_rc.chunk.chunk_id if best_rc else None,
@@ -217,6 +266,9 @@ def check_answer(
                 kept.append(s)
         kept_units.append(kept)
 
+    if repaired:
+        warnings.append(f"Corrected {repaired} citation{'s' * (repaired != 1)} to point at the passage that "
+                        "supports the statement.")
     claims = sentences
     if claims:
         faithfulness = sum(s.supported for s in claims) / len(claims)
