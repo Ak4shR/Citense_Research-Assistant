@@ -216,16 +216,22 @@ def cmd_eval(args) -> int:
 
 # ----------------------------------------------------------------------------- configure
 SERVICES = {
-    # name: (label, model, base url, needs account id, where to get credentials)
+    # name: (label, model, base url, needs account id, where to get credentials, role)
+    # role "primary" sets the main provider; role "fallback" adds a fail-over key without touching the primary.
     "cloudflare": ("Cloudflare Workers AI - Llama 3.3 70B (free daily quota)", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
                    "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1", True,
-                   "dash.cloudflare.com -> AI -> Workers AI -> 'Use REST API' (Account ID + API token)"),
-    "openrouter": ("OpenRouter", "google/gemma-4-31b-it:free", "https://openrouter.ai/api/v1", False,
-                   "https://openrouter.ai/keys"),
-    "groq": ("Groq", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1", False, "https://console.groq.com/keys"),
-    "ollama": ("Ollama (local Llama 3)", "llama3.1:8b", "http://localhost:11434", False, ""),
-    "none": ("No AI service (answers are quoted evidence)", "none", "", False, ""),
+                   "dash.cloudflare.com -> AI -> Workers AI -> 'Use REST API' (Account ID + API token)", "primary"),
+    "groq": ("Groq - fallback (free plan)", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1", False,
+             "https://console.groq.com/keys", "fallback"),
+    "gemini": ("Google Gemini - fallback (free tier)", "gemini-3.8-flash",
+               "https://generativelanguage.googleapis.com/v1beta/openai", False,
+               "https://aistudio.google.com/apikey", "fallback"),
+    "openrouter": ("OpenRouter (primary)", "google/gemma-4-31b-it:free", "https://openrouter.ai/api/v1", False,
+                   "https://openrouter.ai/keys", "primary"),
+    "none": ("No AI service (answers are quoted evidence)", "none", "", False, "", "primary"),
 }
+FALLBACK_ENV = {"groq": ("CITENSE_GROQ_API_KEY", "CITENSE_GROQ_MODEL"),
+                "gemini": ("CITENSE_GEMINI_API_KEY", "CITENSE_GEMINI_MODEL")}
 
 
 def default_env_path() -> Path:
@@ -233,18 +239,19 @@ def default_env_path() -> Path:
 
 
 def cmd_configure(args) -> int:
-    """Connect the AI service once; credentials are written to the project's .env (git-ignored)."""
+    """Connect an AI service; credentials are written to the project's .env (git-ignored).
+    Run it again with --service groq / gemini to add free fail-over providers."""
     import getpass
 
     from .envfile import update_env
-    from .llm.clients import build_llm
+    from .llm.clients import OpenAICompatibleClient
 
     interactive = sys.stdin.isatty() and not args.yes
     service = args.service
     if not service:
         if interactive:
             names = list(SERVICES)
-            print("Which AI service should Citense use?")
+            print("Which AI service do you want to connect?")
             for i, n in enumerate(names, 1):
                 print(f"  {i}. {SERVICES[n][0]}")
             choice = input("Choose [1]: ").strip() or "1"
@@ -254,13 +261,10 @@ def cmd_configure(args) -> int:
     if service not in SERVICES:
         print(f"Unknown service '{service}'. Choose one of: {', '.join(SERVICES)}", file=sys.stderr)
         return 2
-    label, model, url, needs_account, where = SERVICES[service]
+    label, model, url, needs_account, where, role = SERVICES[service]
     model = args.model_id or model
-    env = {}
     if service == "none":
         env = {"CITENSE_LLM_PROVIDER": "extractive"}
-    elif service == "ollama":
-        env = {"CITENSE_LLM_PROVIDER": "ollama", "CITENSE_LLM_MODEL": model, "CITENSE_LLM_BASE_URL": url}
     else:
         account, token = args.account_id or "", args.token or ""
         if where and interactive and (not token or (needs_account and not account)):
@@ -268,22 +272,26 @@ def cmd_configure(args) -> int:
         if needs_account and not account and interactive:
             account = input("Account ID: ").strip()
         if not token and interactive:
-            token = getpass.getpass("API token (input hidden): ").strip()
+            token = getpass.getpass("API key (input hidden): ").strip()
         if (needs_account and not account) or not token:
             print("Missing credentials: pass --token" + (" and --account-id" if needs_account else "") +
                   " or run interactively.", file=sys.stderr)
             return 2
-        env = {"CITENSE_LLM_PROVIDER": "openai_compatible", "CITENSE_LLM_MODEL": model, "CITENSE_LLM_BASE_URL": url,
-               "CITENSE_LLM_API_KEY": token}
-        if needs_account:
-            env["CITENSE_LLM_ACCOUNT_ID"] = account
+        if role == "fallback":
+            key_var, model_var = FALLBACK_ENV[service]
+            env = {key_var: token, model_var: model}
+        else:
+            env = {"CITENSE_LLM_PROVIDER": "openai_compatible", "CITENSE_LLM_MODEL": model,
+                   "CITENSE_LLM_BASE_URL": url, "CITENSE_LLM_API_KEY": token}
+            if needs_account:
+                env["CITENSE_LLM_ACCOUNT_ID"] = account
     path = Path(args.env_file) if args.env_file else default_env_path()
     update_env(path, env, set_process_env=False)
     print(f"Saved {label} settings to {path}")
-    if env["CITENSE_LLM_PROVIDER"] == "extractive" or args.no_test:
+    if service == "none" or args.no_test:
         return 0
-    endpoint = env.get("CITENSE_LLM_BASE_URL", "").replace("{ACCOUNT_ID}", env.get("CITENSE_LLM_ACCOUNT_ID", ""))
-    ok, msg = build_llm(env["CITENSE_LLM_PROVIDER"], model, endpoint, env.get("CITENSE_LLM_API_KEY", "")).health()
+    endpoint = url.replace("{ACCOUNT_ID}", account)
+    ok, msg = OpenAICompatibleClient(model, endpoint, token).health()
     print(("Connection OK: " if ok else "Connection test failed: ") + msg)
     if ok:
         print("Restart the app (bash run.sh) to use it.")
@@ -293,15 +301,15 @@ def cmd_configure(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="citense", description="Citense research copilot CLI")
     p.add_argument("--workspace", help="workspace folder (default: ./workspace)")
-    p.add_argument("--provider", choices=["ollama", "openai_compatible", "extractive"])
-    p.add_argument("--model", help="LLM model name, e.g. llama3.1:8b")
+    p.add_argument("--provider", choices=["openai_compatible", "extractive"])
+    p.add_argument("--model", help="LLM model id, e.g. @cf/meta/llama-3.3-70b-instruct-fp8-fast")
     p.add_argument("--embedding", help="embedding model, e.g. BAAI/bge-small-en-v1.5 or hashing")
     p.add_argument("--no-rerank", action="store_true")
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("configure", help="connect the AI service (saved to .env)")
-    s.add_argument("--service", choices=list(SERVICES), help="AI service (default: cloudflare)")
+    s.add_argument("--service", choices=list(SERVICES), help="AI service (default: cloudflare; groq/gemini add fail-over keys)")
     s.add_argument("--account-id", dest="account_id", help="Cloudflare account ID")
     s.add_argument("--token", help="API token / key (prompted securely if omitted)")
     s.add_argument("--model-id", dest="model_id", help="override the model id")

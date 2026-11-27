@@ -25,7 +25,10 @@ except Exception:  # pragma: no cover - dotenv is optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-LLMProvider = Literal["ollama", "openai_compatible", "extractive"]
+LLMProvider = Literal["openai_compatible", "extractive"]
+
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 
 class Settings(BaseModel):
@@ -62,12 +65,23 @@ class Settings(BaseModel):
 
     # --- generation --------------------------------------------------------
     # Default: Llama 3.3 70B on Cloudflare Workers AI (free daily allocation, OpenAI-compatible API).
-    # {ACCOUNT_ID} in the base URL is filled from llm_account_id. Ollama / OpenRouter / Groq stay available.
+    # {ACCOUNT_ID} in the base URL is filled from llm_account_id. Any OpenAI-compatible hosted API works here.
+    # Groq and Gemini (both free tiers) are optional fallbacks: when the primary service is rate-limited or out
+    # of its daily quota, requests fail over to the next configured provider. No local models.
     llm_provider: LLMProvider = "openai_compatible"
     llm_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     llm_base_url: str = "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1"
     llm_account_id: str = Field("", description="Cloudflare account ID (fills {ACCOUNT_ID} in the base URL).")
     llm_api_key: str = ""
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+
+    # --- storage backend ------------------------------------------------------
+    database_url: str = Field("", description="Postgres URL (e.g. Supabase/Neon free tier). Empty: SQLite in the workspace.")
+    upload_ttl_hours: float = Field(24.0, ge=0.0, le=24 * 30,
+                                    description="Visitor uploads are deleted after this many hours (0 = keep).")
     temperature: float = Field(0.1, ge=0.0, le=2.0)
     max_tokens: int = Field(900, ge=64, le=8192)
     request_timeout: int = Field(180, ge=5, le=1200)
@@ -82,6 +96,11 @@ class Settings(BaseModel):
     # --- observability -----------------------------------------------------
     enable_tracing: bool = True
     langsmith_project: str = "citense"
+
+    @field_validator("llm_provider", mode="before")
+    @classmethod
+    def _legacy_provider(cls, v: Any) -> Any:
+        return "openai_compatible" if v == "ollama" else v  # local models were removed
 
     @field_validator("workspace", mode="before")
     @classmethod
@@ -125,23 +144,44 @@ class Settings(BaseModel):
     # --------------------------------------------------------------- persist
     def save(self) -> Path:
         self.ensure_dirs()
-        data = self.model_dump(mode="json", exclude={"workspace", "llm_api_key"})
+        data = self.model_dump(mode="json", exclude={"workspace", "llm_api_key", "groq_api_key",
+                                                         "gemini_api_key", "database_url"})
         self.settings_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
         return self.settings_file
 
 
-def llm_config_problem(s: "Settings") -> str:
-    """Why the configured AI service can't be used (missing credentials), or '' if it looks complete.
-    Pure check - no network call."""
-    if s.llm_provider != "openai_compatible":
-        return ""
+def _primary_problem(s: "Settings") -> str:
     url = s.llm_endpoint
     if "{ACCOUNT_ID}" in url:
-        return "AI service not connected: Cloudflare account ID missing. Run `citense configure`."
-    local = any(h in url for h in ("localhost", "127.0.0.1", "0.0.0.0"))
-    if not s.llm_api_key and not local:
-        return "AI service not connected: API token missing. Run `citense configure`."
+        return "Cloudflare account ID missing"
+    if not s.llm_api_key:
+        return "API token missing"
+    if any(h in url for h in ("localhost", "127.0.0.1", "0.0.0.0")):
+        return "local endpoints are not supported - use a hosted API"
     return ""
+
+
+def llm_providers(s: "Settings") -> list[tuple[str, str, str, str]]:
+    """Hosted providers that have credentials, in fail-over order: (label, model, base_url, api_key)."""
+    if s.llm_provider != "openai_compatible":
+        return []
+    out = []
+    if not _primary_problem(s):
+        label = "Cloudflare Workers AI" if "cloudflare" in s.llm_endpoint else "Primary"
+        out.append((label, s.llm_model, s.llm_endpoint, s.llm_api_key))
+    if s.groq_api_key.strip():
+        out.append(("Groq", s.groq_model, GROQ_BASE_URL, s.groq_api_key.strip()))
+    if s.gemini_api_key.strip():
+        out.append(("Google Gemini", s.gemini_model, GEMINI_BASE_URL, s.gemini_api_key.strip()))
+    return out
+
+
+def llm_config_problem(s: "Settings") -> str:
+    """Why no AI service can be used (missing credentials), or '' if at least one provider is configured.
+    Pure check - no network call."""
+    if s.llm_provider != "openai_compatible" or llm_providers(s):
+        return ""
+    return f"AI service not connected: {_primary_problem(s)}. Run `citense configure` or add the hosting secrets."
 
 
 def _env_overrides() -> dict[str, Any]:
@@ -152,10 +192,19 @@ def _env_overrides() -> dict[str, Any]:
             out[name] = env
     # conventional names for API keys
     if "llm_api_key" not in out:
-        for key in ("CLOUDFLARE_API_TOKEN", "OPENROUTER_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "CITENSE_API_KEY"):
+        for key in ("CLOUDFLARE_API_TOKEN", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "CITENSE_API_KEY"):
             if os.environ.get(key):
                 out["llm_api_key"] = os.environ[key]
                 break
+    if "groq_api_key" not in out and os.environ.get("GROQ_API_KEY"):
+        out["groq_api_key"] = os.environ["GROQ_API_KEY"]
+    if "gemini_api_key" not in out:
+        for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            if os.environ.get(key):
+                out["gemini_api_key"] = os.environ[key]
+                break
+    if "database_url" not in out and os.environ.get("DATABASE_URL"):
+        out["database_url"] = os.environ["DATABASE_URL"]
     if "llm_account_id" not in out and os.environ.get("CLOUDFLARE_ACCOUNT_ID"):
         out["llm_account_id"] = os.environ["CLOUDFLARE_ACCOUNT_ID"]
     return out

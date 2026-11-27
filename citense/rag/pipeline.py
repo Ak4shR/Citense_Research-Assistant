@@ -222,11 +222,19 @@ class RAGPipeline:
             try:
                 with self.tracer.span("generate", "llm", inputs={"model": self.llm.name}) as sp:
                     for piece in self._stream(prepared):
+                        if piece is None:
+                            continue
+                        piece = piece if isinstance(piece, str) else str(piece)
                         pieces.append(piece)
                         yield piece
                     sp.outputs = "".join(pieces)
             except LLMError as e:
                 yield self._error(question, e, prepared)
+                return
+            except Exception as e:  # never surface a raw stack/validation error to the reader
+                log.exception("Streaming generation failed")
+                yield self._error(question, LLMError(f"The AI service returned an unexpected response ({type(e).__name__})."),
+                                  prepared)
                 return
             ans = self.finalize(prepared, "".join(pieces), (time.perf_counter() - t) * 1000)
             ans.trace_id = root.span_id

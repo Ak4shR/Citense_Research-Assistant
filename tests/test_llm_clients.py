@@ -11,8 +11,8 @@ from citense.llm.clients import (
     ExtractiveClient,
     LLMError,
     Message,
-    OllamaClient,
     OpenAICompatibleClient,
+    RouterClient,
     build_llm,
     parse_json_response,
 )
@@ -45,67 +45,120 @@ class FakeResp:
         return False
 
 
-def test_ollama_generate_sends_expected_payload(monkeypatch):
-    seen = {}
-
-    def fake_post(url, json=None, timeout=None, stream=False):
-        seen.update(url=url, payload=json)
-        return FakeResp(payload={"message": {"content": "hello [1]"}})
-
-    monkeypatch.setattr(clients.requests, "post", fake_post)
-    out = OllamaClient("llama3.1:8b", "http://h:11434/").generate(MSGS, temperature=0.2, max_tokens=50)
-    assert out == "hello [1]"
-    assert seen["url"] == "http://h:11434/api/chat"
-    assert seen["payload"]["options"]["temperature"] == 0.2
-    assert seen["payload"]["options"]["num_predict"] == 50
-    assert seen["payload"]["stream"] is False and "format" not in seen["payload"]
+def _sse(*objs):
+    return [("data: " + json.dumps(o)).encode() for o in objs] + [b"data: [DONE]"]
 
 
-def test_ollama_json_schema_and_fallback_on_400(monkeypatch):
-    payloads = []
-
-    def fake_post(url, json=None, timeout=None, stream=False):
-        payloads.append(json)
-        if len(payloads) == 1:
-            return FakeResp(status=400, payload={}, text="bad format")
-        return FakeResp(payload={"message": {"content": "{}"}})
-
-    monkeypatch.setattr(clients.requests, "post", fake_post)
-    OllamaClient().generate(MSGS, json_schema={"type": "object"})
-    assert payloads[0]["format"] == {"type": "object"}
-    assert payloads[1]["format"] == "json"
-
-
-def test_ollama_stream(monkeypatch):
-    lines = [json.dumps({"message": {"content": p}, "done": False}).encode() for p in ["Hel", "lo"]]
-    lines.append(json.dumps({"message": {"content": ""}, "done": True}).encode())
+def test_stream_coerces_numeric_and_list_tokens(monkeypatch):
+    """Cloudflare streams digits as JSON numbers ({"content": 5}); that used to crash generation."""
+    lines = _sse({"choices": [{"delta": {"content": "Top-"}}]}, {"choices": [{"delta": {"content": 5}}]},
+                 {"choices": [{"delta": {"content": 0.5}}]}, {"choices": [{"delta": {"content": None}}]},
+                 {"choices": [{"delta": {}}]}, {"choices": []},
+                 {"choices": [{"delta": {"content": [{"type": "text", "text": " acc"}]}}]})
     monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(lines=lines))
-    assert "".join(OllamaClient().stream(MSGS)) == "Hello"
+    out = list(OpenAICompatibleClient("m", "https://x/v1", "k").stream(MSGS))
+    assert all(isinstance(t, str) for t in out)
+    assert "".join(out) == "Top-50.5 acc"
 
 
-def test_ollama_connection_error_is_friendly(monkeypatch):
-    def boom(*a, **k):
-        raise requests.ConnectionError("refused")
-
-    monkeypatch.setattr(clients.requests, "post", boom)
-    with pytest.raises(LLMError, match="Is it running"):
-        OllamaClient().generate(MSGS)
-    with pytest.raises(LLMError):
-        list(OllamaClient().stream(MSGS))
+@pytest.mark.parametrize("content,expected", [(7, "7"), (None, ""), ([{"text": "a"}, "b"], "ab"), ("s", "s")])
+def test_generate_coerces_content(monkeypatch, content, expected):
+    monkeypatch.setattr(clients.requests, "post",
+                        lambda *a, **k: FakeResp(payload={"choices": [{"message": {"content": content}}]}))
+    assert OpenAICompatibleClient("m", "https://x/v1", "k").generate(MSGS) == expected
 
 
-def test_ollama_health(monkeypatch):
-    monkeypatch.setattr(clients.requests, "get",
-                        lambda *a, **k: FakeResp(payload={"models": [{"name": "llama3.1:8b"}]}))
-    assert OllamaClient("llama3.1:8b").health()[0] is True
-    ok, msg = OllamaClient("llama3.2:3b").health()
-    assert not ok and "ollama pull llama3.2:3b" in msg
+def test_stream_error_event_and_dropped_connection(monkeypatch):
+    monkeypatch.setattr(clients.requests, "post",
+                        lambda *a, **k: FakeResp(lines=_sse({"error": {"message": "quota"}})))
+    with pytest.raises(LLMError, match="quota"):
+        list(OpenAICompatibleClient("m", "https://x/v1", "k").stream(MSGS))
 
-    def boom(*a, **k):
-        raise requests.ConnectionError()
+    class Dropping(FakeResp):
+        def iter_lines(self):
+            yield b'data: {"choices":[{"delta":{"content":"a"}}]}'
+            raise requests.exceptions.ChunkedEncodingError("reset")
 
-    monkeypatch.setattr(clients.requests, "get", boom)
-    assert OllamaClient().health()[0] is False
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: Dropping())
+    with pytest.raises(LLMError, match="interrupted"):
+        list(OpenAICompatibleClient("m", "https://x/v1", "k").stream(MSGS))
+
+
+def test_missing_credentials_errors():
+    with pytest.raises(LLMError, match="account ID"):
+        OpenAICompatibleClient("m", "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1", "k").generate(MSGS)
+    with pytest.raises(LLMError, match="No API key"):
+        OpenAICompatibleClient("m", "https://api.groq.com/openai/v1", "").generate(MSGS)
+
+
+class ScriptedClient:
+    """Stands in for one hosted provider inside the router."""
+
+    def __init__(self, name, fail=None, tokens=("ok",), fail_after=None):
+        self.name, self.fail, self.tokens, self.fail_after, self.calls = name, fail, tokens, fail_after, 0
+
+    def generate(self, messages, **kw):
+        self.calls += 1
+        if self.fail:
+            raise LLMError(self.fail)
+        return "".join(self.tokens)
+
+    def stream(self, messages, **kw):
+        self.calls += 1
+        if self.fail:
+            raise LLMError(self.fail)
+        for i, t in enumerate(self.tokens):
+            if self.fail_after is not None and i == self.fail_after:
+                raise LLMError("dropped")
+            yield t
+
+    def health(self):
+        return (not self.fail, self.fail or "ok")
+
+
+def test_router_fails_over_and_cools_down():
+    a = ScriptedClient("cf", fail="API error 429 - free-tier rate limit reached")
+    b = ScriptedClient("groq", tokens=("from ", "groq"))
+    r = RouterClient([("Cloudflare", a), ("Groq", b)])
+    assert r.generate(MSGS) == "from groq" and r.last_used == "Groq"
+    assert r.generate(MSGS) == "from groq"
+    assert a.calls == 1, "a rate-limited provider is skipped while cooling down"
+    assert "cf" in r.last_errors
+
+
+def test_router_stream_fails_over_only_before_first_token():
+    a = ScriptedClient("cf", fail="API error 503")
+    b = ScriptedClient("groq", tokens=("x", "y"))
+    assert "".join(RouterClient([("A", a), ("B", b)]).stream(MSGS)) == "xy"
+    c = ScriptedClient("cf", tokens=("x", "y", "z"), fail_after=1)
+    d = ScriptedClient("groq", tokens=("never",))
+    with pytest.raises(LLMError, match="dropped"):
+        list(RouterClient([("A", c), ("B", d)]).stream(MSGS))
+    assert d.calls == 0, "never switch models in the middle of an answer"
+
+
+def test_router_all_unavailable_message_and_retry_when_all_cooling():
+    a, b = ScriptedClient("cf", fail="401 rejected"), ScriptedClient("groq", fail="API error 500")
+    r = RouterClient([("A", a), ("B", b)])
+    with pytest.raises(LLMError, match="All AI providers"):
+        r.generate(MSGS)
+    a.fail = None
+    assert r.generate(MSGS) == "ok", "when every provider is cooling down the router still tries them"
+
+
+def test_router_long_cooldown_for_quota():
+    a, b = ScriptedClient("cf", fail="you have used up your daily free allocation"), ScriptedClient("g")
+    r = RouterClient([("A", a), ("B", b)], cooldown_s=10)
+    r.generate(MSGS)
+    assert r._until["cf"] - clients.time.time() > 100
+
+
+def test_router_health_and_validation():
+    r = RouterClient([("A", ScriptedClient("cf", fail="down")), ("B", ScriptedClient("g"))])
+    ok, msg = r.health()
+    assert ok and "A: down" in msg and "B: ready" in msg
+    with pytest.raises(ValueError):
+        RouterClient([])
 
 
 def test_openai_compatible_generate_and_stream(monkeypatch):
@@ -134,7 +187,8 @@ def test_openai_compatible_http_error(monkeypatch):
 
 
 def test_build_llm_and_extractive():
-    assert isinstance(build_llm("ollama", "m"), OllamaClient)
+    with pytest.raises(ValueError):
+        build_llm("ollama", "m")  # local models are not supported
     assert isinstance(build_llm("openai_compatible", "m"), OpenAICompatibleClient)
     ex = build_llm("extractive", "")
     assert isinstance(ex, ExtractiveClient) and ex.is_extractive and ex.health()[0]
@@ -209,10 +263,9 @@ def test_missing_api_key_gives_clear_error_and_health(monkeypatch):
         c.generate(MSGS)
     ok, msg = c.health()
     assert not ok and "API key" in msg
-    # local servers (LM Studio, vLLM) need no key
-    monkeypatch.setattr(clients.requests, "post",
-                        lambda *a, **k: FakeResp(payload={"choices": [{"message": {"content": "local"}}]}))
-    assert OpenAICompatibleClient("m", "http://localhost:1234/v1").generate(MSGS) == "local"
+    # local model servers are no longer supported: a key is always required
+    with pytest.raises(LLMError, match="No API key"):
+        OpenAICompatibleClient("m", "http://localhost:1234/v1").generate(MSGS)
 
 
 def test_retries_on_429_then_succeeds(monkeypatch):

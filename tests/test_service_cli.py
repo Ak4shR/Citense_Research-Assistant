@@ -54,12 +54,15 @@ def test_reindex_applies_new_chunk_size(make_app):
 
 def test_apply_settings_swaps_llm_and_persists(make_app):
     app = make_app(samples=False)
-    new = app.settings.model_copy(update={"llm_provider": "ollama", "llm_model": "llama3.2:3b", "top_k": 4})
+    new = app.settings.model_copy(update={"llm_provider": "openai_compatible", "llm_model": "llama-x",
+                                          "llm_base_url": "https://api.groq.com/openai/v1", "llm_api_key": "k",
+                                          "gemini_api_key": "g", "database_url": "postgresql://u:p@h/db", "top_k": 4})
     changed = app.apply_settings(new)
-    assert "llm" in changed and app.llm.name == "ollama/llama3.2:3b"
+    assert "llm" in changed and app.llm.name == "groq/llama-x → gemini/gemini-3.8-flash"
     saved = json.loads(app.settings.settings_file.read_text())
-    assert saved["llm_model"] == "llama3.2:3b" and saved["top_k"] == 4
-    assert "llm_api_key" not in saved, "secrets must never be written to settings.json"
+    assert saved["llm_model"] == "llama-x" and saved["top_k"] == 4
+    for secret in ("llm_api_key", "groq_api_key", "gemini_api_key", "database_url"):
+        assert secret not in saved, "secrets must never be written to settings.json"
 
 
 def test_history_logging_and_rating(make_app):
@@ -107,7 +110,7 @@ def test_health_report(make_app):
 # ------------------------------------------------------------------ config + tracing
 def test_settings_env_and_file(tmp_path, monkeypatch):
     monkeypatch.setenv("CITENSE_TOP_K", "9")
-    monkeypatch.setenv("GROQ_API_KEY", "secret")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "secret")
     s = load_settings(tmp_path / "w")
     assert s.top_k == 9 and s.llm_api_key == "secret"
     assert (tmp_path / "w" / "pdfs").is_dir()
@@ -200,3 +203,55 @@ def test_unconfigured_ai_falls_back_to_quoted_evidence(tmp_path):
     assert ans.status != "error" and ans.citations  # still answers, from quoted evidence
     ok = s.model_copy(update={"llm_account_id": "a", "llm_api_key": "t"})
     assert llm_config_problem(ok) == ""
+
+
+def test_configure_fallback_provider_keeps_primary(tmp_path, monkeypatch):
+    from citense import cli
+    from citense.llm import clients
+
+    env = tmp_path / ".env"
+    env.write_text("CITENSE_LLM_API_KEY=primary\nCITENSE_LLM_ACCOUNT_ID=acc\n")
+    seen = []
+    monkeypatch.setattr(clients.OpenAICompatibleClient, "health", lambda self: seen.append(self.base_url) or (True, "ok"))
+    assert cli.main(["configure", "--service", "groq", "--token", "gk", "--env-file", str(env), "-y"]) == 0
+    assert cli.main(["configure", "--service", "gemini", "--token", "mk", "--env-file", str(env), "-y"]) == 0
+    text = env.read_text()
+    assert "CITENSE_LLM_API_KEY=primary" in text and "CITENSE_GROQ_API_KEY=gk" in text
+    assert "CITENSE_GEMINI_API_KEY=mk" in text and "CITENSE_GEMINI_MODEL=gemini-3.8-flash" in text
+    assert seen == ["https://api.groq.com/openai/v1", "https://generativelanguage.googleapis.com/v1beta/openai"]
+
+
+def test_provider_chain_order_and_fallback_only(tmp_path):
+    from citense.config import Settings, llm_config_problem, llm_providers
+    from citense.llm.clients import RouterClient
+    from citense.service import Citense
+
+    base = Settings(workspace=tmp_path / "ws", embedding_model="hashing", reranker_model="lexical", nli_model="lexical")
+    full = base.model_copy(update={"llm_account_id": "a", "llm_api_key": "t", "groq_api_key": "g",
+                                   "gemini_api_key": "m"})
+    assert [p[0] for p in llm_providers(full)] == ["Cloudflare Workers AI", "Groq", "Google Gemini"]
+    only_groq = base.model_copy(update={"groq_api_key": "g"})
+    assert llm_config_problem(only_groq) == "" and [p[0] for p in llm_providers(only_groq)] == ["Groq"]
+    app = Citense(only_groq)
+    assert isinstance(app.llm, RouterClient) and app.ai_connected
+    local = base.model_copy(update={"llm_base_url": "http://localhost:11434/v1", "llm_api_key": "x"})
+    assert "local endpoints" in llm_config_problem(local)
+    assert llm_providers(base.model_copy(update={"llm_provider": "extractive", "groq_api_key": "g"})) == []
+
+
+def test_legacy_ollama_settings_are_migrated(tmp_path):
+    from citense.config import Settings
+
+    assert Settings(workspace=tmp_path, llm_provider="ollama").llm_provider == "openai_compatible"
+
+
+def test_env_aliases_for_fallback_keys(monkeypatch, tmp_path):
+    from citense.config import load_settings
+
+    for k in ("CITENSE_GROQ_API_KEY", "CITENSE_GEMINI_API_KEY", "CITENSE_DATABASE_URL"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "g1")
+    monkeypatch.setenv("GOOGLE_API_KEY", "m1")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://x")
+    s = load_settings(tmp_path / "ws")
+    assert (s.groq_api_key, s.gemini_api_key, s.database_url) == ("g1", "m1", "postgresql://x")

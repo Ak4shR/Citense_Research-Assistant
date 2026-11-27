@@ -483,12 +483,16 @@ def render_answer(ans: GroundedAnswer, key: str, show_feedback: bool = True, qa_
     _md(f'<div class="cz-answer">{render_answer_text(ans)}</div>')
     total_ms = sum(ans.latency_ms.values())
     papers = len({c.doc_id for c in ans.citations})
-    pills = [status_badge(ans.status),
-             f'<span class="cz-pill" title="Share of answer sentences supported by their cited source">'
-             f'Faithfulness <b>{ans.faithfulness:.0%}</b></span>',
-             f'<span class="cz-pill">Cited sentences <b>{ans.citation_coverage:.0%}</b></span>',
-             f'<span class="cz-pill">{len(ans.citations)} source{"s" * (len(ans.citations) != 1)} · '
-             f'{papers} paper{"s" * (papers != 1)}</span>']
+    pills = [status_badge(ans.status)]
+    answered = ans.status not in ("insufficient_evidence", "error") and bool(ans.sentences)
+    if answered:  # verification scores mean nothing for a refusal or an error
+        pills += [f'<span class="cz-pill" title="Share of answer sentences supported by their cited source">'
+                  f'Faithfulness <b>{ans.faithfulness:.0%}</b></span>',
+                  f'<span class="cz-pill" title="Share of answer sentences that cite a source">'
+                  f'Cited Sentences <b>{ans.citation_coverage:.0%}</b></span>']
+    if ans.citations:
+        pills.append(f'<span class="cz-pill">{len(ans.citations)} Source{"s" * (len(ans.citations) != 1)} · '
+                     f'{papers} Paper{"s" * (papers != 1)}</span>')
     if total_ms:
         pills.append(f'<span class="cz-pill">{total_ms / 1000:.1f}s</span>')
     _md(f'<div class="cz-meta">{"".join(pills)}</div>')

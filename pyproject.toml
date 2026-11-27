@@ -28,11 +28,9 @@ full = [
     "plotly>=5.20",
     "python-dotenv>=1.0",
 ]
-# LLM orchestration: LangChain LCEL chain + LangGraph agents (Llama 3 via Ollama).
+# LLM orchestration: LangChain LCEL chain + LangGraph agents (hosted Llama 3.3 70B).
 agents = [
     "langchain-core>=0.3",
-    "langchain-ollama>=0.2",
-    "langchain-openai>=0.2",
     "langgraph>=0.2",
 ]
 # Optional tracing / evaluation integrations.

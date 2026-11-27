@@ -98,6 +98,10 @@ def _clean_section_text(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
+def _strip_markers(text: str) -> str:
+    return re.sub(r"\s*\[\d+\]", "", text)
+
+
 def renumber_citations(sections: list[ReviewSection]) -> tuple[dict[int, str], list[Citation]]:
     """Give citations one global numbering across sections. Returns {section index: text} and the references."""
     global_ids: dict[str, int] = {}
@@ -513,7 +517,7 @@ class PaperComparisonAgents:
             for aspect in self.aspects:
                 for d in state["doc_ids"]:
                     c = next(c for c in state["cells"] if c.doc_id == d and c.aspect == aspect)
-                    table.append(f"[{names[d]}] {aspect}: {re.sub(r'\s*\[\d+\]', '', c.text)}")
+                    table.append(f"[{names[d]}] {aspect}: {_strip_markers(c.text)}")
             try:
                 raw = self.llm.generate([Message("system", SYNTH_SYSTEM), Message("user", "\n".join(table))],
                                         temperature=0.2, max_tokens=700, json_schema={})

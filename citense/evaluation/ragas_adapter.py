@@ -27,13 +27,6 @@ def _judge_llm(settings: Settings):
         from ragas.llms import LangchainLLMWrapper
     except ImportError as e:
         raise RagasUnavailable("ragas is not installed: pip install -r requirements-integrations.txt") from e
-    if settings.llm_provider == "ollama":
-        try:
-            from langchain_ollama import ChatOllama
-        except ImportError as e:
-            raise RagasUnavailable("pip install langchain-ollama") from e
-        return LangchainLLMWrapper(ChatOllama(model=settings.llm_model, base_url=settings.llm_endpoint,
-                                              temperature=0))
     if settings.llm_provider == "openai_compatible":
         try:
             from langchain_openai import ChatOpenAI

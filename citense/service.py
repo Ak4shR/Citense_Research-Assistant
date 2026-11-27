@@ -72,12 +72,20 @@ class Citense:
         from .config import llm_config_problem
         from .llm.clients import ExtractiveClient
 
+        from .config import llm_providers
+        from .llm.clients import OpenAICompatibleClient, RouterClient
+
         s = self.settings
         self.llm_problem = llm_config_problem(s)
-        if self.llm_problem:
-            log.warning(self.llm_problem)
+        providers = llm_providers(s)
+        if self.llm_problem or not providers:
+            if self.llm_problem:
+                log.warning(self.llm_problem)
             return ExtractiveClient()
-        return build_llm(s.llm_provider, s.llm_model, s.llm_endpoint, s.llm_api_key, s.request_timeout)
+        clients = [(label, OpenAICompatibleClient(model, url, key, s.request_timeout,
+                                                  max_retries=1 if len(providers) > 1 else 4))
+                   for label, model, url, key in providers]
+        return RouterClient(clients)
 
     @property
     def ai_connected(self) -> bool:
@@ -97,8 +105,9 @@ class Citense:
             self.reranker = build_reranker(new.reranker_model) if new.use_reranker else NoReranker()
             self.retriever.reranker = self.reranker
             changed.append("reranker")
-        if (new.llm_provider, new.llm_model, new.llm_endpoint, new.llm_api_key, new.request_timeout) != \
-                (old.llm_provider, old.llm_model, old.llm_endpoint, old.llm_api_key, old.request_timeout):
+        llm_keys = ("llm_provider", "llm_model", "llm_base_url", "llm_account_id", "llm_api_key", "request_timeout",
+                    "groq_api_key", "groq_model", "gemini_api_key", "gemini_model")
+        if any(getattr(new, k) != getattr(old, k) for k in llm_keys):
             self.llm = self._build_llm()
             changed.append("llm")
         if new.nli_model != old.nli_model:

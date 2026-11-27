@@ -1,15 +1,17 @@
-"""LLM clients over plain HTTP (``requests``) - no vendor SDK needed.
+"""Hosted LLM clients over plain HTTP (``requests``) - no vendor SDK, no local models.
 
-* :class:`OpenAICompatibleClient` - any OpenAI-style ``/chat/completions`` endpoint. Default:
-  Llama 3.3 70B on OpenRouter (free tier). Also Groq, OpenAI, Together, LM Studio, vLLM.
-* :class:`OllamaClient` - local models such as Llama 3 via https://ollama.com.
-* :class:`ExtractiveClient` - *no* LLM: answers are stitched from the best evidence
-  sentences. Useful offline, for tests, and as a faithfulness baseline.
+* :class:`OpenAICompatibleClient` - any OpenAI-style ``/chat/completions`` endpoint
+  (Cloudflare Workers AI, Groq, Google Gemini, OpenRouter, ...), with retries and clear errors.
+* :class:`RouterClient` - tries several free providers in order and fails over automatically when one
+  is rate-limited, out of quota or down, so the app keeps answering when a single free tier runs out.
+* :class:`ExtractiveClient` - *no* LLM: answers are stitched from the best evidence sentences.
+  Used when no provider is configured, offline, in tests and as a faithfulness baseline.
 """
 from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional, Protocol
@@ -44,86 +46,22 @@ class LLMClient(Protocol):
     def health(self) -> tuple[bool, str]: ...
 
 
-# --------------------------------------------------------------------------- Ollama
-class OllamaClient:
-    is_extractive = False
-
-    def __init__(self, model: str = "llama3.1:8b", base_url: str = "http://localhost:11434", timeout: int = 180):
-        self.model = model
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-        self.name = f"ollama/{model}"
-
-    def _payload(self, messages: list[Message], temperature: float, max_tokens: int, stream: bool,
-                 json_schema: Optional[dict] = None) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": [m.to_dict() for m in messages],
-            "stream": stream,
-            "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": 8192},
-        }
-        if json_schema is not None:
-            # Ollama >= 0.5 accepts a full JSON schema ("structured outputs"); older versions accept "json".
-            payload["format"] = json_schema or "json"
-        return payload
-
-    def generate(self, messages, *, temperature=0.1, max_tokens=900, json_schema=None) -> str:
-        try:
-            r = requests.post(f"{self.base_url}/api/chat",
-                              json=self._payload(messages, temperature, max_tokens, False, json_schema),
-                              timeout=self.timeout)
-            if r.status_code == 400 and json_schema:  # very old Ollama: retry with plain JSON mode
-                r = requests.post(f"{self.base_url}/api/chat",
-                                  json=self._payload(messages, temperature, max_tokens, False, {}),
-                                  timeout=self.timeout)
-            r.raise_for_status()
-            return r.json()["message"]["content"]
-        except requests.ConnectionError as e:
-            raise LLMError(f"Cannot reach Ollama at {self.base_url}. Is it running? (`ollama serve`)") from e
-        except requests.HTTPError as e:
-            raise LLMError(f"Ollama error: {e.response.text[:300] if e.response is not None else e}") from e
-        except (KeyError, ValueError) as e:
-            raise LLMError(f"Unexpected Ollama response: {e}") from e
-
-    def stream(self, messages, *, temperature=0.1, max_tokens=900) -> Iterator[str]:
-        try:
-            with requests.post(f"{self.base_url}/api/chat",
-                               json=self._payload(messages, temperature, max_tokens, True),
-                               stream=True, timeout=self.timeout) as r:
-                r.raise_for_status()
-                for line in r.iter_lines():
-                    if not line:
-                        continue
-                    data = json.loads(line)
-                    if data.get("error"):
-                        raise LLMError(data["error"])
-                    piece = data.get("message", {}).get("content", "")
-                    if piece:
-                        yield piece
-                    if data.get("done"):
-                        break
-        except requests.ConnectionError as e:
-            raise LLMError(f"Cannot reach Ollama at {self.base_url}. Is it running? (`ollama serve`)") from e
-        except requests.HTTPError as e:
-            raise LLMError(f"Ollama error: {e.response.text[:300] if e.response is not None else e}") from e
-
-    def list_models(self) -> list[str]:
-        r = requests.get(f"{self.base_url}/api/tags", timeout=10)
-        r.raise_for_status()
-        return [m["name"] for m in r.json().get("models", [])]
-
-    def health(self) -> tuple[bool, str]:
-        try:
-            models = self.list_models()
-        except Exception as e:
-            return False, f"Ollama not reachable at {self.base_url} ({type(e).__name__})"
-        if self.model not in models and f"{self.model}:latest" not in models:
-            return False, f"Model '{self.model}' not pulled. Run: ollama pull {self.model}"
-        return True, f"Ollama OK - {self.model}"
-
-
 # --------------------------------------------------------------------------- OpenAI-compatible
 RETRY_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+
+
+def _as_text(content: Any) -> str:
+    """Normalise message content: some providers send numeric tokens as JSON numbers (e.g. 5) or a list of
+    content parts instead of a string."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(_as_text(p.get("text", "") if isinstance(p, dict) else p) for p in content)
+    if isinstance(content, (int, float)) and not isinstance(content, bool):
+        return str(content)
+    return str(content)
 
 
 class OpenAICompatibleClient:
@@ -144,7 +82,7 @@ class OpenAICompatibleClient:
     @property
     def provider_label(self) -> str:
         for host, label in (("cloudflare", "cloudflare"), ("openrouter", "openrouter"), ("groq", "groq"),
-                            ("openai.com", "openai"),
+                            ("generativelanguage.googleapis", "gemini"), ("openai.com", "openai"),
                             ("together", "together")):
             if host in self.base_url:
                 return label
@@ -161,11 +99,11 @@ class OpenAICompatibleClient:
 
     def _require_key(self) -> None:
         if "{ACCOUNT_ID}" in self.base_url:
-            raise LLMError("Cloudflare account ID missing. Add it on the Settings page "
-                           "(dash.cloudflare.com → Workers AI → 'Use REST API').")
-        if not self.api_key and "localhost" not in self.base_url and "127.0.0.1" not in self.base_url:
-            raise LLMError(f"No API key set for {self.provider_label}. Add it on the Settings page "
-                           "or put OPENROUTER_API_KEY=... in the .env file.")
+            raise LLMError("Cloudflare account ID missing. Run `citense configure` or set CLOUDFLARE_ACCOUNT_ID "
+                           "in the hosting secrets.")
+        if not self.api_key:
+            raise LLMError(f"No API key set for {self.provider_label}. Run `citense configure` or add it to "
+                           "the hosting secrets.")
 
     def _post(self, payload: dict, stream: bool = False) -> requests.Response:
         """POST with retries on rate limits / transient errors. Returns an OK response or raises LLMError."""
@@ -186,7 +124,7 @@ class OpenAICompatibleClient:
                 body = r.text[:300]
                 if r.status_code in (401, 403):
                     raise LLMError(f"API key rejected by {self.provider_label} ({r.status_code}). "
-                                   "Check it (and the account ID for Cloudflare) on the Settings page.")
+                                   "Check the key (and the account ID for Cloudflare) with `citense configure`.")
                 if r.status_code == 402:
                     raise LLMError(f"{self.provider_label}: out of credits (402). Use a ':free' model or add credits.")
                 if r.status_code == 400 and "response_format" in payload:
@@ -215,7 +153,7 @@ class OpenAICompatibleClient:
             data = r.json()
             if "error" in data and not data.get("choices"):
                 raise LLMError(f"API error: {str(data['error'])[:300]}")
-            return data["choices"][0]["message"]["content"] or ""
+            return _as_text(data["choices"][0]["message"].get("content"))
         except (KeyError, IndexError, ValueError) as e:
             raise LLMError(f"Unexpected API response: {e}") from e
 
@@ -223,6 +161,14 @@ class OpenAICompatibleClient:
         payload = {"model": self.model, "messages": [m.to_dict() for m in messages], "temperature": temperature,
                    "max_tokens": max_tokens, "stream": True}
         with self._post(payload, stream=True) as r:
+            try:
+                yield from self._iter_sse(r)
+            except requests.RequestException as e:  # connection dropped mid-stream
+                raise LLMError(f"Connection to {self.provider_label} was interrupted ({type(e).__name__})") from e
+
+    @staticmethod
+    def _iter_sse(r) -> Iterator[str]:
+        if True:
             for raw in r.iter_lines():
                 if not raw:
                     continue
@@ -239,15 +185,15 @@ class OpenAICompatibleClient:
                 if obj.get("error"):
                     raise LLMError(f"API error: {str(obj['error'])[:300]}")
                 choices = obj.get("choices") or [{}]
-                delta = choices[0].get("delta", {}).get("content")
+                delta = _as_text((choices[0].get("delta") or {}).get("content"))
                 if delta:
                     yield delta
 
     def health(self) -> tuple[bool, str]:
         if "{ACCOUNT_ID}" in self.base_url:
-            return False, "Cloudflare account ID missing - add it on the Settings page"
-        if not self.api_key and "localhost" not in self.base_url:
-            return False, f"No API key - add your {self.provider_label} key on the Settings page"
+            return False, "Cloudflare account ID missing"
+        if not self.api_key:
+            return False, f"No {self.provider_label} API key"
         try:
             if "cloudflare" in self.base_url:  # no /models route: send a 1-token request instead
                 r = requests.post(f"{self.base_url}/chat/completions", headers=self._headers(), timeout=20,
@@ -287,14 +233,89 @@ class ExtractiveClient:
         return True, "Extractive mode (no LLM) - answers are quoted evidence."
 
 
+class RouterClient:
+    """Fail-over across hosted providers. A provider that is rate-limited, out of quota, unreachable or rejects
+    the request is put on cooldown and the next one is tried; streaming falls back only before the first token."""
+
+    is_extractive = False
+
+    def __init__(self, providers: list[tuple[str, OpenAICompatibleClient]], cooldown_s: float = 90.0):
+        if not providers:
+            raise ValueError("RouterClient needs at least one provider")
+        self.providers = providers  # (display label, client)
+        self.cooldown_s = cooldown_s
+        self._until: dict[str, float] = {}
+        self._lock = threading.Lock()
+        self.last_used = ""
+        self.last_errors: dict[str, str] = {}
+        self.name = " → ".join(c.name for _, c in providers)
+
+    @property
+    def model_label(self) -> str:
+        return self.last_used or self.providers[0][0]
+
+    def _available(self) -> list[tuple[str, OpenAICompatibleClient]]:
+        now = time.time()
+        with self._lock:
+            ready = [(l, c) for l, c in self.providers if self._until.get(c.name, 0) <= now]
+        return ready or list(self.providers)  # everything cooling down: try anyway rather than fail instantly
+
+    def _penalise(self, client: OpenAICompatibleClient, err: Exception) -> None:
+        msg = str(err).lower()
+        long_wait = any(k in msg for k in ("401", "403", "rejected", "credits", "402", "daily", "quota",
+                                           "account id missing", "no api key"))
+        with self._lock:
+            self._until[client.name] = time.time() + (self.cooldown_s * 20 if long_wait else self.cooldown_s)
+            self.last_errors[client.name] = str(err)[:300]
+        log.warning("Provider %s failed (%s); trying the next one", client.name, str(err)[:160])
+
+    def generate(self, messages, *, temperature=0.1, max_tokens=900, json_schema=None) -> str:
+        errors = []
+        for label, client in self._available():
+            try:
+                out = client.generate(messages, temperature=temperature, max_tokens=max_tokens, json_schema=json_schema)
+                self.last_used = label
+                return out
+            except LLMError as e:
+                errors.append(f"{label}: {e}")
+                self._penalise(client, e)
+        raise LLMError("All AI providers are busy or unavailable right now. Please try again in a minute. ("
+                       + " | ".join(errors)[:600] + ")")
+
+    def stream(self, messages, *, temperature=0.1, max_tokens=900) -> Iterator[str]:
+        errors = []
+        for label, client in self._available():
+            started = False
+            try:
+                for tok in client.stream(messages, temperature=temperature, max_tokens=max_tokens):
+                    if not started:
+                        started = True
+                        self.last_used = label
+                    yield tok
+                return
+            except LLMError as e:
+                if started:  # can't silently switch models mid-answer
+                    raise
+                errors.append(f"{label}: {e}")
+                self._penalise(client, e)
+        raise LLMError("All AI providers are busy or unavailable right now. Please try again in a minute. ("
+                       + " | ".join(errors)[:600] + ")")
+
+    def health(self) -> tuple[bool, str]:
+        parts, any_ok = [], False
+        for label, client in self.providers:
+            ok, msg = client.health()
+            any_ok = any_ok or ok
+            parts.append(f"{label}: {'ready' if ok else msg}")
+        return any_ok, " · ".join(parts)
+
+
 def build_llm(provider: str, model: str, base_url: str = "", api_key: str = "", timeout: int = 180) -> LLMClient:
-    if provider == "ollama":
-        return OllamaClient(model, base_url or "http://localhost:11434", timeout)
     if provider == "openai_compatible":
         return OpenAICompatibleClient(model, base_url or "https://openrouter.ai/api/v1", api_key, timeout)
     if provider == "extractive":
         return ExtractiveClient()
-    raise ValueError(f"Unknown LLM provider: {provider}")
+    raise ValueError(f"Unknown LLM provider: {provider} (supported: openai_compatible, extractive)")
 
 
 def parse_json_response(text: str) -> Any:

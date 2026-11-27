@@ -3,13 +3,13 @@ from .clients import (
     LLMClient,
     LLMError,
     Message,
-    OllamaClient,
+    RouterClient,
     OpenAICompatibleClient,
     build_llm,
     parse_json_response,
 )
 
 __all__ = [
-    "ExtractiveClient", "LLMClient", "LLMError", "Message", "OllamaClient", "OpenAICompatibleClient",
+    "ExtractiveClient", "LLMClient", "LLMError", "Message", "RouterClient", "OpenAICompatibleClient",
     "build_llm", "parse_json_response",
 ]
