@@ -61,10 +61,12 @@ class Settings(BaseModel):
     use_langchain: bool = Field(True, description="Run generation through a LangChain LCEL chain when installed.")
 
     # --- generation --------------------------------------------------------
-    # Default: Llama 3.3 70B hosted on OpenRouter (free tier, OpenAI-compatible API). Ollama stays available.
+    # Default: Llama 3.3 70B on Cloudflare Workers AI (free daily allocation, OpenAI-compatible API).
+    # {ACCOUNT_ID} in the base URL is filled from llm_account_id. Ollama / OpenRouter / Groq stay available.
     llm_provider: LLMProvider = "openai_compatible"
-    llm_model: str = "meta-llama/llama-3.3-70b-instruct:free"
-    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    llm_base_url: str = "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1"
+    llm_account_id: str = Field("", description="Cloudflare account ID (fills {ACCOUNT_ID} in the base URL).")
     llm_api_key: str = ""
     temperature: float = Field(0.1, ge=0.0, le=2.0)
     max_tokens: int = Field(900, ge=64, le=8192)
@@ -89,6 +91,13 @@ class Settings(BaseModel):
         return v
 
     # ---------------------------------------------------------------- paths
+    @property
+    def llm_endpoint(self) -> str:
+        """Base URL with {ACCOUNT_ID} filled in (left as-is when no account ID is set)."""
+        if "{ACCOUNT_ID}" in self.llm_base_url and self.llm_account_id.strip():
+            return self.llm_base_url.replace("{ACCOUNT_ID}", self.llm_account_id.strip())
+        return self.llm_base_url
+
     @property
     def db_path(self) -> Path:
         return self.workspace / "citense.db"
@@ -129,10 +138,12 @@ def _env_overrides() -> dict[str, Any]:
             out[name] = env
     # conventional names for API keys
     if "llm_api_key" not in out:
-        for key in ("OPENROUTER_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "CITENSE_API_KEY"):
+        for key in ("CLOUDFLARE_API_TOKEN", "OPENROUTER_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "CITENSE_API_KEY"):
             if os.environ.get(key):
                 out["llm_api_key"] = os.environ[key]
                 break
+    if "llm_account_id" not in out and os.environ.get("CLOUDFLARE_ACCOUNT_ID"):
+        out["llm_account_id"] = os.environ["CLOUDFLARE_ACCOUNT_ID"]
     return out
 
 

@@ -143,7 +143,8 @@ class OpenAICompatibleClient:
 
     @property
     def provider_label(self) -> str:
-        for host, label in (("openrouter", "openrouter"), ("groq", "groq"), ("openai.com", "openai"),
+        for host, label in (("cloudflare", "cloudflare"), ("openrouter", "openrouter"), ("groq", "groq"),
+                            ("openai.com", "openai"),
                             ("together", "together")):
             if host in self.base_url:
                 return label
@@ -159,6 +160,9 @@ class OpenAICompatibleClient:
         return h
 
     def _require_key(self) -> None:
+        if "{ACCOUNT_ID}" in self.base_url:
+            raise LLMError("Cloudflare account ID missing. Add it on the Settings page "
+                           "(dash.cloudflare.com → Workers AI → 'Use REST API').")
         if not self.api_key and "localhost" not in self.base_url and "127.0.0.1" not in self.base_url:
             raise LLMError(f"No API key set for {self.provider_label}. Add it on the Settings page "
                            "or put OPENROUTER_API_KEY=... in the .env file.")
@@ -180,8 +184,9 @@ class OpenAICompatibleClient:
                 if r.status_code < 400:
                     return r
                 body = r.text[:300]
-                if r.status_code == 401:
-                    raise LLMError(f"API key rejected by {self.provider_label} (401). Check it on the Settings page.")
+                if r.status_code in (401, 403):
+                    raise LLMError(f"API key rejected by {self.provider_label} ({r.status_code}). "
+                                   "Check it (and the account ID for Cloudflare) on the Settings page.")
                 if r.status_code == 402:
                     raise LLMError(f"{self.provider_label}: out of credits (402). Use a ':free' model or add credits.")
                 if r.status_code == 400 and "response_format" in payload:
@@ -239,10 +244,20 @@ class OpenAICompatibleClient:
                     yield delta
 
     def health(self) -> tuple[bool, str]:
+        if "{ACCOUNT_ID}" in self.base_url:
+            return False, "Cloudflare account ID missing - add it on the Settings page"
         if not self.api_key and "localhost" not in self.base_url:
             return False, f"No API key - add your {self.provider_label} key on the Settings page"
         try:
-            if "openrouter" in self.base_url:  # /models is public on OpenRouter; /key validates the key
+            if "cloudflare" in self.base_url:  # no /models route: send a 1-token request instead
+                r = requests.post(f"{self.base_url}/chat/completions", headers=self._headers(), timeout=20,
+                                  json={"model": self.model, "max_tokens": 1,
+                                        "messages": [{"role": "user", "content": "ping"}]})
+                if r.status_code in (401, 403):
+                    return False, f"API token or account ID rejected ({r.status_code})"
+                if r.status_code == 429:
+                    return False, "Free daily allocation used up - resets at 00:00 UTC"
+            elif "openrouter" in self.base_url:  # /models is public on OpenRouter; /key validates the key
                 r = requests.get(f"{self.base_url}/key", headers=self._headers(), timeout=10)
             else:
                 r = requests.get(f"{self.base_url}/models", headers=self._headers(), timeout=10)

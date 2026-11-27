@@ -67,7 +67,7 @@ class Citense:
 
     def _build_llm(self) -> LLMClient:
         s = self.settings
-        return build_llm(s.llm_provider, s.llm_model, s.llm_base_url, s.llm_api_key, s.request_timeout)
+        return build_llm(s.llm_provider, s.llm_model, s.llm_endpoint, s.llm_api_key, s.request_timeout)
 
     def apply_settings(self, new: Settings, persist: bool = True) -> list[str]:
         """Swap in new settings, rebuilding only the components that changed."""
@@ -82,8 +82,8 @@ class Citense:
             self.reranker = build_reranker(new.reranker_model) if new.use_reranker else NoReranker()
             self.retriever.reranker = self.reranker
             changed.append("reranker")
-        if (new.llm_provider, new.llm_model, new.llm_base_url, new.llm_api_key, new.request_timeout) != \
-                (old.llm_provider, old.llm_model, old.llm_base_url, old.llm_api_key, old.request_timeout):
+        if (new.llm_provider, new.llm_model, new.llm_endpoint, new.llm_api_key, new.request_timeout) != \
+                (old.llm_provider, old.llm_model, old.llm_endpoint, old.llm_api_key, old.request_timeout):
             self.llm = self._build_llm()
             changed.append("llm")
         if new.nli_model != old.nli_model:

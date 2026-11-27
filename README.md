@@ -2,7 +2,7 @@
 
 **Citation-grounded research assistant for academic papers.** Citense answers questions and writes literature reviews **only from the papers in your library**. Every sentence carries a numbered citation, and each one is checked against its source before you see it.
 
-It uses **Llama 3.3 70B** in the cloud (free via OpenRouter, or locally via Ollama), orchestrated with **LangChain** and **LangGraph**, with hybrid **FAISS + BM25** retrieval, **cross-encoder reranking**, **query rewriting + HyDE**, and an **NLI-based fact checker**. A **Streamlit + Plotly** dashboard adds topic modelling, clustering and trend analysis over your corpus.
+It uses **Llama 3.3 70B** in the cloud (free tier of Cloudflare Workers AI, or locally via Ollama), orchestrated with **LangChain** and **LangGraph**, with hybrid **FAISS + BM25** retrieval, **cross-encoder reranking**, **query rewriting + HyDE**, and an **NLI-based fact checker**. A **Streamlit + Plotly** dashboard adds topic modelling, clustering and trend analysis over your corpus.
 
 ![tests](https://github.com/Ak4shR/citense/actions/workflows/ci.yml/badge.svg)
 ![python](https://img.shields.io/badge/python-3.10%E2%80%933.12-blue)
@@ -83,7 +83,7 @@ Sections run in parallel inside each node. A retried section searches deeper (`t
 
 ## Quick start
 
-**Requirements:** Python 3.10+ ([python.org](https://www.python.org/downloads/)), about 2 GB free disk and a free [OpenRouter API key](https://openrouter.ai/keys). No GPU is needed.
+**Requirements:** Python 3.10+ ([python.org](https://www.python.org/downloads/)), about 2 GB free disk and a free [Cloudflare account](https://dash.cloudflare.com/sign-up) for Workers AI. No GPU is needed.
 
 ### macOS / Linux
 
@@ -91,10 +91,10 @@ Sections run in parallel inside each node. A retried section searches deeper (`t
 git clone https://github.com/Ak4shR/citense.git
 cd citense
 bash setup.sh            # installs everything, runs the tests, loads the demo papers
-bash run.sh              # opens http://localhost:8501 - paste your API key on the Settings page
+bash run.sh              # opens http://localhost:8501 - add your Cloudflare account ID + API token in Settings
 ```
 
-`setup.sh` creates `.venv`, installs the packages, downloads the embedding, reranker and NLI models, runs the test suite and indexes the bundled demo library. Your API key is saved to the local `.env` file (git-ignored).
+`setup.sh` creates `.venv`, installs the packages, downloads the embedding, reranker and NLI models, runs the test suite and indexes the bundled demo library. Your account ID and API token are saved to the local `.env` file (git-ignored).
 
 **Prefer a fully local model?** `LOCAL_LLM=1 bash setup.sh` installs Ollama and pulls Llama 3.1 8B instead.
 
@@ -107,7 +107,7 @@ Double-click `setup.bat`, then `run.bat`.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && pip install -e . --no-deps
-cp .env.example .env     # then set CITENSE_LLM_API_KEY
+cp .env.example .env     # then set CITENSE_LLM_ACCOUNT_ID and CITENSE_LLM_API_KEY
 citense samples && streamlit run app/Home.py
 ```
 
@@ -207,10 +207,11 @@ Settings come from the defaults, then `workspace/settings.json`, then `CITENSE_*
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CITENSE_LLM_PROVIDER` | `openai_compatible` | `openai_compatible` (OpenRouter, Groq, vLLM, LM Studio), `ollama` or `extractive` |
-| `CITENSE_LLM_MODEL` | `meta-llama/llama-3.3-70b-instruct:free` | Model id for the provider |
-| `CITENSE_LLM_BASE_URL` | `https://openrouter.ai/api/v1` | API endpoint |
-| `CITENSE_LLM_API_KEY` | — | Your provider key (also settable on the Settings page) |
+| `CITENSE_LLM_PROVIDER` | `openai_compatible` | `openai_compatible` (Cloudflare, OpenRouter, Groq, vLLM, LM Studio), `ollama` or `extractive` |
+| `CITENSE_LLM_MODEL` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Model id for the provider |
+| `CITENSE_LLM_BASE_URL` | Cloudflare Workers AI `/ai/v1` endpoint | `{ACCOUNT_ID}` is filled from the account ID |
+| `CITENSE_LLM_ACCOUNT_ID` | — | Cloudflare account ID |
+| `CITENSE_LLM_API_KEY` | — | API token (also settable on the Settings page) |
 | `CITENSE_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Dense retriever |
 | `CITENSE_RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Reranker |
 | `CITENSE_NLI_MODEL` | `cross-encoder/nli-deberta-v3-xsmall` | Fact-checking model (`lexical` = no download) |
@@ -248,7 +249,7 @@ tests/            pytest suite
 
 | Layer | Tools |
 |---|---|
-| LLM | **Llama 3.3 70B** via OpenRouter (free tier) · Llama 3.1 8B via Ollama (local option) |
+| LLM | **Llama 3.3 70B** on Cloudflare Workers AI (free daily quota) · Llama 3.1 8B via Ollama (local option) |
 | Orchestration | **LangChain** (LCEL `ChatPromptTemplate │ ChatOpenAI │ StrOutputParser`), **LangGraph** (`StateGraph`) |
 | Retrieval | **FAISS**, BM25 (from scratch), Reciprocal Rank Fusion, `sentence-transformers` |
 | Models | `BAAI/bge-small-en-v1.5`, `cross-encoder/ms-marco-MiniLM-L-6-v2`, `cross-encoder/nli-deberta-v3-xsmall` |
@@ -263,7 +264,7 @@ The full write-up, with learning resources and a step-by-step build guide, is in
 
 ## Limitations
 
-- Free cloud tiers are rate-limited; Citense retries automatically, but a long literature review may need a minute. Each question makes about 3 LLM calls (rewrite, HyDE, answer).
+- The free Cloudflare quota (10,000 neurons/day) covers roughly 40 questions or a handful of literature reviews per day; each question makes about 3 LLM calls (rewrite, HyDE, answer). Turn off rewriting/HyDE to stretch it.
 - Scanned PDFs without a text layer need OCR first.
 - The NLI checker verifies that a claim is supported by its cited passage. It cannot tell whether the paper itself is correct.
 - Topic and trend analysis need a reasonably sized library (roughly 20+ papers across several years) to be informative.

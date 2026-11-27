@@ -45,16 +45,17 @@ def _native_chat_model(settings: Settings):
         if settings.llm_provider == "ollama":
             from langchain_ollama import ChatOllama
 
-            return ChatOllama(model=settings.llm_model, base_url=settings.llm_base_url,
+            return ChatOllama(model=settings.llm_model, base_url=settings.llm_endpoint,
                               temperature=settings.temperature, num_predict=settings.max_tokens, num_ctx=8192)
         if settings.llm_provider == "openai_compatible":
             from langchain_openai import ChatOpenAI
 
-            if not settings.llm_api_key and "localhost" not in settings.llm_base_url:
+            if "{ACCOUNT_ID}" in settings.llm_endpoint or \
+                    (not settings.llm_api_key and "localhost" not in settings.llm_endpoint):
                 return None  # no key: the Citense client raises a clear "add your API key" error instead
             headers = {"HTTP-Referer": "https://github.com/Ak4shR/citense", "X-Title": "Citense"} \
-                if "openrouter" in settings.llm_base_url else None
-            return ChatOpenAI(model=settings.llm_model, base_url=settings.llm_base_url,
+                if "openrouter" in settings.llm_endpoint else None
+            return ChatOpenAI(model=settings.llm_model, base_url=settings.llm_endpoint,
                               api_key=settings.llm_api_key or "not-needed", temperature=settings.temperature,
                               max_tokens=settings.max_tokens, timeout=settings.request_timeout,
                               max_retries=4, default_headers=headers)

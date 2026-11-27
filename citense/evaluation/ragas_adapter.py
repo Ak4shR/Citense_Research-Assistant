@@ -32,14 +32,14 @@ def _judge_llm(settings: Settings):
             from langchain_ollama import ChatOllama
         except ImportError as e:
             raise RagasUnavailable("pip install langchain-ollama") from e
-        return LangchainLLMWrapper(ChatOllama(model=settings.llm_model, base_url=settings.llm_base_url,
+        return LangchainLLMWrapper(ChatOllama(model=settings.llm_model, base_url=settings.llm_endpoint,
                                               temperature=0))
     if settings.llm_provider == "openai_compatible":
         try:
             from langchain_openai import ChatOpenAI
         except ImportError as e:
             raise RagasUnavailable("pip install langchain-openai") from e
-        return LangchainLLMWrapper(ChatOpenAI(model=settings.llm_model, base_url=settings.llm_base_url,
+        return LangchainLLMWrapper(ChatOpenAI(model=settings.llm_model, base_url=settings.llm_endpoint,
                                               api_key=settings.llm_api_key or "none", temperature=0))
     raise RagasUnavailable("RAGAS needs a generative LLM (switch provider from 'extractive').")
 

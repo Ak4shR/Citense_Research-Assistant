@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Citense one-shot setup for macOS (Apple Silicon or Intel) and Linux.
-#   Usage:  bash setup.sh                       cloud LLM (Llama 3.3 70B via OpenRouter, free API key)
+#   Usage:  bash setup.sh                       cloud LLM (Llama 3.3 70B on Cloudflare Workers AI, free)
 #           LOCAL_LLM=1 bash setup.sh [model]   local LLM via Ollama instead (default llama3.1:8b)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -51,12 +51,12 @@ update_env(".env", {"CITENSE_LLM_PROVIDER": "ollama", "CITENSE_LLM_MODEL": sys.a
 PY
   fi
 else
-  say "Cloud LLM: Llama 3.3 70B via OpenRouter (free)"
+  say "Cloud LLM: Llama 3.3 70B on Cloudflare Workers AI (free daily quota)"
   if grep -qE '^CITENSE_LLM_API_KEY=.+' .env 2>/dev/null; then
     echo "API key found in .env"
   else
-    echo "No API key yet. Create a free key at https://openrouter.ai/keys and paste it on the app's"
-    echo "Settings page (or put CITENSE_LLM_API_KEY=... in .env). Everything else works without it."
+    echo "No API token yet. In https://dash.cloudflare.com open AI -> Workers AI -> 'Use REST API', copy the"
+    echo "Account ID, create an API token, and enter both on the app's Settings page."
   fi
 fi
 

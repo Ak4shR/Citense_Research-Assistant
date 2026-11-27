@@ -92,7 +92,7 @@ The answer chain is an LCEL pipeline:
 
 ```python
 chain = ChatPromptTemplate.from_messages([("system", SYSTEM), ("human", "{context}\n\nQUESTION: {question}")]) \
-        | ChatOpenAI(model="meta-llama/llama-3.3-70b-instruct:free", base_url="https://openrouter.ai/api/v1") \
+        | ChatOpenAI(model="@cf/meta/llama-3.3-70b-instruct-fp8-fast", base_url=CLOUDFLARE_AI_V1_URL) \
         | StrOutputParser()
 ```
 
@@ -166,7 +166,7 @@ If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (
 
 | Area | Tool | Why it was chosen | Learn it (free) |
 |---|---|---|---|
-| LLM | **Llama 3.3 70B via OpenRouter** (default) · Ollama + Llama 3.1 8B (local option) | Free cloud tier with an OpenAI-compatible API, no install; Ollama for fully offline use | [OpenRouter quickstart](https://openrouter.ai/docs/quickstart) · [ollama.com](https://ollama.com) |
+| LLM | **Llama 3.3 70B on Cloudflare Workers AI** (default) · Ollama + Llama 3.1 8B (local option) | Free daily quota with an OpenAI-compatible API, no install; Ollama for fully offline use | [Workers AI OpenAI-compatible API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) · [ollama.com](https://ollama.com) |
 | RAG fundamentals | **LangChain** | Standard LCEL interface, swappable models, streaming | [Learn RAG From Scratch – freeCodeCamp (Lance Martin, 2.5 h)](https://www.youtube.com/watch?v=sVcwVQRHIc8) · [rag-from-scratch notebooks](https://github.com/langchain-ai/rag-from-scratch) |
 | Agents | **LangGraph** | Explicit state machine with loops, retries and inspectable steps | [LangChain Academy – Introduction to LangGraph (free, ~4 h)](https://academy.langchain.com/courses/intro-to-langgraph) · [DeepLearning.AI – AI Agents in LangGraph](https://www.deeplearning.ai/short-courses/ai-agents-in-langgraph/) |
 | Vector search | **FAISS** | Fast exact/ANN search, runs on CPU | [Pinecone – Introduction to FAISS](https://www.pinecone.io/learn/series/faiss/faiss-tutorial/) |
@@ -186,7 +186,7 @@ If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (
 
 **Suggested learning order (about 2 weeks part-time):**
 1. Watch the freeCodeCamp RAG course up to "Query Translation".
-2. Get a free OpenRouter key and call Llama 3.3 through its OpenAI-compatible API (optionally run Llama 3 locally in Ollama).
+2. Create a free Cloudflare account and call Llama 3.3 through the Workers AI OpenAI-compatible API (optionally run Llama 3 locally in Ollama).
 3. Read the FAISS tutorial and the BM25 formula.
 4. Read the SBERT cross-encoder page.
 5. Read the HyDE paper abstract and method sections.
@@ -250,7 +250,7 @@ Each step ends with something you can run. The repository's history follows the 
 ## 6. Running and verifying on your machine
 
 ```bash
-bash setup.sh                       # installs everything, runs tests, loads demo papers; add your API key in Settings
+bash setup.sh                       # installs everything, runs tests, loads demo papers; add your Cloudflare account ID + API token in Settings
 bash run.sh                         # http://localhost:8501
 .venv/bin/citense eval --answers    # retrieval ablation + answer metrics
 .venv/bin/citense eval --hallucination
@@ -270,8 +270,8 @@ bash run.sh                         # http://localhost:8501
 
 | Symptom | Fix |
 |---|---|
-| "No API key" / 401 | Paste a key from openrouter.ai/keys on the Settings page |
-| "Rate limit reached" (429) | Free tier limit: Citense retries automatically; wait a minute for long reviews |
+| "Account ID missing" / 401 / 403 | Enter the Cloudflare account ID and API token on the Settings page |
+| "Free daily allocation used up" (429) | The 10,000-neuron quota resets at 00:00 UTC; turn off rewriting/HyDE to use fewer calls |
 | Want it fully offline | `LOCAL_LLM=1 bash setup.sh` installs Ollama + Llama 3.1 8B |
 | Model download fails | Re-run `bash setup.sh`. Citense falls back to lighter components in the meantime |
 | A PDF yields no text | It's scanned. Run OCR (e.g. `ocrmypdf`) first |

@@ -178,16 +178,19 @@ def test_settings_page_save(seeded):
     env = open(os.environ["CITENSE_ENV_FILE"]).read()
     assert "CITENSE_LLM_PROVIDER=extractive" in env and "API_KEY" not in env
     # switching to the cloud preset with a key persists both
-    st.choices["Provider"] = "OpenRouter · Llama 3.3 70B (free, cloud)"
-    st.choices["API key"] = "sk-or-test-123"
+    st.choices["Provider"] = "Cloudflare Workers AI · Llama 3.3 70B (free daily quota)"
+    st.choices["API key / token"] = "cf-test-123"
+    st.choices["Cloudflare account ID"] = "acc42"
     st.pressed.add("Save settings")
     assert run(PAGES["7_Settings"]) == "done"
     env = open(os.environ["CITENSE_ENV_FILE"]).read()
-    assert "CITENSE_LLM_API_KEY=sk-or-test-123" in env and "openrouter.ai" in env
-    assert app.settings.llm_provider == "openai_compatible" and app.settings.llm_api_key == "sk-or-test-123"
-    assert os.environ.get("CITENSE_LLM_API_KEY") != "sk-or-test-123"  # process env untouched
+    assert "CITENSE_LLM_API_KEY=cf-test-123" in env and "CITENSE_LLM_ACCOUNT_ID=acc42" in env
+    assert app.settings.llm_provider == "openai_compatible" and app.settings.llm_api_key == "cf-test-123"
+    assert app.settings.llm_endpoint == "https://api.cloudflare.com/client/v4/accounts/acc42/ai/v1"
+    assert app.llm.base_url.endswith("/accounts/acc42/ai/v1") and app.llm.name.startswith("cloudflare/")
+    assert os.environ.get("CITENSE_LLM_API_KEY") != "cf-test-123"  # process env untouched
     st.choices["Provider"] = "No LLM (extractive answers)"
-    st.choices["API key"] = ""
+    st.choices["API key / token"] = ""
     st.pressed.add("Save settings")
     assert run(PAGES["7_Settings"]) == "done" and app.llm.is_extractive
     st.pressed.update({"Test LLM connection", "Clear question history"})

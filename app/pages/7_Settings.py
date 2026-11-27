@@ -16,10 +16,14 @@ app = get_app()
 s = app.settings
 ENV_PATH = Path(os.environ.get("CITENSE_ENV_FILE") or ROOT / ".env")
 
+CF_URL = "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1"
+CF_PRESET = "Cloudflare Workers AI · Llama 3.3 70B (free daily quota)"
 # label -> (provider, default model, base URL, where to get a key)
 PRESETS = {
-    "OpenRouter · Llama 3.3 70B (free, cloud)": ("openai_compatible", "meta-llama/llama-3.3-70b-instruct:free",
-                                                 "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+    CF_PRESET: ("openai_compatible", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", CF_URL,
+                "https://dash.cloudflare.com/profile/api-tokens"),
+    "OpenRouter (free models rotate)": ("openai_compatible", "google/gemma-4-31b-it:free",
+                                        "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
     "Groq (cloud, API key)": ("openai_compatible", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1",
                               "https://console.groq.com/keys"),
     "OpenAI-compatible (custom)": ("openai_compatible", s.llm_model, s.llm_base_url, ""),
@@ -40,17 +44,26 @@ st.subheader("Language model")
 preset = st.selectbox("Provider", list(PRESETS), index=list(PRESETS).index(current))
 p_provider, p_model, p_url, key_url = PRESETS[preset]
 same = preset == current
-if key_url:
-    st.caption(f"Create a free API key at [{key_url.split('//')[1]}]({key_url}), paste it below and save. "
+if preset == CF_PRESET:
+    st.caption("Free: 10,000 neurons per day (roughly 40 questions or a handful of literature reviews), reset at "
+               "00:00 UTC. In the [Cloudflare dashboard](https://dash.cloudflare.com) open **AI → Workers AI → "
+               "Use REST API** to copy your **Account ID** and create an **API token** (Workers AI permission).")
+elif key_url:
+    st.caption(f"Create an API key at [{key_url.split('//')[1]}]({key_url}), paste it below and save. "
                "It is stored only in this project's local `.env` file.")
 
 with st.form("settings"):
     c1, c2 = st.columns(2)
     model = c1.text_input("Model", value=s.llm_model if same else p_model, key=f"model_{preset}",
-                          help="OpenRouter: meta-llama/llama-3.3-70b-instruct:free · Ollama: llama3.1:8b")
-    base_url = c2.text_input("Base URL", value=s.llm_base_url if same else p_url, key=f"url_{preset}")
+                          help="Cloudflare: @cf/meta/llama-3.3-70b-instruct-fp8-fast · Ollama: llama3.1:8b")
+    base_url = c2.text_input("Base URL", value=s.llm_base_url if same else p_url, key=f"url_{preset}",
+                             help="{ACCOUNT_ID} is replaced with the account ID below.")
+    c1, c2 = st.columns(2)
+    account_id = c1.text_input("Cloudflare account ID", value=s.llm_account_id,
+                               help="Only needed for Cloudflare Workers AI.") \
+        if "{ACCOUNT_ID}" in (s.llm_base_url if same else p_url) else s.llm_account_id
     has_key = bool(s.llm_api_key)
-    api_key = st.text_input("API key", value="", type="password",
+    api_key = c2.text_input("API key / token", value="", type="password",
                             placeholder="Saved - leave blank to keep it" if has_key else "Paste your API key",
                             help="Saved to the local .env file (never committed to git).")
     c1, c2, c3 = st.columns(3)
@@ -106,7 +119,7 @@ if submitted:
     try:
         new = Settings(
             workspace=s.workspace, llm_provider=p_provider, llm_model=model.strip(), llm_base_url=base_url.strip(),
-            llm_api_key=api_key.strip() or s.llm_api_key,
+            llm_api_key=api_key.strip() or s.llm_api_key, llm_account_id=str(account_id).strip(),
             temperature=temperature, max_tokens=int(max_tokens), request_timeout=int(timeout),
             embedding_model=embedding.strip(), reranker_model=reranker.strip(), retrieval_mode=mode, top_k=int(top_k),
             candidates_per_retriever=int(candidates), rerank_top_n=int(rerank_n), use_reranker=use_rr,
@@ -118,7 +131,7 @@ if submitted:
             strict_mode=strict, min_rerank_score=float(min_rr),
         )
         env = {"CITENSE_LLM_PROVIDER": new.llm_provider, "CITENSE_LLM_MODEL": new.llm_model,
-               "CITENSE_LLM_BASE_URL": new.llm_base_url}
+               "CITENSE_LLM_BASE_URL": new.llm_base_url, "CITENSE_LLM_ACCOUNT_ID": new.llm_account_id}
         if api_key.strip():
             env["CITENSE_LLM_API_KEY"] = api_key.strip()
         update_env(ENV_PATH, env, set_process_env=False)  # .env overrides settings.json, so model choices must be saved there too

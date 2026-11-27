@@ -160,12 +160,36 @@ def test_parse_json_response_failure():
 
 
 # ------------------------------------------------------------------ cloud (OpenRouter) behaviour
-def test_openrouter_is_default_and_sends_attribution_headers(monkeypatch):
+def test_cloudflare_llama_is_default_and_account_id_is_filled(monkeypatch):
     from citense.config import Settings
 
     s = Settings(workspace="/tmp/citense-default-test")
-    assert s.llm_provider == "openai_compatible" and "openrouter.ai" in s.llm_base_url
-    assert "llama-3.3-70b" in s.llm_model
+    assert s.llm_provider == "openai_compatible" and "cloudflare.com" in s.llm_base_url
+    assert s.llm_model == "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    assert "{ACCOUNT_ID}" in s.llm_endpoint  # not configured yet
+    c = build_llm("openai_compatible", s.llm_model, s.llm_endpoint, "tok")
+    with pytest.raises(LLMError, match="account ID"):
+        c.generate(MSGS)
+    assert not c.health()[0]
+    s2 = s.model_copy(update={"llm_account_id": " abc123 "})
+    assert s2.llm_endpoint == "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1"
+    seen = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None, stream=False):
+        seen.update(url=url, payload=json)
+        return FakeResp(status=200, payload={"choices": [{"message": {"content": "pong"}}]})
+
+    monkeypatch.setattr(clients.requests, "post", fake_post)
+    c2 = build_llm("openai_compatible", s2.llm_model, s2.llm_endpoint, "tok")
+    assert c2.name.startswith("cloudflare/") and c2.generate(MSGS) == "pong"
+    assert seen["url"] == "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/chat/completions"
+    assert c2.health()[0] and seen["payload"]["max_tokens"] == 1
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(status=429, text="quota"))
+    ok, msg = c2.health()
+    assert not ok and "00:00 UTC" in msg
+
+
+def test_openrouter_sends_attribution_headers(monkeypatch):
     seen = {}
 
     def fake_post(url, json=None, headers=None, timeout=None, stream=False):
@@ -173,7 +197,7 @@ def test_openrouter_is_default_and_sends_attribution_headers(monkeypatch):
         return FakeResp(payload={"choices": [{"message": {"content": "ok"}}]})
 
     monkeypatch.setattr(clients.requests, "post", fake_post)
-    c = build_llm("openai_compatible", s.llm_model, s.llm_base_url, "sk-or-test")
+    c = build_llm("openai_compatible", "google/gemma-4-31b-it:free", "https://openrouter.ai/api/v1", "sk-or-test")
     assert c.name.startswith("openrouter/") and c.generate(MSGS) == "ok"
     assert seen["headers"]["X-Title"] == "Citense" and seen["headers"]["Authorization"] == "Bearer sk-or-test"
 
