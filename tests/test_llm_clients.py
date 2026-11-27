@@ -256,6 +256,7 @@ def test_update_env_replaces_appends_and_quotes(tmp_path, monkeypatch):
                    "CITENSE_LLM_MODEL": "a b"}, set_process_env=False)
     lines = p.read_text().splitlines()
     assert lines[0] == "# comment" and "OTHER=1" in lines
+    assert "# CITENSE_LLM_API_KEY=old" in lines  # commented examples are preserved
     assert lines.count("CITENSE_LLM_PROVIDER=openai_compatible") == 1 and not any("dup" in l for l in lines)
     assert "CITENSE_LLM_API_KEY=sk-1" in lines and 'CITENSE_LLM_MODEL="a b"' in lines
     assert "CITENSE_LLM_MODEL" not in os.environ

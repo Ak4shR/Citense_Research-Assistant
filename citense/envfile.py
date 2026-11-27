@@ -16,7 +16,8 @@ def _quote(value: str) -> str:
 
 def update_env(path: str | Path, values: dict[str, str], set_process_env: bool = True) -> Path:
     """Write ``values`` into the .env file at ``path`` (created if missing). Keys must be UPPER_CASE.
-    Existing assignments of the same key (commented or not) are replaced in place; others are appended."""
+    Active assignments of the same key are replaced in place (duplicates removed); commented lines are never
+    touched; keys not present are appended."""
     path = Path(path)
     for k in values:
         if not _KEY.match(k):
@@ -27,11 +28,11 @@ def update_env(path: str | Path, values: dict[str, str], set_process_env: bool =
     done: set[str] = set()
     out: list[str] = []
     for line in lines:
-        m = re.match(r"^\s*#?\s*([A-Z][A-Z0-9_]*)\s*=", line)
+        m = re.match(r"^\s*([A-Z][A-Z0-9_]*)\s*=", line)  # active assignments only; comments are kept as-is
         if m and m.group(1) in values:
             key = m.group(1)
             if key in done:
-                continue  # drop duplicate assignments
+                continue  # drop duplicate active assignments
             out.append(f"{key}={_quote(str(values[key]))}")
             done.add(key)
         else:
