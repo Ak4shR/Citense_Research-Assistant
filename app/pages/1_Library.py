@@ -9,7 +9,7 @@ from ui import empty_state, get_app, page, stretch
 page("Library", "📁", subtitle="Upload PDFs, import papers from arXiv and manage what Citense can cite.", eyebrow="Workspace")
 app = get_app()
 
-tab_up, tab_arxiv, tab_text, tab_manage = st.tabs(["Upload", "arXiv", "Paste text", "Manage"])
+tab_up, tab_arxiv, tab_text, tab_manage = st.tabs(["Upload PDFs", "Import from arXiv", "Paste text", "Your papers"])
 
 # ------------------------------------------------------------------ upload
 with tab_up:
@@ -27,7 +27,7 @@ with tab_up:
                 (added if new else skipped).append(doc.title)
             except Exception as e:  # show every failure, keep going
                 failed.append(f"{f.name}: {e}")
-        bar.progress(1.0, text="Building index…")
+        bar.progress(1.0, text="Making papers searchable…")
         app.retriever.refresh()
         bar.empty()
         if added:
@@ -76,7 +76,7 @@ with tab_arxiv:
 with tab_text:
     title = st.text_input("Title")
     year = st.number_input("Year", 1900, 2100, 2024)
-    body = st.text_area("Text (markdown headings like '## Results' improve section detection)", height=260)
+    body = st.text_area("Text", height=260, help="Headings such as '## Results' help Citense cite the right section.")
     if st.button("Add text", disabled=not (title and len(body.split()) > 20)):
         doc, new = app.ingest_text(body, title=title, year=int(year))
         st.success(f"Added: {doc.title}" if new else "This text is already in the library.")
@@ -90,9 +90,9 @@ with tab_manage:
             app.ingest_samples()
             st.rerun()
     else:
-        df = pd.DataFrame([{"title": d.title, "year": d.year, "authors": ", ".join(d.authors[:3]),
-                            "chunks": d.n_chunks, "pages": d.n_pages, "source": d.source,
-                            "tags": ", ".join(d.tags), "added": d.added_at[:10], "id": d.doc_id} for d in docs])
+        df = pd.DataFrame([{"Title": d.title, "Year": d.year, "Authors": ", ".join(d.authors[:3]),
+                            "Pages": d.n_pages, "Source": d.source, "Tags": ", ".join(d.tags),
+                            "Added": d.added_at[:10]} for d in docs])
         st.dataframe(df, hide_index=True, **stretch(st.dataframe))
         labels = {d.doc_id: f"{d.title[:80]} ({d.year or 'n.d.'})" for d in docs}
         sel = st.selectbox("Select a paper", list(labels), format_func=lambda k: labels[k])
@@ -116,20 +116,19 @@ with tab_manage:
                 if st.button("Delete paper", type="secondary"):
                     st.session_state["confirm_delete"] = sel
             if st.session_state.get("confirm_delete") == sel:
-                st.warning("Delete this paper, its chunks and extracted data? This cannot be undone.")
+                st.warning("Delete this paper and everything extracted from it? This cannot be undone.")
                 if st.button("Yes, delete permanently", type="primary"):
                     app.delete_document(sel)
                     st.session_state.pop("confirm_delete", None)
                     st.rerun()
-            with st.expander("View chunks"):
+            with st.expander("View text"):
                 for c in app.db.list_chunks(sel):
                     st.markdown(f"**#{c.index}** · p.{c.page} · _{c.section or '—'}_ · {len(c.text.split())} words")
                     st.text(c.text[:1200])
         st.divider()
-        st.markdown("**Re-index library** – re-chunk and re-embed all papers using the current Settings "
-                    "(needed after changing chunk size or the embedding model).")
-        if st.button("Re-index library"):
+        st.markdown("**Rebuild search index** · use this if search results seem out of date.")
+        if st.button("Rebuild search index"):
             bar = st.progress(0.0)
             n_chunks = app.reindex(lambda f, label: bar.progress(min(f, 1.0), text=label[:60]))
             bar.empty()
-            st.success(f"Re-indexed {n_chunks} chunks.")
+            st.success("Search index rebuilt.")

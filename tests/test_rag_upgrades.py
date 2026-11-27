@@ -136,7 +136,7 @@ def test_strict_mode_removes_unverified_sentences():
     assert rep.removed == 1
     assert "GPU memory" not in rep.answer and "45.8" in rep.answer and "81.5" in rep.answer
     assert rep.raw_answer == ans
-    assert any("Strict mode removed 1" in w for w in rep.warnings)
+    assert any("Removed 1 statement" in w for w in rep.warnings)
     assert [c.marker for c in rep.citations] == [1, 2]
 
 
@@ -189,4 +189,4 @@ def test_low_rerank_score_triggers_refusal(sample_app):
     llm = FakeLLM(["should not be called"])
     ans = RAGPipeline(sample_app.retriever, llm, settings, sample_app.tracer).ask("What is HyRAG?")
     assert ans.status == "insufficient_evidence" and llm.calls == []
-    assert any("below the threshold" in w for w in ans.warnings)
+    assert any("cover this question" in w for w in ans.warnings)

@@ -149,7 +149,7 @@ def check_answer(
     raw = answer.strip()
     text, invalid = clean_invalid_markers(raw, len(contexts))
     if invalid:
-        warnings.append(f"Removed citation(s) to non-existent source(s): {sorted(set(invalid))}")
+        warnings.append(f"Removed citation(s) to sources that don't exist: {sorted(set(invalid))}")
 
     if not contexts:
         return GuardrailReport(text or INSUFFICIENT, [], [], 0.0, 0.0, "insufficient_evidence",
@@ -251,7 +251,7 @@ def check_answer(
         final_text = "\n\n".join(rebuilt).strip()
         claims_left = [s for s in sentences if s.supported]
         if removed:
-            warnings.append(f"Strict mode removed {removed} unverified sentence(s) from the answer.")
+            warnings.append(f"Removed {removed} statement(s) that could not be verified against your papers.")
         if claims and not claims_left:
             return GuardrailReport(INSUFFICIENT, [], sentences, round(faithfulness, 3), round(coverage, 3),
                                    "insufficient_evidence",

@@ -130,6 +130,20 @@ class Settings(BaseModel):
         return self.settings_file
 
 
+def llm_config_problem(s: "Settings") -> str:
+    """Why the configured AI service can't be used (missing credentials), or '' if it looks complete.
+    Pure check - no network call."""
+    if s.llm_provider != "openai_compatible":
+        return ""
+    url = s.llm_endpoint
+    if "{ACCOUNT_ID}" in url:
+        return "AI service not connected: Cloudflare account ID missing. Run `citense configure`."
+    local = any(h in url for h in ("localhost", "127.0.0.1", "0.0.0.0"))
+    if not s.llm_api_key and not local:
+        return "AI service not connected: API token missing. Run `citense configure`."
+    return ""
+
+
 def _env_overrides() -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name in Settings.model_fields:

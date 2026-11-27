@@ -2,6 +2,7 @@
 
 Examples::
 
+    citense configure                    # connect the AI service (one-time, saved to .env)
     citense doctor                       # check which components are available
     citense samples                      # load the bundled demo corpus
     citense ingest path/to/papers/       # add PDFs / .txt / .md (folders are scanned)
@@ -213,6 +214,82 @@ def cmd_eval(args) -> int:
     return 0
 
 
+# ----------------------------------------------------------------------------- configure
+SERVICES = {
+    # name: (label, model, base url, needs account id, where to get credentials)
+    "cloudflare": ("Cloudflare Workers AI - Llama 3.3 70B (free daily quota)", "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                   "https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1", True,
+                   "dash.cloudflare.com -> AI -> Workers AI -> 'Use REST API' (Account ID + API token)"),
+    "openrouter": ("OpenRouter", "google/gemma-4-31b-it:free", "https://openrouter.ai/api/v1", False,
+                   "https://openrouter.ai/keys"),
+    "groq": ("Groq", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1", False, "https://console.groq.com/keys"),
+    "ollama": ("Ollama (local Llama 3)", "llama3.1:8b", "http://localhost:11434", False, ""),
+    "none": ("No AI service (answers are quoted evidence)", "none", "", False, ""),
+}
+
+
+def default_env_path() -> Path:
+    return Path(__file__).resolve().parent.parent / ".env"
+
+
+def cmd_configure(args) -> int:
+    """Connect the AI service once; credentials are written to the project's .env (git-ignored)."""
+    import getpass
+
+    from .envfile import update_env
+    from .llm.clients import build_llm
+
+    interactive = sys.stdin.isatty() and not args.yes
+    service = args.service
+    if not service:
+        if interactive:
+            names = list(SERVICES)
+            print("Which AI service should Citense use?")
+            for i, n in enumerate(names, 1):
+                print(f"  {i}. {SERVICES[n][0]}")
+            choice = input("Choose [1]: ").strip() or "1"
+            service = names[int(choice) - 1] if choice.isdigit() and 1 <= int(choice) <= len(names) else choice
+        else:
+            service = "cloudflare"
+    if service not in SERVICES:
+        print(f"Unknown service '{service}'. Choose one of: {', '.join(SERVICES)}", file=sys.stderr)
+        return 2
+    label, model, url, needs_account, where = SERVICES[service]
+    model = args.model_id or model
+    env = {}
+    if service == "none":
+        env = {"CITENSE_LLM_PROVIDER": "extractive"}
+    elif service == "ollama":
+        env = {"CITENSE_LLM_PROVIDER": "ollama", "CITENSE_LLM_MODEL": model, "CITENSE_LLM_BASE_URL": url}
+    else:
+        account, token = args.account_id or "", args.token or ""
+        if where and interactive and (not token or (needs_account and not account)):
+            print(f"\nGet your credentials at: {where}")
+        if needs_account and not account and interactive:
+            account = input("Account ID: ").strip()
+        if not token and interactive:
+            token = getpass.getpass("API token (input hidden): ").strip()
+        if (needs_account and not account) or not token:
+            print("Missing credentials: pass --token" + (" and --account-id" if needs_account else "") +
+                  " or run interactively.", file=sys.stderr)
+            return 2
+        env = {"CITENSE_LLM_PROVIDER": "openai_compatible", "CITENSE_LLM_MODEL": model, "CITENSE_LLM_BASE_URL": url,
+               "CITENSE_LLM_API_KEY": token}
+        if needs_account:
+            env["CITENSE_LLM_ACCOUNT_ID"] = account
+    path = Path(args.env_file) if args.env_file else default_env_path()
+    update_env(path, env, set_process_env=False)
+    print(f"Saved {label} settings to {path}")
+    if env["CITENSE_LLM_PROVIDER"] == "extractive" or args.no_test:
+        return 0
+    endpoint = env.get("CITENSE_LLM_BASE_URL", "").replace("{ACCOUNT_ID}", env.get("CITENSE_LLM_ACCOUNT_ID", ""))
+    ok, msg = build_llm(env["CITENSE_LLM_PROVIDER"], model, endpoint, env.get("CITENSE_LLM_API_KEY", "")).health()
+    print(("Connection OK: " if ok else "Connection test failed: ") + msg)
+    if ok:
+        print("Restart the app (bash run.sh) to use it.")
+    return 0 if ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="citense", description="Citense research copilot CLI")
     p.add_argument("--workspace", help="workspace folder (default: ./workspace)")
@@ -223,6 +300,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    s = sub.add_parser("configure", help="connect the AI service (saved to .env)")
+    s.add_argument("--service", choices=list(SERVICES), help="AI service (default: cloudflare)")
+    s.add_argument("--account-id", dest="account_id", help="Cloudflare account ID")
+    s.add_argument("--token", help="API token / key (prompted securely if omitted)")
+    s.add_argument("--model-id", dest="model_id", help="override the model id")
+    s.add_argument("--env-file", dest="env_file", help="path of the .env file (default: project .env)")
+    s.add_argument("--no-test", dest="no_test", action="store_true", help="skip the connection test")
+    s.add_argument("-y", "--yes", action="store_true", help="non-interactive")
+    s.set_defaults(fn=cmd_configure)
     sub.add_parser("doctor", help="check installation").set_defaults(fn=cmd_doctor)
     sub.add_parser("samples", help="ingest bundled demo papers").set_defaults(fn=cmd_samples)
     s = sub.add_parser("ingest", help="ingest files or folders")

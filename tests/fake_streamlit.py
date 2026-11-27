@@ -72,6 +72,9 @@ class FakeStreamlit(types.ModuleType):
     def _out(self, kind, *a, **k):
         self.rendered.append((kind, a[0] if a else None))
 
+    def code(self, body, *a, **k):
+        self.rendered.append(("code", body))
+
     def __getattr__(self, name):  # any other output function (markdown, write, caption, ...)
         if name.startswith("__"):
             raise AttributeError(name)
@@ -165,6 +168,9 @@ class FakeStreamlit(types.ModuleType):
 
     def slider(self, label, min_value=None, max_value=None, value=None, *a, **k):
         return self._choice(label, value if value is not None else min_value)
+
+    def select_slider(self, label, options=(), value=None, *a, **k):
+        return self._choice(label, value if value is not None else list(options)[0])
 
     def number_input(self, label, min_value=None, max_value=None, value=None, *a, **k):
         return self._choice(label, value if value is not None else min_value)

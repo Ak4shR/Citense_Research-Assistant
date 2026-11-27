@@ -53,10 +53,12 @@ PY
 else
   say "Cloud LLM: Llama 3.3 70B on Cloudflare Workers AI (free daily quota)"
   if grep -qE '^CITENSE_LLM_API_KEY=.+' .env 2>/dev/null; then
-    echo "API key found in .env"
+    echo "AI service already configured in .env"
+  elif [ -t 0 ]; then
+    echo "Connect the AI service now (you can also do this later with: .venv/bin/citense configure)"
+    .venv/bin/citense configure || echo "Skipped - run .venv/bin/citense configure later."
   else
-    echo "No API token yet. In https://dash.cloudflare.com open AI -> Workers AI -> 'Use REST API', copy the"
-    echo "Account ID, create an API token, and enter both on the app's Settings page."
+    echo "Run .venv/bin/citense configure to connect the AI service."
   fi
 fi
 

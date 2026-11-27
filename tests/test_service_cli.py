@@ -162,3 +162,41 @@ def test_cli_end_to_end(tmp_path, capsys):
     assert "Library" in capsys.readouterr().out
     assert main(base + ["delete", "nonexistent"]) == 1
     assert main(base + ["ingest", str(SAMPLE_PAPERS)]) == 0  # duplicates are skipped, not failures
+
+
+def test_configure_command_writes_env(tmp_path, monkeypatch, capsys):
+    from citense import cli
+    from citense.llm import clients
+
+    env = tmp_path / ".env"
+    env.write_text("# keep me\nOTHER=1\n")
+    calls = []
+    monkeypatch.setattr(clients.OpenAICompatibleClient, "health", lambda self: calls.append(self.base_url) or (True, "ok"))
+    rc = cli.main(["configure", "--service", "cloudflare", "--account-id", "acc9", "--token", "tok9",
+                   "--env-file", str(env), "-y"])
+    text = env.read_text()
+    assert rc == 0 and "# keep me" in text and "OTHER=1" in text
+    assert "CITENSE_LLM_API_KEY=tok9" in text and "CITENSE_LLM_ACCOUNT_ID=acc9" in text
+    assert calls == ["https://api.cloudflare.com/client/v4/accounts/acc9/ai/v1"]
+    assert "Connection OK" in capsys.readouterr().out
+    # missing credentials in non-interactive mode -> clear error, nothing written
+    assert cli.main(["configure", "--service", "groq", "--env-file", str(tmp_path / "x.env"), "-y"]) == 2
+    assert not (tmp_path / "x.env").exists()
+    assert cli.main(["configure", "--service", "none", "--env-file", str(env), "-y"]) == 0
+    assert "CITENSE_LLM_PROVIDER=extractive" in env.read_text()
+
+
+def test_unconfigured_ai_falls_back_to_quoted_evidence(tmp_path):
+    from citense.config import Settings, llm_config_problem
+    from citense.service import Citense
+
+    s = Settings(workspace=tmp_path / "ws", embedding_model="hashing", reranker_model="lexical", nli_model="lexical")
+    assert "account ID" in llm_config_problem(s)
+    app = Citense(s)
+    assert app.llm.is_extractive and not app.ai_connected and "citense configure" in app.llm_problem
+    assert app.health()["LLM"] == (False, app.llm_problem)
+    app.ingest_samples()
+    ans = app.ask("Does reranking improve faithfulness?")
+    assert ans.status != "error" and ans.citations  # still answers, from quoted evidence
+    ok = s.model_copy(update={"llm_account_id": "a", "llm_api_key": "t"})
+    assert llm_config_problem(ok) == ""

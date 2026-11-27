@@ -33,10 +33,9 @@ NAV = [
                    ("pages/1_Library.py", "Library", ":material/library_books:")]),
     ("Research", [("pages/2_Ask.py", "Ask", ":material/forum:"),
                   ("pages/3_Review.py", "Literature review", ":material/auto_stories:")]),
-    ("Analyse", [("pages/4_Insights.py", "Insights", ":material/insights:"),
-                 ("pages/5_Compare.py", "Compare studies", ":material/compare_arrows:"),
-                 ("pages/6_Evaluate.py", "Evaluate", ":material/science:")]),
-    ("System", [("pages/7_Settings.py", "Settings", ":material/tune:")]),
+    ("Explore", [("pages/4_Insights.py", "Insights", ":material/insights:"),
+                 ("pages/5_Compare.py", "Compare studies", ":material/compare_arrows:")]),
+    ("Account", [("pages/7_Settings.py", "Settings", ":material/tune:")]),
 ]
 
 LOGO_SVG = (
@@ -209,14 +208,13 @@ def sidebar(app=None) -> None:
                     pass
         if app is not None:
             try:
-                ok = app.llm.is_extractive or llm_health(app)[0]
                 stats = app.db.stats()
-                color = "#22c55e" if ok else "#f59e0b"
-                model = "Extractive mode" if app.llm.is_extractive else app.settings.llm_model.split("/")[-1]
-                state = "Connected" if ok else "Not connected - see Settings"
-                _md(f'<div class="cz-sidecard"><span class="cz-dot" style="background:{color}"></span>'
-                    f'<b>{html.escape(model)}</b><br>{state}<br>{stats["documents"]} papers · '
-                    f'{stats["chunks"]} chunks indexed</div>')
+                connected = getattr(app, "ai_connected", not app.llm.is_extractive)
+                color = "#22c55e" if connected else "#f59e0b"
+                state = "AI assistant ready" if connected else "Quote mode (AI not connected)"
+                n = stats["documents"]
+                _md(f'<div class="cz-sidecard"><b>{n} paper{"s" * (n != 1)}</b> in your library<br>'
+                    f'<span class="cz-dot" style="background:{color}"></span>{state}</div>')
             except Exception:
                 pass
 
@@ -363,25 +361,20 @@ def render_answer(ans: GroundedAnswer, key: str, show_feedback: bool = True, qa_
                     f'<div class="src-card"><span class="cite">{c.marker}</span> <b>{html.escape(c.title)}</b>'
                     f' <span class="src-meta">({c.year or "n.d."}) · {loc}</span><br>'
                     f'<span class="muted">{html.escape(c.snippet)}</span></div>', unsafe_allow_html=True)
-    if ans.contexts:
-        with st.expander("Retrieval & verification details", expanded=False):
+    if ans.sentences:
+        with st.expander("How this answer was checked", expanded=False):
             import pandas as pd
 
-            rows = [{"#": i, "title": r.title[:60], "page": r.chunk.page, "section": r.chunk.section,
-                     "final score": round(r.score, 4), "BM25 rank": r.bm25_rank, "dense rank": r.dense_rank,
-                     "rerank": None if r.rerank_score is None else round(r.rerank_score, 3)}
-                    for i, r in enumerate(ans.contexts, start=1)]
+            st.caption("Each statement was compared with the passage it cites. Statements that could not be "
+                       "verified are removed or highlighted.")
+            st.dataframe(pd.DataFrame([{
+                "Statement": s.sentence[:160], "Source": ", ".join(f"[{m}]" for m in s.markers) or "—",
+                "Verified": bool(s.supported),
+                "Note": "Supported by the source" if s.supported else (s.reason or "Not supported").capitalize(),
+                "Matching evidence": s.evidence[:220]} for s in ans.sentences]),
+                hide_index=True, **stretch(st.dataframe))
             if len(ans.search_queries) > 1:
-                st.markdown("**Search queries used** (original + LLM rewrites): " +
-                            " · ".join(f"`{q}`" for q in ans.search_queries))
-            st.dataframe(pd.DataFrame(rows), hide_index=True, **stretch(st.dataframe))
-            if ans.sentences:
-                st.markdown("**Claim verification** (citation, numbers, quotes, NLI entailment)")
-                st.dataframe(pd.DataFrame([{
-                    "claim": s.sentence[:140], "cites": ", ".join(map(str, s.markers)), "verified": s.supported,
-                    "lexical support": s.support, "entailment": s.entailment, "contradiction": s.contradiction,
-                    "reason": s.reason or "✓", "evidence": s.evidence[:200]} for s in ans.sentences]),
-                    hide_index=True, **stretch(st.dataframe))
+                st.caption("Also searched for: " + " · ".join(ans.search_queries[1:]))
     if show_feedback and qa_id is not None and hasattr(st, "feedback"):
         rating = st.feedback("thumbs", key=f"fb_{key}")
         if rating is not None:

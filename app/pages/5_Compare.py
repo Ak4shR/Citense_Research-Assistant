@@ -8,7 +8,7 @@ from citense.analysis.compare import best_per_dataset, coverage_matrix, filter_r
 from citense.analysis.stats import compare_groups, describe_by, paired_comparison, trend_test
 from ui import PALETTE, SEQUENTIAL, empty_state, get_app, page, plotly_ok, stretch, style_fig
 
-page("Compare studies", "📊", subtitle="Methods, datasets and results extracted from every paper, verified against the source text, with leaderboards and statistical tests.", eyebrow="Analyse")
+page("Compare studies", "📊", subtitle="Pull the methods, datasets and results out of every paper into one table, then compare them with charts and simple statistics.", eyebrow="Explore")
 app = get_app()
 
 docs = app.documents()
@@ -19,19 +19,19 @@ if not docs:
 # ------------------------------------------------------------------ extraction controls
 n_ext = len(app.db.list_extractions())
 with st.container(border=True):
-    st.markdown(f"**Data extraction** – {n_ext}/{len(docs)} papers extracted. "
-                "The LLM fills a validated schema (methods, datasets, sample size, findings, limitations, results). "
-                "Every number must come with a verbatim evidence sentence, which is checked against the paper.")
+    st.markdown(f"**Study details** · {n_ext} of {len(docs)} papers processed. Citense reads each paper and "
+                "records its objective, methods, datasets, sample size, findings and reported results. Every "
+                "number is checked against a sentence in the paper.")
     c1, c2, c3 = st.columns([1.2, 1.2, 1])
-    use_llm = c3.toggle("Use LLM", value=not app.llm.is_extractive,
-                        help="Off = fast rule-based extraction (no LLM needed).")
-    run_missing = c1.button("Extract new papers", type="primary", disabled=n_ext == len(docs))
-    run_all = c2.button("Re-extract all")
+    use_llm = c3.toggle("Use AI", value=not app.llm.is_extractive,
+                        help="Off = faster, simpler pattern-based reading (no AI needed).")
+    run_missing = c1.button("Process new papers", type="primary", disabled=n_ext == len(docs))
+    run_all = c2.button("Process all again")
     if run_missing or run_all:
         bar = st.progress(0.0)
         try:
             app.extract_all(only_missing=not run_all, use_llm=use_llm,
-                            progress=lambda f, t: bar.progress(min(f, 1.0), text=f"Extracting: {t[:60]}"))
+                            progress=lambda f, t: bar.progress(min(f, 1.0), text=f"Reading: {t[:60]}"))
         finally:
             bar.empty()
         st.rerun()
@@ -39,10 +39,10 @@ with st.container(border=True):
 studies = app.studies_df()
 results = app.results_df()
 if studies.empty:
-    st.info("No extracted data yet – click **Extract new papers**.")
+    st.info("No study details yet. Click **Process new papers** to get started.")
     st.stop()
 
-tab_studies, tab_results, tab_charts, tab_stats = st.tabs(["Studies", "Results", "Dashboards", "Statistics"])
+tab_studies, tab_results, tab_charts, tab_stats = st.tabs(["Studies", "Results", "Charts", "Statistics"])
 
 # ------------------------------------------------------------------ studies
 with tab_studies:
@@ -56,7 +56,6 @@ with tab_studies:
             st.markdown(f"**Methods:** {', '.join(ex.methods) or '—'}")
             st.markdown(f"**Datasets:** {', '.join(ex.datasets) or '—'}")
             st.markdown(f"**Sample size:** {ex.sample_size or '—'}")
-            st.caption(f"Extractor: {ex.extractor}")
         with c2:
             st.markdown("**Key findings**")
             for f in ex.key_findings or ["—"]:
@@ -162,10 +161,10 @@ with tab_charts:
 
 # ------------------------------------------------------------------ statistics
 with tab_stats:
-    st.caption("ℹ️ These numbers come from different papers with different setups. Tests describe the *reported "
-               "literature*, not a controlled experiment. Paired comparisons (same paper, same dataset) are fairest.")
+    st.caption("These numbers come from different papers with different setups, so treat them as a summary of "
+               "what has been reported, not as a controlled experiment. Comparisons within the same paper are fairest.")
     metric_s = st.selectbox("Metric", metrics, key="stat_metric")
-    st.markdown("**Summary by method** (mean with 95% t-interval)")
+    st.markdown("**Summary by method** (average with 95% confidence range)")
     st.dataframe(describe_by(results, "method", metric_s), hide_index=True, **stretch(st.dataframe))
     methods = sorted(results.loc[results["metric"] == metric_s, "method"].unique())
     if len(methods) >= 2:
@@ -174,19 +173,21 @@ with tab_stats:
         b = c2.selectbox("Method B", methods, index=1)
         if a != b:
             gc = compare_groups(results, metric_s, a, b)
-            st.markdown(f"**Unpaired comparison:** {gc.interpretation}")
+            st.markdown(f"**Across all papers:** {gc.interpretation}")
             m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Mean difference", f"{gc.mean_diff:+.2f}")
-            m2.metric("95% bootstrap CI", f"[{gc.ci_low:.2f}, {gc.ci_high:.2f}]" if not np.isnan(gc.ci_low) else "—")
-            m3.metric("Welch p-value", f"{gc.welch_p:.3g}" if not np.isnan(gc.welch_p) else "—")
-            m4.metric("Cohen's d", f"{gc.cohens_d:.2f}" if not np.isnan(gc.cohens_d) else "—")
-            with st.expander("All test statistics"):
+            m1.metric("Average difference", f"{gc.mean_diff:+.2f}")
+            m2.metric("95% confidence range", f"[{gc.ci_low:.2f}, {gc.ci_high:.2f}]" if not np.isnan(gc.ci_low) else "—")
+            m3.metric("p-value", f"{gc.welch_p:.3g}" if not np.isnan(gc.welch_p) else "—",
+                      help="Below 0.05 usually means the difference is unlikely to be chance.")
+            m4.metric("Effect size", f"{gc.cohens_d:.2f}" if not np.isnan(gc.cohens_d) else "—",
+                      help="Cohen's d: about 0.2 small, 0.5 medium, 0.8 large.")
+            with st.expander("Full statistics"):
                 st.json(gc.to_dict())
             pc = paired_comparison(results, metric_s, a, b)
-            st.markdown(f"**Paired comparison** (both reported in the same paper on the same dataset): "
+            st.markdown(f"**Within the same paper and dataset:** "
                         f"{pc.n_pairs} pair(s) · {a} wins {pc.wins_a}, {b} wins {pc.wins_b}, ties {pc.ties}"
                         + (f" · mean diff {pc.mean_diff:+.2f}" if pc.n_pairs else ""))
             if pc.n_pairs:
                 st.dataframe(pc.pairs, hide_index=True, **stretch(st.dataframe))
     else:
-        st.caption("Need at least two methods with this metric to compare.")
+        st.caption("At least two methods with this measure are needed for a comparison.")

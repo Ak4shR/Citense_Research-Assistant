@@ -91,10 +91,10 @@ Sections run in parallel inside each node. A retried section searches deeper (`t
 git clone https://github.com/Ak4shR/citense.git
 cd citense
 bash setup.sh            # installs everything, runs the tests, loads the demo papers
-bash run.sh              # opens http://localhost:8501 - add your Cloudflare account ID + API token in Settings
+bash run.sh              # opens http://localhost:8501
 ```
 
-`setup.sh` creates `.venv`, installs the packages, downloads the embedding, reranker and NLI models, runs the test suite and indexes the bundled demo library. Your account ID and API token are saved to the local `.env` file (git-ignored).
+`setup.sh` creates `.venv`, installs the packages, downloads the embedding, reranker and NLI models, runs the test suite, indexes the bundled demo library and then runs `citense configure`, which asks for your AI service credentials once and saves them to the local `.env` file (git-ignored). Credentials are never entered in the web app. Until they are set, Citense answers in quote mode, showing the most relevant passages.
 
 **Prefer a fully local model?** `LOCAL_LLM=1 bash setup.sh` installs Ollama and pulls Llama 3.1 8B instead.
 
@@ -107,7 +107,7 @@ Double-click `setup.bat`, then `run.bat`.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && pip install -e . --no-deps
-cp .env.example .env     # then set CITENSE_LLM_ACCOUNT_ID and CITENSE_LLM_API_KEY
+citense configure        # connect the AI service (saved to .env)
 citense samples && streamlit run app/Home.py
 ```
 
@@ -119,6 +119,17 @@ citense samples && streamlit run app/Home.py
 
 | Page | What you can do |
 |---|---|
+| **Overview** | See your library at a glance and what Citense can do; load the demo library. |
+| **Library** | Upload PDFs, import papers from arXiv, paste text, and manage your papers. |
+| **Ask** | Ask questions and get cited answers; open **Sources** and **How this answer was checked** under any answer. |
+| **Literature review** | Enter a topic to get a structured, referenced review; download it as Markdown. |
+| **Insights** | Main themes, groups of similar papers, and ideas gaining or losing attention over time. |
+| **Compare studies** | Methods, datasets and results from every paper in one table, with charts and simple statistics. |
+| **Settings** | Answer length, sources per answer, fact-checking strictness, and your data. |
+
+Developer tools (retrieval ablations, answer-quality metrics and the hallucination benchmark) are available through `citense eval` and the hidden `/Evaluate` page; service configuration lives in `.env` (`citense configure`), not in the UI.
+
+---|---|
 | **Home** | Health check of every component; load the demo library. |
 | **Library** | Upload PDFs, search arXiv, inspect chunks, delete papers. |
 | **Ask** | Cited Q&A with streaming output, toggles for rewriting/HyDE, retrieved passages, rewritten queries and a per-claim verification table (entailment, numbers, reason). |
@@ -133,6 +144,7 @@ citense samples && streamlit run app/Home.py
 ## CLI
 
 ```bash
+citense configure                                  # connect the AI service (one-time)
 citense doctor                                     # what is installed / reachable
 citense samples                                    # index the demo corpus
 citense ingest ~/papers -r                         # add PDFs / .txt / .md recursively
@@ -211,7 +223,7 @@ Settings come from the defaults, then `workspace/settings.json`, then `CITENSE_*
 | `CITENSE_LLM_MODEL` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Model id for the provider |
 | `CITENSE_LLM_BASE_URL` | Cloudflare Workers AI `/ai/v1` endpoint | `{ACCOUNT_ID}` is filled from the account ID |
 | `CITENSE_LLM_ACCOUNT_ID` | — | Cloudflare account ID |
-| `CITENSE_LLM_API_KEY` | — | API token (also settable on the Settings page) |
+| `CITENSE_LLM_API_KEY` | — | API token (set with `citense configure`) |
 | `CITENSE_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Dense retriever |
 | `CITENSE_RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Reranker |
 | `CITENSE_NLI_MODEL` | `cross-encoder/nli-deberta-v3-xsmall` | Fact-checking model (`lexical` = no download) |

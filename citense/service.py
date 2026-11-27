@@ -55,6 +55,7 @@ class Citense:
             self.reranker = reranker
         else:
             self.reranker = build_reranker(self.settings.reranker_model) if self.settings.use_reranker else NoReranker()
+        self.llm_problem = ""  # set by _build_llm when the AI service isn't configured
         self.llm = llm or self._build_llm()
         self.nli: Optional[NLIScorer] = nli if nli is not None else build_nli(self.settings.nli_model)
         self.retriever = HybridRetriever(self.db, self.embedder, self.reranker)
@@ -66,8 +67,22 @@ class Citense:
         return RAGPipeline(self.retriever, self.llm, self.settings, self.tracer, nli=self.nli)
 
     def _build_llm(self) -> LLMClient:
+        """Build the configured LLM client. If the AI service isn't connected yet, fall back to extractive
+        answers (quoted evidence) so the app keeps working, and remember why in ``llm_problem``."""
+        from .config import llm_config_problem
+        from .llm.clients import ExtractiveClient
+
         s = self.settings
+        self.llm_problem = llm_config_problem(s)
+        if self.llm_problem:
+            log.warning(self.llm_problem)
+            return ExtractiveClient()
         return build_llm(s.llm_provider, s.llm_model, s.llm_endpoint, s.llm_api_key, s.request_timeout)
+
+    @property
+    def ai_connected(self) -> bool:
+        """True when a generative AI service is configured (not the extractive fallback)."""
+        return not self.llm_problem and not self.llm.is_extractive
 
     def apply_settings(self, new: Settings, persist: bool = True) -> list[str]:
         """Swap in new settings, rebuilding only the components that changed."""
@@ -277,7 +292,7 @@ class Citense:
 
                 return mod in sys.modules
 
-        llm_ok, llm_msg = self.llm.health()
+        llm_ok, llm_msg = (False, self.llm_problem) if self.llm_problem else self.llm.health()
         return {
             "LLM": (llm_ok, llm_msg),
             "Embeddings": (not self.embedder.name.startswith("hashing"),

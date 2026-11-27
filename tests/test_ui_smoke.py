@@ -84,7 +84,7 @@ def test_library_page_tabs(seeded):
     st, run, app = seeded
     assert run(PAGES["1_Library"]) == "done"
     # paste-text flow
-    st.choices.update({"Title": "My pasted study", "Text (markdown headings like '## Results' improve section detection)":
+    st.choices.update({"Title": "My pasted study", "Text":
                        "## Results\n" + "Our approach reaches 66.6 F1 on QASPER in every run we tried. " * 4})
     st.pressed.add("Add text")
     assert run(PAGES["1_Library"]) == "done"
@@ -98,7 +98,7 @@ def test_library_page_tabs(seeded):
     run(PAGES["1_Library"])
     assert app.db.get_document(target) is None
     # re-index
-    st.pressed.add("Re-index library")
+    st.pressed.add("Rebuild search index")
     assert run(PAGES["1_Library"]) == "done"
     assert not st.errors
 
@@ -140,7 +140,7 @@ def test_ask_page_streaming_and_non_streaming(seeded):
 def test_compare_page_extract_and_dashboards(seeded):
     st, run, app = seeded
     assert run(PAGES["5_Compare"]) == "stopped"  # nothing extracted yet
-    st.pressed.add("Extract new papers")
+    st.pressed.add("Process new papers")
     assert run(PAGES["5_Compare"]) == "done"
     assert len(app.db.list_extractions()) == 8
     st.choices.update({"Metric": "exact match", "chart_metric": "exact match"})
@@ -169,31 +169,18 @@ def test_evaluate_page_flows(seeded):
 def test_settings_page_save(seeded):
     st, run, app = seeded
     assert run(PAGES["7_Settings"]) == "done"
-    st.choices["Top-k context chunks"] = 4
-    st.pressed.add("Save settings")
+    assert any(k == "code" and v == "citense configure" for k, v in st.rendered)  # not connected -> how to fix
+    st.choices.update({"Sources per answer": 4, "Answer length": "Detailed",
+                       "When evidence is weak": "Only answer with strong evidence",
+                       "Remove statements that can't be verified": False})
+    st.pressed.add("Save preferences")
     assert run(PAGES["7_Settings"]) == "done"
-    assert app.settings.top_k == 4
+    assert app.settings.top_k == 4 and app.settings.max_tokens == 1600
+    assert app.settings.min_rerank_score == 0.2 and app.settings.strict_mode is False
     import os
 
-    env = open(os.environ["CITENSE_ENV_FILE"]).read()
-    assert "CITENSE_LLM_PROVIDER=extractive" in env and "API_KEY" not in env
-    # switching to the cloud preset with a key persists both
-    st.choices["Provider"] = "Cloudflare Workers AI · Llama 3.3 70B (free daily quota)"
-    st.choices["API key / token"] = "cf-test-123"
-    st.choices["Cloudflare account ID"] = "acc42"
-    st.pressed.add("Save settings")
-    assert run(PAGES["7_Settings"]) == "done"
-    env = open(os.environ["CITENSE_ENV_FILE"]).read()
-    assert "CITENSE_LLM_API_KEY=cf-test-123" in env and "CITENSE_LLM_ACCOUNT_ID=acc42" in env
-    assert app.settings.llm_provider == "openai_compatible" and app.settings.llm_api_key == "cf-test-123"
-    assert app.settings.llm_endpoint == "https://api.cloudflare.com/client/v4/accounts/acc42/ai/v1"
-    assert app.llm.base_url.endswith("/accounts/acc42/ai/v1") and app.llm.name.startswith("cloudflare/")
-    assert os.environ.get("CITENSE_LLM_API_KEY") != "cf-test-123"  # process env untouched
-    st.choices["Provider"] = "No LLM (extractive answers)"
-    st.choices["API key / token"] = ""
-    st.pressed.add("Save settings")
-    assert run(PAGES["7_Settings"]) == "done" and app.llm.is_extractive
-    st.pressed.update({"Test LLM connection", "Clear question history"})
+    assert not os.path.exists(os.environ["CITENSE_ENV_FILE"])  # preferences never touch credentials/.env
+    st.pressed.add("Clear question history")
     assert run(PAGES["7_Settings"]) == "done"
     assert not st.errors, st.errors
 
@@ -218,7 +205,7 @@ def test_insights_page(seeded):
     assert run(PAGES["4_Insights"]) == "done"
     ins = st.session_state["insights"]
     assert ins.topics and not ins.clusters.empty
-    st.choices["Topics (0 = automatic)"] = 3
+    st.choices["Number of themes (0 = automatic)"] = 3
     assert run(PAGES["4_Insights"]) == "done"
     assert len(st.session_state["insights"].topics) == 3
     assert not st.errors

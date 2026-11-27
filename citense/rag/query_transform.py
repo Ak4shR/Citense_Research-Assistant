@@ -89,12 +89,12 @@ def transform_query(llm: LLMClient, question: str, use_rewriting: bool = True, u
         try:
             tq.rewrites = rewrite_queries(llm, question, n_rewrites)
         except (LLMError, ValueError) as e:
-            tq.warnings.append(f"Query rewriting skipped ({type(e).__name__}).")
+            tq.warnings.append("Broader search was skipped for this question.")
             log.info("query rewriting failed: %s", e)
     if use_hyde:
         try:
             tq.hyde_passage = hyde_passage(llm, question)
         except LLMError as e:
-            tq.warnings.append(f"HyDE skipped ({type(e).__name__}).")
+            tq.warnings.append("Broader search was partly skipped for this question.")
             log.info("HyDE failed: %s", e)
     return tq

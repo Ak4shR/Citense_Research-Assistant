@@ -134,14 +134,13 @@ class RAGPipeline:
         # refuse early when even the best passage is judged irrelevant by the reranker
         reranked = [r.rerank_score for r in contexts if r.rerank_score is not None]
         if reranked and max(reranked) < self.settings.min_rerank_score:
-            warnings.append(f"Best passage relevance {max(reranked):.3f} is below the threshold "
-                            f"{self.settings.min_rerank_score}; refusing to answer.")
+            warnings.append("None of your papers seem to cover this question closely enough to answer it.")
             contexts = []
         for rc in contexts:
             clean, flagged = sanitize_passage(rc.chunk.text)
             if flagged:
                 rc.chunk = rc.chunk.model_copy(update={"text": clean})
-                warnings.append(f"Neutralised instruction-like text in a source ({rc.title}, p.{rc.chunk.page}).")
+                warnings.append(f"Ignored instruction-like text found in a source ({rc.title}, p.{rc.chunk.page}).")
         context_text = format_context(contexts)
         messages = [
             Message("system", ANSWER_SYSTEM),
