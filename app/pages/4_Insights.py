@@ -7,7 +7,7 @@ import streamlit as st
 from citense.analysis.insights import compute_insights
 from ui import PALETTE, SEQUENTIAL, color_map, empty_state, get_app, page, plotly_ok, stretch, style_fig
 
-page("Insights", "🧠", subtitle="See what your library covers: the main themes, which papers are alike, and which ideas are gaining or losing attention over time.", eyebrow="Explore")
+page("Themes & Trends", "🧠", subtitle="See what your library covers: the main themes, which papers are alike, and which ideas are gaining or losing attention over time.", eyebrow="Explore")
 app = get_app()
 
 if not app.documents():
@@ -15,7 +15,7 @@ if not app.documents():
     st.stop()
 
 c1, c2 = st.columns([1, 3])
-n_topics = c1.number_input("Number of themes (0 = automatic)", 0, 12, 0)
+n_topics = c1.number_input("Number of Themes (0 = Automatic)", 0, 12, 0)
 if c2.button("Refresh") or "insights" not in st.session_state or \
         st.session_state.get("insights_key") != (len(app.documents()), n_topics):
     with st.spinner("Analysing your library…"):
@@ -26,11 +26,11 @@ ins = st.session_state["insights"]
 for w in ins.warnings:
     st.caption(f"ℹ️ {w}")
 m1, m2, m3 = st.columns(3)
-m1.metric("Papers analysed", ins.n_papers)
+m1.metric("Papers Analysed", ins.n_papers)
 m2.metric("Themes", len(ins.topics))
-m3.metric("Groups of similar papers", ins.n_clusters)
+m3.metric("Groups of Similar Papers", ins.n_clusters)
 
-tab_topics, tab_map, tab_trends = st.tabs(["Themes", "Similar papers", "Trends"])
+tab_topics, tab_map, tab_trends = st.tabs(["Themes", "Similar Papers", "Trends"])
 
 with tab_topics:
     if not ins.topics:
@@ -51,7 +51,7 @@ with tab_topics:
             st.markdown("**Themes in each paper**")
             show = ins.doc_topics.drop(columns=["doc_id"]).copy()
             show["dominant_topic"] = show["dominant_topic"] + 1
-            show = show.rename(columns=lambda c: c.replace("topic_", "Theme ").replace("dominant_topic", "Main theme")
+            show = show.rename(columns=lambda c: c.replace("topic_", "Theme ").replace("dominant_topic", "Main Theme")
                                .replace("title", "Paper").replace("year", "Year"))
             st.dataframe(show, hide_index=True, **stretch(st.dataframe))
 
@@ -71,7 +71,7 @@ with tab_map:
         fig.update_yaxes(showticklabels=False, title=None, showgrid=False)
         st.plotly_chart(style_fig(fig, 460), **stretch(st.plotly_chart))
         st.dataframe(ins.clusters[["title", "year", "cluster_label", "topic"]].sort_values("cluster_label")
-                     .rename(columns={"title": "Paper", "year": "Year", "cluster_label": "Group", "topic": "Main theme"}),
+                     .rename(columns={"title": "Paper", "year": "Year", "cluster_label": "Group", "topic": "Main Theme"}),
                      hide_index=True, **stretch(st.dataframe))
 
 with tab_trends:
@@ -87,7 +87,7 @@ with tab_trends:
         if not ins.keyword_trends.empty:
             terms = sorted(ins.keyword_trends["term"].unique())
             default = [t for t in (ins.rising_terms[:3] + ins.declining_terms[:2]) if t in terms] or terms[:4]
-            pick = st.multiselect("Words to compare", terms, default=default)
+            pick = st.multiselect("Words to Compare", terms, default=default)
             df = ins.keyword_trends[ins.keyword_trends["term"].isin(pick)]
             if not df.empty:
                 fig = px.line(df, x="year", y="share", color="term", markers=True,

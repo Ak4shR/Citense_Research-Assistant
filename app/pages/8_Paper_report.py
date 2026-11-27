@@ -6,10 +6,11 @@ import json
 
 import streamlit as st
 
-from ui import (PALETTE, chips, cited_html, empty_state, get_app, kpis, page, panel, plotly_ok, section, stretch,
-                style_fig, svg_icon)
+from flow import flow_from_steps, render_flow
+from ui import (PALETTE, LiveFlow, chips, cited_html, empty_state, flow_toggle, get_app, kpis, page, panel, plotly_ok,
+                section, stretch, style_fig, svg_icon)
 
-page("Paper reports", "📑", eyebrow="Analyse",
+page("Paper Reports", "📑", eyebrow="Analyse",
      subtitle="A structured report on any paper: what it tackles, how it works, what it found and where it falls "
               "short. Every statement is researched in the paper itself and checked against the cited passage.")
 app = get_app()
@@ -29,14 +30,17 @@ doc_id = c1.selectbox("Paper", list(labels), format_func=lambda k: labels[k],
                       index=list(labels).index(default) if default in labels else 0)
 st.session_state["report_doc"] = doc_id
 cached = app.cached_report(doc_id)
-run = c2.button("Regenerate report" if cached else "Generate report", type="primary", **stretch(st.button))
+run = c2.button("Regenerate Report" if cached else "Generate Report", type="primary", **stretch(st.button))
+show_flow = flow_toggle("report")
 
 report = cached
 if run:
+    flow = LiveFlow("report", show_flow)
     bar = st.progress(0.0, text="Starting…")
     try:
         report = app.paper_report(doc_id, refresh=True,
-                                  progress=lambda label, f: bar.progress(min(max(f, 0.0), 1.0), text=label))
+                                  progress=lambda label, f: bar.progress(min(max(f, 0.0), 1.0), text=label),
+                                  on_event=flow.sink)
     except Exception as e:  # surface a readable error instead of a stack trace
         bar.empty()
         st.error(f"Could not build the report: {e}")
@@ -44,7 +48,7 @@ if run:
     bar.empty()
 
 if report is None:
-    empty_state("No report yet", "Click <b>Generate report</b>. Citense's agents read the paper section by section, "
+    empty_state("No report yet", "Click <b>Generate Report</b>. Citense's agents read the paper section by section, "
                 "extract its methods, data and results, and fact-check every statement.", icon="report")
     st.stop()
 
@@ -68,18 +72,23 @@ st.markdown(
 
 kpis([
     ("Datasets", len(ex.datasets) if ex else 0, ", ".join(ex.datasets[:3]) if ex and ex.datasets else "none found"),
-    ("Methods compared", len(ex.methods) if ex else 0, ", ".join(ex.methods[:3]) if ex and ex.methods else "none found"),
-    ("Reported results", len(ex.results) if ex else 0, "numbers checked against the text"),
-    ("Sections covered", f"{len(verified)}/{len(report.sections)}", "with cited evidence"),
+    ("Methods Compared", len(ex.methods) if ex else 0, ", ".join(ex.methods[:3]) if ex and ex.methods else "none found"),
+    ("Reported Results", len(ex.results) if ex else 0, "numbers checked against the text"),
+    ("Sections Covered", f"{len(verified)}/{len(report.sections)}", "with cited evidence"),
 ])
+
+
+def _title(name: str) -> str:
+    small = {"and", "of", "the", "in", "on", "for", "&"}
+    return " ".join(w if (w in small and i) else w[:1].upper() + w[1:] for i, w in enumerate(name.split()))
 
 
 def _panel(title: str, icon: str, cls: str = "") -> None:
     s = report.section(title)
     if s is None or s.status != "verified" or not s.text:
-        panel(title, "Not covered in the paper.", icon, "muted")
+        panel(_title(title), "Not covered in the paper.", icon, "muted")
     else:
-        panel(title, cited_html(s.text, report.references), icon, cls)  # markers are renumbered report-wide
+        panel(_title(title), cited_html(s.text, report.references), icon, cls)  # markers renumbered report-wide
 
 
 _panel("Summary", "sparkles", "tldr")
@@ -98,12 +107,15 @@ if ex and ex.results and plotly_ok():
     import pandas as pd
     import plotly.express as px
 
-    section("Reported results", "Every number below was found in the paper and checked against its sentence.")
+    section("Reported Results", "Every number below was found in the paper and checked against its sentence.")
     df = pd.DataFrame([r.model_dump() for r in ex.results])
     metrics = list(dict.fromkeys(df["metric"]))
     tab_chart, tab_table = st.tabs(["Chart", "Table"])
     with tab_chart:
-        metric = st.selectbox("Measure", metrics, key="report_metric") if len(metrics) > 1 else metrics[0]
+        from citense.analysis.compare_insights import metric_label
+
+        metric = st.selectbox("Measure", metrics, key="report_metric", format_func=metric_label) \
+            if len(metrics) > 1 else metrics[0]
         sub = df[df["metric"] == metric].copy()
         sub["label"] = sub["method"] + (" · " + sub["dataset"] if sub["dataset"].nunique() > 1 else "")
         higher = bool(sub["higher_is_better"].iloc[0])
@@ -112,7 +124,7 @@ if ex and ex.results and plotly_ok():
                      color_discrete_sequence=[PALETTE[0]], labels={"value": metric, "label": ""})
         fig.update_traces(texttemplate="%{text:.4g}", textposition="outside", marker_line_width=0, cliponaxis=False,
                           hovertemplate="%{y}<br>" + metric + ": %{x:.4g}<extra></extra>")
-        fig.update_layout(title=f"{metric} ({'higher' if higher else 'lower'} is better)")
+        fig.update_layout(title=f"{metric_label(metric)} ({'higher' if higher else 'lower'} is better)")
         fig.update_yaxes(categoryorder="array", categoryarray=list(sub["label"])[::-1])
         st.plotly_chart(style_fig(fig, height=max(260, 46 * len(sub) + 90)), **stretch(st.plotly_chart))
     with tab_table:
@@ -126,7 +138,7 @@ if ex and (ex.datasets or ex.methods):
             panel("Datasets", chips(ex.datasets), "database")
     if ex.methods:
         with c2:
-            panel("Methods & baselines", chips(ex.methods), "layers")
+            panel("Methods & Baselines", chips(ex.methods), "layers")
 
 # ---------------------------------------------------------------- sources, trace, export
 with st.expander(f"Sources ({len(report.references)})"):
@@ -134,14 +146,14 @@ with st.expander(f"Sources ({len(report.references)})"):
         st.markdown(f'<div class="src-card"><b>[{c.marker}]</b> <span class="src-meta">p.{c.page}'
                     f'{" · " + html.escape(c.section) if c.section else ""}</span><br>'
                     f'<span class="muted">{html.escape(c.snippet[:420])}</span></div>', unsafe_allow_html=True)
-with st.expander("How this report was made"):
-    st.caption("Plan → extract facts → research each section → write → fact-check → research again where needed → assemble")
+with st.expander("How This Report Was Made", expanded=bool(run and show_flow)):
+    st.markdown(render_flow(flow_from_steps("report", report.steps)), unsafe_allow_html=True)
     import pandas as pd
 
     st.dataframe(pd.DataFrame([{"Step": s.agent, "What it did": s.detail, "Time (ms)": s.ms} for s in report.steps]),
                  hide_index=True, **stretch(st.dataframe))
 c1, c2, _ = st.columns([1, 1, 3])
 slug = "".join(ch if ch.isalnum() else "-" for ch in report.title.lower())[:50].strip("-") or "report"
-c1.download_button("Download report", report.report_markdown, file_name=f"{slug}.md", mime="text/markdown")
-c2.download_button("Download data (JSON)", json.dumps(report.model_dump(), indent=2, default=str),
+c1.download_button("Download Report", report.report_markdown, file_name=f"{slug}.md", mime="text/markdown")
+c2.download_button("Download Data (JSON)", json.dumps(report.model_dump(), indent=2, default=str),
                    file_name=f"{slug}.json", mime="application/json")

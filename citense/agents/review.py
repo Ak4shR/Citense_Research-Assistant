@@ -31,6 +31,7 @@ from ..rag.guardrails import extractive_answer
 from ..rag.pipeline import PreparedQuery, RAGPipeline
 from ..rag.prompts import INSUFFICIENT
 from ..schemas import AgentStep, Citation, LiteratureReview, ReviewSection
+from .events import observed
 from .graph import END, START, new_graph
 
 log = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ class LiteratureReviewAgents:
     # Subclasses (paper reports, comparisons) override these.
     strict: Optional[bool] = None  # None = follow the user's setting; True = always remove unverified sentences
     transform_queries = True  # query rewriting + HyDE on the first pass (retries always widen the search)
+    on_event = None  # optional callback for live agent-activity events (see agents/events.py)
     writer_template = ("Write the '{title}' section of a literature review (one paragraph, 80-160 words) "
                        "answering: {question}")
 
@@ -88,11 +90,8 @@ class LiteratureReviewAgents:
 
     def _build_graph(self, prefer_langgraph: bool):
         graph, self.backend = new_graph(ReviewState, prefer_langgraph)
-        graph.add_node("planner", self.planner)
-        graph.add_node("retriever", self.retriever)
-        graph.add_node("writer", self.writer)
-        graph.add_node("fact_checker", self.fact_checker)
-        graph.add_node("composer", self.composer)
+        for name in ("planner", "retriever", "writer", "fact_checker", "composer"):
+            graph.add_node(name, observed(self, name, getattr(self, name)))
         graph.add_edge(START, "planner")
         graph.add_edge("planner", "retriever")
         graph.add_edge("retriever", "writer")

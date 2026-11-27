@@ -42,6 +42,7 @@ from ..rag.pipeline import PreparedQuery, RAGPipeline
 from ..rag.prompts import INSUFFICIENT, format_context
 from ..schemas import (AgentStep, Citation, ComparisonCell, PaperComparison, PaperExtraction, PaperReport,
                        ReviewSection, RetrievedChunk)
+from .events import observed
 from .graph import END, START, new_graph
 from .review import LiteratureReviewAgents, ReviewState, _parallel
 
@@ -199,7 +200,7 @@ class PaperReportAgents(LiteratureReviewAgents):
     def _build_graph(self, prefer_langgraph: bool):
         graph, self.backend = new_graph(ReportState, prefer_langgraph)
         for name in ("planner", "extractor", "retriever", "writer", "fact_checker", "composer"):
-            graph.add_node(name, getattr(self, name))
+            graph.add_node(name, observed(self, name, getattr(self, name)))
         graph.add_edge(START, "planner")
         graph.add_edge("planner", "extractor")
         graph.add_edge("extractor", "retriever")
@@ -235,7 +236,7 @@ class PaperReportAgents(LiteratureReviewAgents):
             except Exception as e:  # extraction is best-effort; the report still works without it
                 log.warning("Extraction failed for %s: %s", doc_id, e)
                 ex = None
-        corpus = [self.citense.db.get_full_text(d.doc_id) for d in self.citense.db.list_documents()]
+        corpus = [self.citense.db.get_full_text(d.doc_id) for d in self.citense.documents()[:60]]
         own = self.citense.db.get_full_text(doc_id)
         keywords = distinctive_keywords(own, [t for t in corpus if t != own])
         detail = (f"{len(ex.results)} results, {len(ex.datasets)} datasets, {len(ex.methods)} methods"
@@ -307,6 +308,8 @@ class CompareState(TypedDict, total=False):
 
 
 class PaperComparisonAgents:
+    on_event = None  # optional callback for live agent-activity events (see agents/events.py)
+
     def __init__(self, app, pipeline: RAGPipeline, max_rounds: int = 2, use_llm_extraction: bool = True,
                  prefer_langgraph: bool = True, progress: Progress = None):
         self.citense = app
@@ -318,7 +321,7 @@ class PaperComparisonAgents:
         self.progress = progress
         graph, self.backend = new_graph(CompareState, prefer_langgraph)
         for name in ("planner", "extractor", "retriever", "analyst", "fact_checker", "synthesizer", "composer"):
-            graph.add_node(name, getattr(self, name))
+            graph.add_node(name, observed(self, name, getattr(self, name)))
         graph.add_edge(START, "planner")
         graph.add_edge("planner", "extractor")
         graph.add_edge("extractor", "retriever")
@@ -562,7 +565,8 @@ class PaperComparisonAgents:
         for d, e in exs.items():
             for r in (e.results if e else []):
                 results.append({"paper": names[d], "doc_id": d, "method": r.method, "dataset": r.dataset,
-                                "metric": r.metric, "value": r.value, "higher_is_better": r.higher_is_better})
+                                "metric": r.metric, "value": r.value, "higher_is_better": r.higher_is_better,
+                                "page": r.page, "evidence": r.evidence[:300]})
         syn = state["synthesis"]
         verified = [c for c in state["cells"] if c.status == "verified"]
         overall = sum(c.faithfulness for c in verified) / len(verified) if verified else 0.0

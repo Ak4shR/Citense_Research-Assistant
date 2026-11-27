@@ -15,8 +15,8 @@ if str(ROOT) not in sys.path:  # lets `streamlit run app/Home.py` work without `
 
 from citense.config import load_settings  # noqa: E402
 from citense.schemas import GroundedAnswer  # noqa: E402
+from flow import FLOW_CSS, FLOWS, FlowState, render_flow  # noqa: E402
 
-# Validated categorical palette (fixed order - colour follows the entity, never its rank).
 # Validated categorical palette for dark surfaces (CVD-safe, fixed order; papers keep their colour everywhere).
 PALETTE = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
 SEQUENTIAL = ["#0e1a33", "#13305e", "#1b4a8c", "#2370cd", "#338ced", "#6aabf1", "#b6d5f8"]
@@ -32,12 +32,12 @@ STATUS_STYLE = {
 NAV = [
     ("Workspace", [("Home.py", "Overview", ":material/space_dashboard:"),
                    ("pages/1_Library.py", "Library", ":material/library_books:")]),
-    ("Analyse", [("pages/8_Paper_report.py", "Paper reports", ":material/summarize:"),
-                 ("pages/5_Compare.py", "Compare papers", ":material/compare:")]),
-    ("Research", [("pages/2_Ask.py", "Ask", ":material/forum:"),
-                  ("pages/3_Review.py", "Literature review", ":material/auto_stories:"),
-                  ("pages/4_Insights.py", "Themes & trends", ":material/insights:")]),
-    ("Account", [("pages/7_Settings.py", "Settings", ":material/tune:")]),
+    ("Analyse", [("pages/8_Paper_report.py", "Paper Reports", ":material/summarize:"),
+                 ("pages/5_Compare.py", "Compare Papers", ":material/compare:")]),
+    ("Research", [("pages/2_Ask.py", "Ask Your Library", ":material/forum:"),
+                  ("pages/3_Review.py", "Literature Review", ":material/auto_stories:"),
+                  ("pages/4_Insights.py", "Themes & Trends", ":material/insights:")]),
+    ("Preferences", [("pages/7_Settings.py", "Settings", ":material/tune:")]),
 ]
 
 LOGO_PATH = ROOT / "app" / "assets" / "logo.svg"
@@ -280,6 +280,53 @@ code { color: #c4b8ff !important; background: rgba(139,124,255,.12) !important; 
 """
 
 
+COMPARE_CSS = """
+/* ---------- comparison dashboard ---------- */
+.cz-legend { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin:6px 0 18px; }
+.cz-legend .it { border:1px solid var(--cz-border); border-radius:14px; padding:12px 14px; background:var(--cz-glass);
+  position:relative; overflow:hidden; }
+.cz-legend .it::before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:var(--pc); }
+.cz-legend .nm { color:var(--cz-ink); font-weight:700; font-size:.92rem; display:flex; align-items:center; gap:8px; }
+.cz-legend .sub { color:var(--cz-muted); font-size:.76rem; margin-top:4px; line-height:1.35; }
+.cz-dots { display:flex; gap:4px; margin-top:8px; }
+.cz-dots i { width:8px; height:8px; border-radius:50%; background:#2a3247; display:inline-block; }
+.cz-dots i.on { background:#4ade80; }
+.cz-take { counter-reset:take; list-style:none; margin:0; padding:0; }
+.cz-take li { counter-increment:take; display:grid; grid-template-columns:28px 1fr; gap:10px; padding:10px 0;
+  border-bottom:1px solid var(--cz-border); color:var(--cz-text); font-size:.92rem; line-height:1.5; }
+.cz-take li:last-child { border-bottom:none; }
+.cz-take li span.ic { width:26px; height:26px; border-radius:8px; display:grid; place-items:center;
+  background:rgba(139,124,255,.12); color:#b9b0ff; }
+.cz-take li b { color:var(--cz-ink); }
+.cz-board { border:1px solid var(--cz-border); border-radius:14px; background:var(--cz-glass); padding:14px 16px;
+  margin-bottom:12px; }
+.cz-board .hd { display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; }
+.cz-board .hd b { color:var(--cz-ink); font-size:.95rem; }
+.cz-board .hd span { color:var(--cz-muted); font-size:.76rem; }
+.cz-board .row { display:grid; grid-template-columns:22px minmax(110px,1.1fr) 2.2fr 70px 70px; gap:10px;
+  align-items:center; padding:6px 0; font-size:.84rem; border-top:1px solid rgba(148,163,184,.08); }
+.cz-board .rk { color:var(--cz-muted); font-variant-numeric:tabular-nums; text-align:center; }
+.cz-board .row.lead .rk { color:#fbbf24; font-weight:800; }
+.cz-board .who { color:var(--cz-ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cz-board .who small { display:block; color:var(--cz-muted); font-weight:400; font-size:.72rem; }
+.cz-board .bar { height:8px; border-radius:6px; background:rgba(148,163,184,.10); overflow:hidden; }
+.cz-board .bar i { display:block; height:100%; border-radius:6px; background:var(--pc); }
+.cz-board .val { color:var(--cz-ink); font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.cz-board .gap { color:var(--cz-muted); text-align:right; font-variant-numeric:tabular-nums; font-size:.78rem; }
+.cz-h2h { border-collapse:separate; border-spacing:4px; font-size:.82rem; }
+.cz-h2h th { color:var(--cz-muted); font-weight:600; padding:4px 8px; text-align:center; }
+.cz-h2h th.r { text-align:right; color:var(--cz-ink); }
+.cz-h2h td { min-width:72px; text-align:center; padding:8px 6px; border-radius:8px; color:var(--cz-ink);
+  font-variant-numeric:tabular-nums; border:1px solid var(--cz-border); }
+.cz-h2h td.self { background:transparent; border-style:dashed; color:var(--cz-faint); }
+.cz-set h5 { color:var(--cz-muted) !important; font-size:.72rem !important; text-transform:uppercase;
+  letter-spacing:.08em; margin:10px 0 6px !important; }
+.cz-timeline { position:relative; padding:18px 6px 6px; }
+.cz-seg { display:inline-flex; gap:4px; padding:3px; border:1px solid var(--cz-border); border-radius:10px; }
+"""
+CSS = CSS.replace("</style>", FLOW_CSS + COMPARE_CSS + "</style>") if "</style>" in CSS else CSS
+
+
 def _md(html_str: str) -> None:
     st.markdown(html_str, unsafe_allow_html=True)
 
@@ -287,7 +334,7 @@ def _md(html_str: str) -> None:
 def sidebar(app=None) -> None:
     """Brand, grouped navigation and a compact status card (replaces Streamlit's default page list)."""
     with st.sidebar:
-        _md(f'<div class="cz-brand">{_logo_svg(34)}<div><b>Citense</b><span>Research intelligence</span></div></div>')
+        _md(f'<div class="cz-brand">{_logo_svg(34)}<div><b>Citense</b><span>Research Assistant</span></div></div>')
         link = getattr(st, "page_link", None)
         for group, items in NAV:
             _md(f'<div class="cz-navlabel">{group}</div>')
@@ -300,12 +347,16 @@ def sidebar(app=None) -> None:
                     pass
         if app is not None:
             try:
-                stats = app.db.stats()
+                stats = app.stats() if hasattr(app, "stats") else app.db.stats()
                 connected = getattr(app, "ai_connected", not app.llm.is_extractive)
                 color = "#4ade80" if connected else "#fbbf24"
-                state = "AI assistant ready" if connected else "Quote mode (AI not connected)"
+                state = "AI Assistant ready" if connected else "Quote mode (AI not connected)"
                 n = stats["documents"]
-                _md(f'<div class="cz-sidecard"><b>{n} paper{"s" * (n != 1)}</b> in your library<br>'
+                mine = ""
+                if getattr(app, "is_session", False):
+                    own = len(app.my_documents())
+                    mine = f'<br><span class="muted">{own} uploaded by you · kept {_ttl_text(app)}</span>' if own else ""
+                _md(f'<div class="cz-sidecard"><b>{n} paper{"s" * (n != 1)}</b> in your library{mine}<br>'
                     f'<span class="cz-dot" style="background:{color};color:{color}"></span>{state}</div>')
             except Exception:
                 pass
@@ -365,10 +416,8 @@ def section(title: str, caption: str = "") -> None:
 
 
 def demo_mode() -> bool:
-    """Public demo deployments set CITENSE_DEMO_MODE=1: destructive actions are hidden from visitors."""
-    import os
-
-    return os.environ.get("CITENSE_DEMO_MODE", "").lower() in {"1", "true", "yes"}
+    """Public deployments: maintenance actions (re-index, clear everything) are hidden from visitors."""
+    return public_mode()
 
 
 def chips(items, cls: str = "") -> str:
@@ -405,17 +454,104 @@ def _secrets_to_env() -> None:
         pass
 
 
-@st.cache_resource(show_spinner="Loading Citense…")
-def get_app():
+def _flag(name: str) -> bool:
     import os
 
+    return os.environ.get(name, "").lower() in {"1", "true", "yes"}
+
+
+def public_mode() -> bool:
+    """Hosted for everyone (CITENSE_PUBLIC=1): each visitor gets a private, temporary library and their own
+    preferences on top of the shared demo library. Locally, everything is one personal library."""
+    return _flag("CITENSE_PUBLIC") or _flag("CITENSE_DEMO_MODE")
+
+
+@st.cache_resource(show_spinner="Loading Citense…")
+def base_app():
+    """The shared application (models, index, database), loaded once per server process."""
     from citense.service import Citense
 
     _secrets_to_env()
     app = Citense(load_settings())
-    if os.environ.get("CITENSE_AUTOLOAD_DEMO", "").lower() in {"1", "true", "yes"} and not app.documents():
+    if (_flag("CITENSE_AUTOLOAD_DEMO") or public_mode()) and not app.db.count_documents([""]):
         app.ingest_samples()  # hosted demo: start with the sample library
     return app
+
+
+def session_id() -> str:
+    """A random id for this visitor, kept in the URL (?w=...) so a page reload keeps their library."""
+    import secrets
+
+    sid = st.session_state.get("_sid")
+    qp = getattr(st, "query_params", None)
+    if not sid and qp is not None:
+        try:
+            cand = qp.get("w", "")
+            if isinstance(cand, list):
+                cand = cand[0] if cand else ""
+            if isinstance(cand, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,64}", cand):
+                sid = cand
+        except Exception:
+            sid = ""
+    if not sid:
+        sid = secrets.token_urlsafe(18)
+    st.session_state["_sid"] = sid
+    if qp is not None:
+        try:
+            if qp.get("w") != sid:
+                qp["w"] = sid
+        except Exception:
+            pass
+    return sid
+
+
+def get_app():
+    """The app as this visitor sees it: their preferences, and in public mode their own temporary library."""
+    app = base_app()
+    prefs = st.session_state.get("prefs") or {}
+    key = (id(app), public_mode(), tuple(sorted(prefs.items())))
+    cached = st.session_state.get("_view")
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    view = app.for_session(session_id(), prefs) if public_mode() else app.with_preferences(prefs)
+    st.session_state["_view"] = (key, view)
+    return view
+
+
+def _ttl_text(app) -> str:
+    hours = app.settings.upload_ttl_hours
+    if not hours:
+        return "until you delete them"
+    return f"for {hours:.0f} hours" if hours < 48 else f"for {hours / 24:.0f} days"
+
+
+class LiveFlow:
+    """Draws the agent network into one placeholder and redraws it on every agent event."""
+
+    def __init__(self, kind: str, enabled: bool = True):
+        self.state = FlowState(FLOWS[kind])
+        self.enabled = enabled
+        self.slot = st.empty() if enabled else None
+        self.draw()
+
+    def draw(self) -> None:
+        if self.slot is not None:
+            self.slot.markdown(render_flow(self.state), unsafe_allow_html=True)
+
+    def __call__(self, event: dict) -> None:
+        self.state.apply(event)
+        self.draw()
+
+    @property
+    def sink(self):
+        return self if self.enabled else None
+
+
+def flow_toggle(key: str) -> bool:
+    """User switch for the live agent view (default from Settings)."""
+    default = bool((st.session_state.get("ui_prefs") or {}).get("show_flow", True))
+    return bool(st.toggle("Show Agent Activity", value=default, key=f"flow_{key}",
+                          help="Watch each agent work in real time as a live network diagram."))
 
 
 def stretch(func) -> dict:
@@ -479,7 +615,22 @@ def render_answer_text(ans: GroundedAnswer) -> str:
     return text.replace("\n", "<br>")
 
 
-def render_answer(ans: GroundedAnswer, key: str, show_feedback: bool = True, qa_id: int | None = None) -> None:
+def evidence_by_paper(ans: GroundedAnswer) -> list[dict]:
+    """Which papers an answer leans on: [{title, year, statements, pages}] sorted by statements citing them."""
+    by_marker = {c.marker: c for c in ans.citations}
+    papers: dict[str, dict] = {}
+    for c in ans.citations:
+        p = papers.setdefault(c.doc_id, {"title": c.title, "year": c.year, "statements": 0, "pages": set()})
+        p["pages"].add(c.page)
+    for sent in ans.sentences:
+        for doc in {by_marker[m].doc_id for m in sent.markers if m in by_marker}:
+            papers[doc]["statements"] += 1
+    out = [{**p, "pages": sorted(x for x in p["pages"] if x)} for p in papers.values()]
+    return sorted(out, key=lambda p: -p["statements"])
+
+
+def render_answer(ans: GroundedAnswer, key: str, show_feedback: bool = True, qa_id: int | None = None,
+                  show_flow: bool = False) -> None:
     _md(f'<div class="cz-answer">{render_answer_text(ans)}</div>')
     total_ms = sum(ans.latency_ms.values())
     papers = len({c.doc_id for c in ans.citations})
@@ -502,6 +653,27 @@ def render_answer(ans: GroundedAnswer, key: str, show_feedback: bool = True, qa_
         with st.expander(f"Fact-checker removed {ans.removed_sentences} unverified sentence(s) · view original draft"):
             st.text(ans.raw_answer)
 
+    papers = evidence_by_paper(ans) if ans.citations else []
+    if len(papers) > 1:
+        top = max(p["statements"] for p in papers) or 1
+        rows = "".join(
+            f'<div class="row" style="--pc:{PALETTE[i % len(PALETTE)]}"><div class="rk">{i + 1}</div>'
+            f'<div class="who">{html.escape(p["title"][:70])}<small>{p["year"] or "n.d."} · '
+            f'p.{", ".join(map(str, p["pages"][:4]))}</small></div>'
+            f'<div class="bar"><i style="width:{14 + 86 * p["statements"] / top:.0f}%"></i></div>'
+            f'<div class="val">{p["statements"]}</div><div class="gap">statement{"s" * (p["statements"] != 1)}</div></div>'
+            for i, p in enumerate(papers))
+        with st.expander(f"Evidence by Paper ({len(papers)} papers)", expanded=False):
+            _md(f'<div class="cz-board"><div class="hd"><b>How much of the answer each paper supports</b>'
+                f'<span>statements citing it</span></div>{rows}</div>')
+    if show_flow:
+        from flow import ask_flow_state
+
+        fs = ask_flow_state(ans.latency_ms, ans.status, n_queries=len(ans.search_queries) or 1,
+                            n_sources=len(ans.contexts) or len(ans.citations), n_checked=len(ans.sentences),
+                            used_llm=not ans.model.startswith("extractive"))
+        with st.expander("Agent Activity", expanded=False):
+            _md(render_flow(fs, compact=True))
     if ans.citations:
         with st.expander(f"Sources ({len(ans.citations)})", expanded=False):
             for c in ans.citations:
@@ -511,7 +683,7 @@ def render_answer(ans: GroundedAnswer, key: str, show_feedback: bool = True, qa_
                     f' <span class="src-meta">({c.year or "n.d."}) · {loc}</span><br>'
                     f'<span class="muted">{html.escape(c.snippet)}</span></div>', unsafe_allow_html=True)
     if ans.sentences:
-        with st.expander("How this answer was checked", expanded=False):
+        with st.expander("How This Answer Was Checked", expanded=False):
             import pandas as pd
 
             st.caption("Each statement was compared with the passage it cites. Statements that could not be "

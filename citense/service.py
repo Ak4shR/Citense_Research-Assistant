@@ -5,8 +5,11 @@ the UI only renders what this class returns.
 """
 from __future__ import annotations
 
+import copy
 import importlib.util
 import logging
+import threading
+import time
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, Optional, Union
 
@@ -28,7 +31,7 @@ from .retrieval.reranker import NoReranker, Reranker, build_reranker
 from .retrieval.retriever import HybridRetriever
 from .retrieval.vector_index import HAS_FAISS
 from .schemas import Document, GroundedAnswer, PaperExtraction
-from .store.database import Database
+from .store.database import Database, expiry_from_now
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +41,15 @@ Progress = Optional[Callable[[float, str], None]]
 
 
 class Citense:
+    """The shared application: models, index and database are loaded once per process.
+
+    :meth:`for_session` returns a lightweight view of the same app for one visitor - their own preferences and
+    their own temporary library on top of the shared one - so a single public deployment serves many people.
+    """
+
+    owner: str = ""  # '' = the shared library; a session id inside a visitor view
+    visible_owners: Optional[tuple[str, ...]] = None  # None = everything (CLI / admin)
+
     def __init__(
         self,
         settings: Optional[Settings] = None,
@@ -48,7 +60,9 @@ class Citense:
     ):
         self.settings = settings or load_settings()
         self.settings.ensure_dirs()
-        self.db = Database(self.settings.db_path)
+        self.db = Database(self.settings.database_url or self.settings.db_path)
+        self._last_purge = 0.0
+        self.purge_expired(force=True)
         self.tracer = Tracer(self.settings.trace_dir, self.settings.enable_tracing, self.settings.langsmith_project)
         self.embedder = embedder or build_embedder(self.settings.embedding_model)
         if reranker is not None:
@@ -92,6 +106,69 @@ class Citense:
         """True when a generative AI service is configured (not the extractive fallback)."""
         return not self.llm_problem and not self.llm.is_extractive
 
+    # ------------------------------------------------------------------ visitors
+    PREFERENCE_FIELDS = ("top_k", "max_tokens", "strict_mode", "use_query_rewriting", "use_hyde", "min_faithfulness",
+                         "min_rerank_score", "drop_references", "temperature")
+
+    def for_session(self, session_id: str, preferences: Optional[dict] = None) -> "Citense":
+        """A view of this app for one visitor: same models, index and database; own preferences, own uploads.
+        Visitors see the shared library plus their own temporary papers, and can only delete their own."""
+        if not session_id:
+            raise ValueError("session_id is required")
+        view = self.with_preferences(preferences)
+        view.owner = session_id
+        view.visible_owners = ("", session_id)
+        self.purge_expired()
+        return view
+
+    def with_preferences(self, preferences: Optional[dict] = None) -> "Citense":
+        """A view with per-person answer preferences, leaving the shared app (and other visitors) untouched."""
+        view = copy.copy(self)
+        prefs = {k: v for k, v in (preferences or {}).items() if k in self.PREFERENCE_FIELDS}
+        if prefs:
+            view.settings = Settings.model_validate({**self.settings.model_dump(), **prefs})
+            view.pipeline = view._build_pipeline()
+        return view
+
+    @property
+    def is_session(self) -> bool:
+        return bool(self.owner)
+
+    def visible_doc_ids(self) -> Optional[list[str]]:
+        """Documents this view may search (None = no restriction)."""
+        if self.visible_owners is None:
+            return None
+        return [d.doc_id for d in self.db.list_documents(self.visible_owners)]
+
+    def _scope(self, doc_ids) -> Optional[list[str]]:
+        """Restrict a requested scope to what this view may see."""
+        visible = self.visible_doc_ids()
+        if visible is None:
+            return list(doc_ids) if doc_ids else None
+        if not doc_ids:
+            return visible or ["__none__"]
+        allowed = set(visible)
+        return [d for d in doc_ids if d in allowed] or ["__none__"]
+
+    def can_modify(self, doc_id: str) -> bool:
+        owner = self.db.document_owner(doc_id)
+        return owner is not None and (self.visible_owners is None or owner == self.owner)
+
+    def purge_expired(self, force: bool = False) -> list[str]:
+        """Drop temporary uploads past their time-to-live (at most every few minutes)."""
+        base = self
+        if not force and time.time() - getattr(base, "_last_purge", 0.0) < 300:
+            return []
+        base._last_purge = time.time()
+        try:
+            gone = self.db.purge_expired()
+        except Exception as e:  # never block the app on housekeeping
+            log.warning("Could not purge expired uploads: %s", e)
+            return []
+        if gone and hasattr(self, "retriever"):
+            self.retriever.refresh()
+        return gone
+
     def apply_settings(self, new: Settings, persist: bool = True) -> list[str]:
         """Swap in new settings, rebuilding only the components that changed."""
         old, changed = self.settings, []
@@ -129,21 +206,27 @@ class Citense:
                     authors: Optional[list[str]] = None) -> tuple[Document, bool]:
         """Returns (document, is_new)."""
         fingerprint = " ".join(parsed.full_text.split())[:4000]
-        doc_id = stable_id(fingerprint)
+        if not fingerprint:
+            raise LoaderError("No readable text found in this file (is it a scanned image?).")
+        if self.owner:  # a visitor's private copy, even if someone else uploaded the same paper
+            shared = self.db.get_document(stable_id(fingerprint))
+            if shared and self.db.document_owner(shared.doc_id) == "":
+                return shared, False
+            doc_id = stable_id(self.owner + "\n" + fingerprint)
+        else:
+            doc_id = stable_id(fingerprint)
         existing = self.db.get_document(doc_id)
         if existing:
             return existing, False
-        file_path = None
-        if pdf_bytes:
-            fp = self.settings.pdf_dir / f"{doc_id}.pdf"
-            fp.write_bytes(pdf_bytes)
-            file_path = str(fp)
         chunks = chunk_pages(doc_id, parsed.pages, self.settings.chunk_size, self.settings.chunk_overlap,
                              self.settings.drop_references)
         doc = Document(doc_id=doc_id, title=title or parsed.title, authors=authors or parsed.authors,
                        year=year or parsed.year, source=source, url=url, abstract=parsed.abstract,
                        n_pages=len(parsed.pages), n_chunks=len(chunks), tags=tags or [])
-        self.db.upsert_document(doc, file_path=file_path, full_text=PAGE_SEP.join(parsed.pages))
+        expires = expiry_from_now(self.settings.upload_ttl_hours) if self.owner else None
+        self.db.upsert_document(doc, full_text=PAGE_SEP.join(parsed.pages), owner=self.owner, expires_at=expires)
+        if pdf_bytes:
+            self.db.save_file(doc_id, f"{(title or parsed.title or doc_id)[:80]}.pdf", pdf_bytes)
         self.db.replace_chunks(doc_id, chunks)
         if refresh:
             self.retriever.refresh()
@@ -194,9 +277,10 @@ class Citense:
                                 title=paper.title, year=paper.year, authors=paper.authors)
 
     def delete_document(self, doc_id: str) -> bool:
-        fp = self.db.get_file_path(doc_id)
+        if not self.can_modify(doc_id):
+            return False
+        fp = self.db.get_file_path(doc_id)  # legacy on-disk copy from older versions
         ok = self.db.delete_document(doc_id)
-        self._report_path(doc_id).unlink(missing_ok=True)
         if fp:
             try:
                 Path(fp).unlink(missing_ok=True)
@@ -207,7 +291,7 @@ class Citense:
 
     def reindex(self, progress: Progress = None) -> int:
         """Re-chunk every document with the current chunking settings and re-embed."""
-        docs = self.db.list_documents()
+        docs = self.db.list_documents(self.visible_owners and (self.owner,))
         for i, d in enumerate(docs):
             pages = self.db.get_full_text(d.doc_id).split(PAGE_SEP)
             chunks = chunk_pages(d.doc_id, pages, self.settings.chunk_size, self.settings.chunk_overlap,
@@ -221,77 +305,93 @@ class Citense:
     # ------------------------------------------------------------------ Q&A
     def ask(self, question: str, doc_ids=None, year_range=None, history=None, log_history: bool = True,
             **overrides) -> GroundedAnswer:
-        ans = self.pipeline.ask(question, doc_ids=doc_ids, year_range=year_range, history=history, **overrides)
+        ans = self.pipeline.ask(question, doc_ids=self._scope(doc_ids), year_range=year_range, history=history,
+                                **overrides)
         if log_history and ans.status != "error":
-            self.db.log_answer(ans)
+            self.db.log_answer(ans, owner=self.owner)
         return ans
 
     def ask_stream(self, question: str, doc_ids=None, year_range=None, history=None,
                    **overrides) -> Iterator[Union[str, GroundedAnswer]]:
-        for item in self.pipeline.ask_stream(question, doc_ids=doc_ids, year_range=year_range, history=history,
-                                             **overrides):
+        for item in self.pipeline.ask_stream(question, doc_ids=self._scope(doc_ids), year_range=year_range,
+                                             history=history, **overrides):
             if isinstance(item, GroundedAnswer) and item.status != "error":
-                self.db.log_answer(item)
+                item_id = self.db.log_answer(item, owner=self.owner)
+                self.last_qa_id = item_id
             yield item
 
     # ------------------------------------------------------------------ multi-agent literature review
     def literature_review(self, topic: str, doc_ids=None, year_range=None, max_sections: int = 4,
-                          max_rounds: int = 2, progress=None, save: bool = True):
+                          max_rounds: int = 2, progress=None, save: bool = True, on_event=None):
         """Run the LangGraph planner -> retriever -> writer -> fact-checker -> composer agents."""
         from .agents.review import LiteratureReviewAgents
 
         agents = LiteratureReviewAgents(self.pipeline, max_sections=max_sections, max_rounds=max_rounds,
                                         progress=progress)
-        review = agents.run(topic, doc_ids=doc_ids, year_range=year_range)
+        agents.on_event = on_event
+        review = agents.run(topic, doc_ids=self._scope(doc_ids), year_range=year_range)
         if save:
-            out_dir = self.settings.workspace / "reviews"
-            out_dir.mkdir(parents=True, exist_ok=True)
             import re as _re
             from datetime import datetime as _dt
 
             slug = _re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")[:60] or "review"
-            (out_dir / f"{_dt.now():%Y%m%d-%H%M%S}_{slug}.md").write_text(review.report_markdown, encoding="utf-8")
+            key = f"{_dt.now():%Y%m%d-%H%M%S}_{(self.owner or 'shared')[:12]}_{slug}"
+            self.db.save_artifact("review", key, review.report_markdown, owner=self.owner, title=topic[:200],
+                                  expires_at=self._expiry())
         return review
 
-    # ------------------------------------------------------------------ paper reports & comparisons (agents)
-    def _report_path(self, doc_id: str) -> Path:
-        safe = "".join(ch for ch in doc_id if ch.isalnum() or ch in "-_")[:80] or "paper"
-        return self.settings.workspace / "reports" / f"{safe}.json"
+    def _expiry(self) -> Optional[str]:
+        return expiry_from_now(self.settings.upload_ttl_hours) if self.owner else None
 
+    # ------------------------------------------------------------------ paper reports & comparisons (agents)
     def cached_report(self, doc_id: str):
         from .schemas import PaperReport
 
-        p = self._report_path(doc_id)
-        if p.exists():
+        raw = self.db.get_artifact("report", doc_id)
+        if raw:
             try:
-                return PaperReport.model_validate_json(p.read_text(encoding="utf-8"))
+                return PaperReport.model_validate_json(raw)
             except ValueError:
-                p.unlink(missing_ok=True)
+                self.db.delete_artifact("report", doc_id)
         return None
 
-    def paper_report(self, doc_id: str, refresh: bool = False, progress=None, max_rounds: int = 2):
-        """Structured, fact-checked report on one paper (cached on disk; ``refresh`` regenerates it)."""
+    def paper_report(self, doc_id: str, refresh: bool = False, progress=None, max_rounds: int = 2, on_event=None):
+        """Structured, fact-checked report on one paper (saved in the database; ``refresh`` regenerates it)."""
         from .agents.paper_intel import PaperReportAgents
 
+        if self._scope([doc_id]) != [doc_id]:
+            raise KeyError(doc_id)
         if not refresh and (cached := self.cached_report(doc_id)) is not None:
             return cached
-        report = PaperReportAgents(self, self.pipeline, max_rounds=max_rounds, use_llm_extraction=self.ai_connected,
-                                   progress=progress).run(doc_id)
-        p = self._report_path(doc_id)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(report.model_dump_json(), encoding="utf-8")
+        agents = PaperReportAgents(self, self.pipeline, max_rounds=max_rounds, use_llm_extraction=self.ai_connected,
+                                   progress=progress)
+        agents.on_event = on_event
+        report = agents.run(doc_id)
+        owner = self.db.document_owner(doc_id) or ""
+        self.db.save_artifact("report", doc_id, report.model_dump_json(), owner=owner, title=report.title[:200])
         return report
 
-    def compare_papers(self, doc_ids: list[str], progress=None, max_rounds: int = 2):
+    def report_count(self) -> int:
+        return len(self.db.list_artifacts("report", self.visible_owners))
+
+    def compare_papers(self, doc_ids: list[str], progress=None, max_rounds: int = 2, on_event=None):
         """Side-by-side, fact-checked comparison of 2-6 papers by the comparison agents."""
         from .agents.paper_intel import PaperComparisonAgents
 
-        return PaperComparisonAgents(self, self.pipeline, max_rounds=max_rounds,
-                                     use_llm_extraction=self.ai_connected, progress=progress).run(doc_ids)
+        scoped = self._scope(doc_ids)
+        if scoped == ["__none__"]:
+            scoped = []
+        agents = PaperComparisonAgents(self, self.pipeline, max_rounds=max_rounds,
+                                       use_llm_extraction=self.ai_connected, progress=progress)
+        agents.on_event = on_event
+        return agents.run(scoped)
 
-    def list_reviews(self) -> list[Path]:
-        d = self.settings.workspace / "reviews"
-        return sorted(d.glob("*.md"), reverse=True) if d.exists() else []
+    def list_reviews(self) -> list[dict]:
+        """Saved literature reviews visible here: [{key, title, created_at}] newest first."""
+        return self.db.list_artifacts("review", self.visible_owners)
+
+    def get_review(self, key: str) -> str:
+        return self.db.get_artifact("review", key) or ""
 
     # ------------------------------------------------------------------ extraction & analysis
     def extract(self, doc_id: str, use_llm: bool = True) -> PaperExtraction:
@@ -307,8 +407,8 @@ class Citense:
         return ex
 
     def extract_all(self, only_missing: bool = True, use_llm: bool = True, progress: Progress = None) -> list[PaperExtraction]:
-        docs = self.db.list_documents()
-        done = {e.doc_id for e in self.db.list_extractions()} if only_missing else set()
+        docs = self.db.list_documents(self.visible_owners)
+        done = {e.doc_id for e in self.db.list_extractions(self.visible_owners)} if only_missing else set()
         todo = [d for d in docs if d.doc_id not in done]
         out = []
         for i, d in enumerate(todo):
@@ -318,15 +418,30 @@ class Citense:
         return out
 
     def documents(self) -> list[Document]:
-        return self.db.list_documents()
+        return self.db.list_documents(self.visible_owners)
+
+    def my_documents(self) -> list[Document]:
+        """Papers this visitor uploaded (all papers outside a visitor view)."""
+        return self.db.list_documents((self.owner,) if self.visible_owners is not None else None)
+
+    def stats(self) -> dict[str, int]:
+        return self.db.stats(self.visible_owners)
+
+    def history(self, limit: int = 100) -> list[dict]:
+        return self.db.list_history(limit, owners=(self.owner,) if self.visible_owners is not None else None)
+
+    def get_file(self, doc_id: str):
+        if self._scope([doc_id]) != [doc_id]:
+            return None
+        return self.db.get_file(doc_id)
 
     def results_df(self) -> pd.DataFrame:
-        docs = {d.doc_id: d for d in self.db.list_documents()}
-        return results_frame(self.db.list_extractions(), docs)
+        docs = {d.doc_id: d for d in self.db.list_documents(self.visible_owners)}
+        return results_frame(self.db.list_extractions(self.visible_owners), docs)
 
     def studies_df(self) -> pd.DataFrame:
-        docs = {d.doc_id: d for d in self.db.list_documents()}
-        return studies_frame(self.db.list_extractions(), docs)
+        docs = {d.doc_id: d for d in self.db.list_documents(self.visible_owners)}
+        return studies_frame(self.db.list_extractions(self.visible_owners), docs)
 
     # ------------------------------------------------------------------ diagnostics
     def health(self) -> dict[str, tuple[bool, str]]:

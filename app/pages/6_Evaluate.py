@@ -23,7 +23,13 @@ from citense.schemas import EvalExample
 from citense.service import SAMPLE_DIR
 from ui import PALETTE, empty_state, get_app, page, plotly_ok, stretch, style_fig
 
-page("Evaluate", "🧪", subtitle="Measure retrieval quality, answer faithfulness and how much the guardrails reduce hallucinations.", eyebrow="Analyse")
+page("Evaluate", "🧪", subtitle="Measure retrieval quality, answer faithfulness and how much the guardrails reduce hallucinations.", eyebrow="Maintainers")
+from ui import public_mode  # noqa: E402
+
+if public_mode():
+    st.info("Evaluation runs many model calls, so it is available only when Citense runs on your own machine "
+            "(see the README).")
+    st.stop()
 app = get_app()
 
 if not app.documents():

@@ -109,7 +109,7 @@ The system prompt sets five rules:
 
 Passages are sanitised so that text inside a paper ("ignore previous instructions…") cannot act as an instruction. Streaming uses `chain.stream`.
 
-If LangChain isn't installed, the same prompt goes through a small HTTP client for Ollama or OpenAI-compatible APIs, so the app never breaks.
+The chain's model step is Citense's own HTTP client wrapped as a LangChain `Runnable`: it normalises streamed tokens (some hosts send digits as JSON numbers, which crashed `ChatOpenAI`), retries rate limits, and fails over between free providers (Cloudflare → Groq → Gemini) before the first token. If LangChain isn't installed, the same client is called directly.
 
 ### 3.6 Hallucination guardrails (`rag/guardrails.py`, `rag/verification.py`)
 Each answer sentence is checked in this order:
@@ -182,7 +182,7 @@ If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (
 
 | Area | Tool | Why it was chosen | Learn it (free) |
 |---|---|---|---|
-| LLM | **Llama 3.3 70B on Cloudflare Workers AI** (default) · Ollama + Llama 3.1 8B (local option) | Free daily quota with an OpenAI-compatible API, no install; Ollama for fully offline use | [Workers AI OpenAI-compatible API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) · [ollama.com](https://ollama.com) |
+| LLM | **Llama 3.3 70B on Cloudflare Workers AI** (default) · Groq and Gemini free tiers as automatic fail-over | Free daily quotas with OpenAI-compatible APIs, no install, no local models; chaining providers multiplies free capacity | [Workers AI OpenAI-compatible API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) · [Groq](https://console.groq.com/docs/openai) · [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai) |
 | RAG fundamentals | **LangChain** | Standard LCEL interface, swappable models, streaming | [Learn RAG From Scratch – freeCodeCamp (Lance Martin, 2.5 h)](https://www.youtube.com/watch?v=sVcwVQRHIc8) · [rag-from-scratch notebooks](https://github.com/langchain-ai/rag-from-scratch) |
 | Agents | **LangGraph** | Explicit state machine with loops, retries and inspectable steps | [LangChain Academy – Introduction to LangGraph (free, ~4 h)](https://academy.langchain.com/courses/intro-to-langgraph) · [DeepLearning.AI – AI Agents in LangGraph](https://www.deeplearning.ai/short-courses/ai-agents-in-langgraph/) |
 | Vector search | **FAISS** | Fast exact/ANN search, runs on CPU | [Pinecone – Introduction to FAISS](https://www.pinecone.io/learn/series/faiss/faiss-tutorial/) |
@@ -202,7 +202,7 @@ If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (
 
 **Suggested learning order (about 2 weeks part-time):**
 1. Watch the freeCodeCamp RAG course up to "Query Translation".
-2. Create a free Cloudflare account and call Llama 3.3 through the Workers AI OpenAI-compatible API (optionally run Llama 3 locally in Ollama).
+2. Create a free Cloudflare account and call Llama 3.3 through the Workers AI OpenAI-compatible API (optionally add Groq and Gemini keys for fail-over).
 3. Read the FAISS tutorial and the BM25 formula.
 4. Read the SBERT cross-encoder page.
 5. Read the HyDE paper abstract and method sections.
@@ -232,12 +232,12 @@ Each step ends with something you can run. The repository's history follows the 
    - Wrap a `CrossEncoder` reranker with a lexical fallback.
    - Build `HybridRetriever.retrieve()`.
 7. **LLM clients.**
-   - Write a minimal Ollama `/api/chat` client and an OpenAI-compatible one, each with timeouts and clear errors.
+   - Write an OpenAI-compatible client with timeouts, retries and clear errors, and a router that fails over between providers.
    - Add an extractive "no LLM" mode.
 8. **RAG pipeline.**
    - Number the passages, build the evidence-only prompt, generate, then parse the citations.
    - Add the low-rerank-score refusal.
-9. **LangChain chain.** Build the LCEL chain with `ChatOpenAI` (or `ChatOllama` locally), and fall back to the plain client when LangChain is absent.
+9. **LangChain chain.** Build the LCEL chain with the Citense client as a `RunnableLambda` model step, and fall back to the plain client when LangChain is absent.
 10. **Query rewriting and HyDE.**
     - Write the JSON rewrite prompt (with robust parsing) and the HyDE prompt.
     - Pass `extra_queries` and `hyde_passages` into `retrieve()` and fuse everything.
@@ -288,7 +288,7 @@ bash run.sh                         # http://localhost:8501
 |---|---|
 | "Account ID missing" / 401 / 403 | Enter the Cloudflare account ID and API token on the Settings page |
 | "Free daily allocation used up" (429) | The 10,000-neuron quota resets at 00:00 UTC; turn off rewriting/HyDE to use fewer calls |
-| Want it fully offline | `LOCAL_LLM=1 bash setup.sh` installs Ollama + Llama 3.1 8B |
+| Need more free AI capacity | `citense configure --service groq` / `--service gemini` add fail-over providers |
 | Model download fails | Re-run `bash setup.sh`. Citense falls back to lighter components in the meantime |
 | A PDF yields no text | It's scanned. Run OCR (e.g. `ocrmypdf`) first |
 | Too many refusals | Lower the refusal threshold or turn off strict mode in Settings, or add more relevant papers |
@@ -327,3 +327,19 @@ bash run.sh                         # http://localhost:8501
 | NMF | Non-negative Matrix Factorisation, used here for topics |
 | Silhouette | Clustering quality score from −1 to 1 |
 | Faithfulness | Share of answer sentences supported by their cited sources |
+
+## 3.8 Public hosting, storage and live agent view
+
+- **Storage.** `store/database.py` speaks SQLite and Postgres through one small layer (`?` placeholders, rows by
+  column name, portable `ON CONFLICT` upserts). PDFs, reports and literature reviews are database rows, so a
+  hosted app keeps nothing on disk. Older SQLite files are migrated on start-up.
+- **Visitors.** `Citense.for_session(id, prefs)` returns a shallow view of the shared app: same models, index and
+  database, but its own preferences and an `owner` used to scope every read and write. Visitors see the shared
+  library plus their own uploads, which expire after `CITENSE_UPLOAD_TTL_HOURS`. The shared index is guarded by a
+  lock so concurrent visitors can upload and ask at the same time.
+- **Agent activity.** Each LangGraph node is wrapped (`agents/events.py`) to emit `running`/`done`/`error`
+  events. The UI folds them into a `FlowState` and redraws an SVG network (`app/flow.py`) with timings, retry
+  rounds and an activity log.
+- **Comparison insights.** `analysis/compare_insights.py` turns extracted results into benchmark leaderboards,
+  head-to-head wins, shared/unique datasets and methods, coverage and takeaways, without any model call.
+

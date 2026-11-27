@@ -2,7 +2,7 @@
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    HF_HOME=/app/.cache/huggingface CITENSE_WORKSPACE=/app/workspace
+    HF_HOME=/app/.cache/huggingface
 WORKDIR /app
 
 COPY requirements.txt pyproject.toml ./

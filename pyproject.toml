@@ -33,6 +33,8 @@ agents = [
     "langchain-core>=0.3",
     "langgraph>=0.2",
 ]
+# Cloud database for hosted deployments (CITENSE_DATABASE_URL=postgresql://...).
+cloud = ["psycopg[binary]>=3.1"]
 # Optional tracing / evaluation integrations.
 integrations = ["langsmith>=0.2", "ragas>=0.2", "datasets>=2.19"]
 dev = ["pytest>=8.0", "reportlab>=4.0"]

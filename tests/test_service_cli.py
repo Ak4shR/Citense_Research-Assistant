@@ -32,8 +32,9 @@ def test_ingest_pdf_bytes_and_text(make_app):
     if pdf.exists():
         doc, new = app.ingest_bytes(pdf.read_bytes(), pdf.name, tags=["bio"])
         assert new and doc.source == "upload" and doc.tags == ["bio"]
-        stored = app.db.get_file_path(doc.doc_id)
-        assert stored and stored.endswith(".pdf")
+        name, data = app.db.get_file(doc.doc_id)
+        assert name.endswith(".pdf") and data == pdf.read_bytes(), "the original PDF is kept in the database"
+        assert not any(app.settings.workspace.rglob("*.pdf")), "uploads must not be written to local disk"
     doc2, _ = app.ingest_text("## Results\nOur method reaches 77.7 accuracy on PubMedQA in all runs. " * 3,
                               title="Pasted note", year=2020)
     assert doc2.title == "Pasted note" and doc2.year == 2020

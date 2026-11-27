@@ -184,8 +184,9 @@ def keyword_trends(doc_texts: dict[str, str], doc_years: dict[str, int], top_n: 
 
 
 def compute_insights(app: "Citense", n_topics: int = 0) -> Insights:
-    docs = app.documents()
-    chunks = app.db.list_chunks()
+    docs = app.documents()  # only what this visitor can see
+    allowed = {d.doc_id for d in docs}
+    chunks = [c for c in app.db.list_chunks() if c.doc_id in allowed]
     ins = Insights(n_papers=len(docs), n_chunks=len(chunks))
     if not docs or not chunks:
         ins.warnings.append("Add papers to see insights.")

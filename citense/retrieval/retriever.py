@@ -12,6 +12,7 @@ explain *why* a passage was retrieved.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
@@ -57,6 +58,7 @@ class HybridRetriever:
         self.vindex = VectorIndex(embedder.dim)
         self.bm25 = BM25Index()
         self._doc_rows: dict[str, np.ndarray] = {}
+        self._lock = threading.RLock()  # one shared index serves every visitor's session thread
 
     # ------------------------------------------------------------------ indexing
     def _index_text(self, c: Chunk) -> str:
@@ -78,7 +80,11 @@ class HybridRetriever:
         return len(missing)
 
     def refresh(self, progress=None) -> None:
-        """(Re)load everything from SQLite and rebuild both indexes."""
+        """(Re)load everything from the database and rebuild both indexes."""
+        with self._lock:
+            self._refresh(progress)
+
+    def _refresh(self, progress=None) -> None:
         t0 = time.perf_counter()
         self.docs = {d.doc_id: d for d in self.db.list_documents()}
         self.embed_missing(progress=progress)
@@ -115,7 +121,13 @@ class HybridRetriever:
         return mask
 
     # ------------------------------------------------------------------ search
-    def retrieve(
+    def retrieve(self, query: str, config: Optional["RetrievalConfig"] = None, doc_ids: Optional[Iterable[str]] = None,
+                 year_range: Optional[tuple[int, int]] = None, extra_queries: Optional[list[str]] = None,
+                 hyde_passages: Optional[list[str]] = None) -> "RetrievalResult":
+        with self._lock:
+            return self._retrieve(query, config, doc_ids, year_range, extra_queries, hyde_passages)
+
+    def _retrieve(
         self,
         query: str,
         config: Optional[RetrievalConfig] = None,

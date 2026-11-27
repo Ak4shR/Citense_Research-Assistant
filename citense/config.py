@@ -214,6 +214,11 @@ def load_settings(workspace: str | Path | None = None, **overrides: Any) -> Sett
     """Build settings from defaults + settings.json + env vars + explicit overrides."""
     env = _env_overrides()
     ws = workspace or overrides.pop("workspace", None) or env.pop("workspace", None)
+    db_url = overrides.get("database_url") or env.get("database_url")
+    if not ws and db_url:  # everything durable lives in the database; disk is only a scratch cache
+        import tempfile
+
+        ws = Path(tempfile.gettempdir()) / "citense-cache"
     base = Settings(workspace=ws) if ws else Settings()
     data: dict[str, Any] = {}
     if base.settings_file.exists():

@@ -58,6 +58,7 @@ class FakeStreamlit(types.ModuleType):
     def __init__(self):
         super().__init__("streamlit")
         self.session_state = SessionState()
+        self.query_params: dict = {}
         self.pressed: set[str] = set()      # button labels to return True for
         self.chat_value: str | None = None
         self.choices: dict[str, Any] = {}   # widget label -> value override

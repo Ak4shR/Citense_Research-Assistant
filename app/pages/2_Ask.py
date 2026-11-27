@@ -6,9 +6,9 @@ from datetime import datetime
 import streamlit as st
 
 from citense.schemas import GroundedAnswer
-from ui import empty_state, get_app, page, render_answer
+from ui import empty_state, flow_toggle, get_app, page, render_answer
 
-page("Ask your library", "💬", subtitle="Every sentence is cited and checked against its source. If the evidence is not in your papers, Citense says so.", eyebrow="Research")
+page("Ask Your Library", "💬", subtitle="Every sentence is cited and checked against its source. If the evidence is not in your papers, Citense says so.", eyebrow="Research")
 app = get_app()
 
 docs = app.documents()
@@ -20,25 +20,26 @@ if not docs:
 # ------------------------------------------------------------------ search options (collapsible bar)
 s = app.settings
 mode, use_rerank = s.retrieval_mode, s.use_reranker
-with st.expander("Search options", expanded=False):
+with st.expander("Search Options", expanded=False):
     labels = {d.doc_id: f"{d.title[:60]} ({d.year or 'n.d.'})" for d in docs}
     c1, c2 = st.columns([3, 2])
-    selected = c1.multiselect("Only search these papers", list(labels), format_func=lambda k: labels[k],
+    selected = c1.multiselect("Only Search These Papers", list(labels), format_func=lambda k: labels[k],
                               help="Leave empty to search your whole library.")
     years = sorted({d.year for d in docs if d.year})
     year_range = None
     if len(years) >= 2:
-        yr = c2.slider("Publication years", years[0], years[-1], (years[0], years[-1]))
+        yr = c2.slider("Publication Years", years[0], years[-1], (years[0], years[-1]))
         if yr != (years[0], years[-1]):
             year_range = yr
     c1, c2, c3, c4 = st.columns([1.4, 1, 1, 1])
-    top_k = c1.slider("Sources per answer", 1, 15, s.top_k, help="How many passages the answer may draw on.")
-    use_rw = c2.toggle("Broader search", value=s.use_query_rewriting or s.use_hyde,
+    top_k = c1.slider("Sources per Answer", 1, 15, s.top_k, help="How many passages the answer may draw on.")
+    use_rw = c2.toggle("Broader Search", value=s.use_query_rewriting or s.use_hyde,
                        help="Also searches for related phrasings of your question. Finds more, takes a little longer.")
-    stream = c3.toggle("Stream answer", value=True, help="Show the answer as it is written.")
-    use_history = c4.toggle("Remember the conversation", value=True,
+    stream = c3.toggle("Stream Answer", value=True, help="Show the answer as it is written.")
+    use_history = c4.toggle("Remember the Conversation", value=True,
                             help="Lets follow-up questions refer to earlier ones.")
-    if st.button("Clear chat"):
+    show_flow = flow_toggle("ask")
+    if st.button("Clear Chat"):
         st.session_state["chat"] = []
         st.rerun()
 
@@ -53,10 +54,10 @@ for i, turn in enumerate(st.session_state["chat"]):
     with st.chat_message("user"):
         st.markdown(turn["question"])
     with st.chat_message("assistant", avatar="assistant"):
-        render_answer(turn["answer"], key=f"h{i}", qa_id=turn.get("qa_id"))
+        render_answer(turn["answer"], key=f"h{i}", qa_id=turn.get("qa_id"), show_flow=show_flow)
 
 if not st.session_state["chat"]:
-    st.markdown("**Try asking**")
+    st.markdown("**Try Asking**")
     examples = [
         "What are the main ways to make answers more accurate?",
         "When does keyword search work better than semantic search?",
@@ -77,6 +78,8 @@ if question:
     kwargs = dict(doc_ids=selected or None, year_range=year_range, history=history, mode=mode, top_k=top_k,
                   use_reranker=use_rerank, use_query_rewriting=use_rw and s.use_query_rewriting,
                   use_hyde=use_rw and s.use_hyde)
+    if selected and len(selected) <= 3:
+        kwargs["min_rerank_score"] = 0.0  # you chose these papers: answer from them instead of refusing early
     with st.chat_message("assistant", avatar="assistant"):
         final: GroundedAnswer | None = None
         if stream:
@@ -101,9 +104,9 @@ if question:
         if final is not None:
             qa_id = None
             if final.status != "error":
-                hist = app.db.list_history(1)
+                hist = app.history(1)
                 qa_id = hist[0]["id"] if hist else None
-            render_answer(final, key=f"n{len(st.session_state['chat'])}", qa_id=qa_id)
+            render_answer(final, key=f"n{len(st.session_state['chat'])}", qa_id=qa_id, show_flow=show_flow)
             st.session_state["chat"].append({"question": question, "answer": final, "qa_id": qa_id})
 
 # ------------------------------------------------------------------ export
@@ -117,4 +120,4 @@ if st.session_state["chat"]:
             lines.append(f"[{c.marker}] {c.title} ({c.year or 'n.d.'}), p.{c.page}" +
                          (f", {c.section}" if c.section else ""))
         lines.append("")
-    st.download_button("Export conversation", "\n".join(lines), file_name="citense_session.md")
+    st.download_button("Export Conversation", "\n".join(lines), file_name="citense_session.md")

@@ -34,3 +34,33 @@ jobs:
           pip install -e ".[agents]" pytest reportlab
       - name: Run tests (exercises the real LangGraph backend)
         run: pytest -q
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: citense
+          POSTGRES_PASSWORD: citense
+          POSTGRES_DB: citense_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U citense" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CITENSE_TEST_DATABASE_URL: postgresql://citense:citense@localhost:5432/citense_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install with the cloud database driver
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[cloud]" pytest reportlab
+      - name: Storage tests against a real Postgres server
+        run: pytest -q tests/test_storage.py -rs
+      - name: Visitor isolation, expiry and concurrency with the app itself running on Postgres
+        env:
+          CITENSE_TEST_APP_ON_POSTGRES: "1"
+        run: pytest -q tests/test_storage.py -k "visitor or expire or shared or preferences or comparison or concurrent or fake_llm"

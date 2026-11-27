@@ -154,6 +154,7 @@ class RAGPipeline:
     def finalize(self, prepared: PreparedQuery, raw_answer: str, gen_ms: float = 0.0,
                  strict: Optional[bool] = None) -> GroundedAnswer:
         """Verify an answer. ``strict`` overrides the strict-mode setting (reports and comparisons force it on)."""
+        t_verify = time.perf_counter()
         with self.tracer.span("guardrails", "parser", inputs={"answer": raw_answer[:2000]}) as sp:
             rep = check_answer(raw_answer, prepared.contexts, self.settings.support_threshold,
                                self.settings.min_faithfulness, nli=self.nli,
@@ -164,6 +165,7 @@ class RAGPipeline:
         timings = dict(prepared.timings)
         if gen_ms:
             timings["generate"] = gen_ms
+        timings["verify"] = (time.perf_counter() - t_verify) * 1000
         return GroundedAnswer(
             question=prepared.question, answer=rep.answer, citations=rep.citations, sentences=rep.sentences,
             faithfulness=rep.faithfulness, citation_coverage=rep.citation_coverage, status=rep.status,

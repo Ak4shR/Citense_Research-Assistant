@@ -59,6 +59,19 @@ def make_settings(tmp: Path, **kw):
     return load_settings(tmp, **base)
 
 
+_CONFIG_ENV = ("CITENSE_DATABASE_URL", "DATABASE_URL", "CITENSE_PUBLIC", "CITENSE_DEMO_MODE", "CITENSE_AUTOLOAD_DEMO",
+               "CITENSE_LLM_API_KEY", "CITENSE_LLM_ACCOUNT_ID", "CITENSE_GROQ_API_KEY", "CITENSE_GEMINI_API_KEY",
+               "GROQ_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
+               "OPENROUTER_API_KEY", "OPENAI_API_KEY", "CITENSE_API_KEY", "CITENSE_UPLOAD_TTL_HOURS")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_config(monkeypatch):
+    """Tests never pick up a developer's .env credentials, a cloud database or public-mode flags."""
+    for name in _CONFIG_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def settings(tmp_path):
     return make_settings(tmp_path / "ws")
