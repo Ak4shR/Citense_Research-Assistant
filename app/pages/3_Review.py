@@ -4,18 +4,14 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from ui import get_app, page, status_badge, stretch
+from ui import empty_state, get_app, page, status_badge, stretch
 
-page("Literature Review", "🧭")
+page("Literature review", "🧭", subtitle="A planner outlines the topic, retriever agents gather evidence in parallel, a writer drafts each section and a fact-checker verifies every sentence, sending weak sections back for another search.", eyebrow="Research · LangGraph agents")
 app = get_app()
-st.title("🧭 Multi-agent literature review")
-st.caption("A planner splits your topic into sections, retriever agents gather evidence in parallel, a writer drafts "
-           "each section with citations, and a fact-checker verifies every sentence (sending weak sections back for "
-           "another search) before a composer assembles the final report.")
 
 docs = app.documents()
 if not docs:
-    st.warning("Your library is empty – add papers on the Library page first.")
+    empty_state("No papers yet", "Add papers on the Library page, or load the demo library from the Overview page.", icon="library_add")
     st.stop()
 
 with st.form("review_form"):
@@ -25,7 +21,7 @@ with st.form("review_form"):
     rounds = c2.slider("Max fact-check rounds", 1, 3, 2, help="How many times weak sections may be re-researched.")
     labels = {d.doc_id: f"{d.title[:50]} ({d.year or 'n.d.'})" for d in docs}
     scope = c3.multiselect("Limit to papers", list(labels), format_func=lambda k: labels[k])
-    go = st.form_submit_button("🧭 Write review", type="primary")
+    go = st.form_submit_button("Write review", type="primary")
 
 if go:
     if len((topic or "").strip()) < 3:
@@ -51,10 +47,10 @@ if review is not None:
     for w in review.warnings:
         st.caption(f"⚠️ {w}")
 
-    tab_report, tab_sections, tab_agents = st.tabs(["📄 Report", "🔎 Section checks", "🤖 Agent trace"])
+    tab_report, tab_sections, tab_agents = st.tabs(["Report", "Section checks", "Agent trace"])
     with tab_report:
         st.markdown(review.report_markdown)
-        st.download_button("⬇️ Download report (Markdown)", review.report_markdown,
+        st.download_button("Download report (Markdown)", review.report_markdown,
                            file_name="citense_literature_review.md")
     with tab_sections:
         for s in review.sections:
@@ -75,6 +71,6 @@ if review is not None:
 
 past = app.list_reviews()
 if past:
-    with st.expander(f"📁 Saved reviews ({len(past)})"):
+    with st.expander(f"Saved reviews ({len(past)})"):
         for p in past[:15]:
             st.download_button(p.name, p.read_text(encoding="utf-8"), file_name=p.name, key=f"rv_{p.name}")

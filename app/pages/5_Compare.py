@@ -6,15 +6,14 @@ import streamlit as st
 
 from citense.analysis.compare import best_per_dataset, coverage_matrix, filter_results, leaderboard, trend_frame
 from citense.analysis.stats import compare_groups, describe_by, paired_comparison, trend_test
-from ui import PALETTE, SEQUENTIAL, get_app, page, plotly_ok, stretch, style_fig
+from ui import PALETTE, SEQUENTIAL, empty_state, get_app, page, plotly_ok, stretch, style_fig
 
-page("Compare", "📊")
+page("Compare studies", "📊", subtitle="Methods, datasets and results extracted from every paper, verified against the source text, with leaderboards and statistical tests.", eyebrow="Analyse")
 app = get_app()
-st.title("📊 Compare studies")
 
 docs = app.documents()
 if not docs:
-    st.warning("Add papers first (Library page).")
+    empty_state("No papers yet", "Add papers on the Library page, or load the demo library from the Overview page.", icon="library_add")
     st.stop()
 
 # ------------------------------------------------------------------ extraction controls
@@ -26,8 +25,8 @@ with st.container(border=True):
     c1, c2, c3 = st.columns([1.2, 1.2, 1])
     use_llm = c3.toggle("Use LLM", value=not app.llm.is_extractive,
                         help="Off = fast rule-based extraction (no LLM needed).")
-    run_missing = c1.button("⚙️ Extract new papers", type="primary", disabled=n_ext == len(docs))
-    run_all = c2.button("♻️ Re-extract all")
+    run_missing = c1.button("Extract new papers", type="primary", disabled=n_ext == len(docs))
+    run_all = c2.button("Re-extract all")
     if run_missing or run_all:
         bar = st.progress(0.0)
         try:
@@ -43,7 +42,7 @@ if studies.empty:
     st.info("No extracted data yet – click **Extract new papers**.")
     st.stop()
 
-tab_studies, tab_results, tab_charts, tab_stats = st.tabs(["📄 Studies", "🔢 Results", "📈 Dashboards", "🧮 Statistics"])
+tab_studies, tab_results, tab_charts, tab_stats = st.tabs(["Studies", "Results", "Dashboards", "Statistics"])
 
 # ------------------------------------------------------------------ studies
 with tab_studies:
@@ -67,7 +66,7 @@ with tab_studies:
                 st.markdown(f"- {f}")
         for w in ex.warnings:
             st.caption(f"⚠️ {w}")
-    st.download_button("⬇️ Studies CSV", studies.to_csv(index=False), "citense_studies.csv")
+    st.download_button("Studies CSV", studies.to_csv(index=False), "citense_studies.csv")
 
 if results.empty:
     with tab_results:
@@ -85,9 +84,9 @@ with tab_results:
     verified = c4.toggle("Verified only", value=False, help="Only numbers whose evidence sentence was found in the paper.")
     view = filter_results(results, None if metric == "(all)" else metric, ds_sel or None, m_sel or None, verified)
     st.dataframe(view.drop(columns=["doc_id"]), hide_index=True, **stretch(st.dataframe),
-                 column_config={"verified": st.column_config.CheckboxColumn("✔ verified")})
+                 column_config={"verified": st.column_config.CheckboxColumn("verified")})
     st.caption(f"{len(view)} results · {view['verified'].mean():.0%} verified against source text" if len(view) else "")
-    st.download_button("⬇️ Results CSV", view.to_csv(index=False), "citense_results.csv")
+    st.download_button("Results CSV", view.to_csv(index=False), "citense_results.csv")
 
 # ------------------------------------------------------------------ dashboards
 with tab_charts:

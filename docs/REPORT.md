@@ -50,7 +50,7 @@ The four goals of the project, and where each lives in the code:
  BM25 × each query  +  dense × each query  +  dense × HyDE passage
    ▼  Reciprocal Rank Fusion (weighted)
    ▼  cross-encoder rerank (ms-marco-MiniLM)  → below threshold? → refuse
-   ▼  LangChain LCEL: prompt | ChatOllama(Llama 3) | parser   (evidence-only)
+   ▼  LangChain LCEL: prompt | ChatOpenAI(Llama 3.3) | parser  (evidence-only)
    ▼  verifier: citations · numbers · quotes · NLI entailment · strict removal
  Cited answer + per-claim verification table
 ```
@@ -92,7 +92,7 @@ The answer chain is an LCEL pipeline:
 
 ```python
 chain = ChatPromptTemplate.from_messages([("system", SYSTEM), ("human", "{context}\n\nQUESTION: {question}")]) \
-        | ChatOllama(model="llama3.1:8b", temperature=0) \
+        | ChatOpenAI(model="meta-llama/llama-3.3-70b-instruct:free", base_url="https://openrouter.ai/api/v1") \
         | StrOutputParser()
 ```
 
@@ -166,7 +166,7 @@ If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (
 
 | Area | Tool | Why it was chosen | Learn it (free) |
 |---|---|---|---|
-| Local LLM | **Ollama + Llama 3.1 8B / 3.2 3B** | Free, private and offline; one-command install; OpenAI-style API | [ollama.com](https://ollama.com) · [Ollama model library](https://ollama.com/library) |
+| LLM | **Llama 3.3 70B via OpenRouter** (default) · Ollama + Llama 3.1 8B (local option) | Free cloud tier with an OpenAI-compatible API, no install; Ollama for fully offline use | [OpenRouter quickstart](https://openrouter.ai/docs/quickstart) · [ollama.com](https://ollama.com) |
 | RAG fundamentals | **LangChain** | Standard LCEL interface, swappable models, streaming | [Learn RAG From Scratch – freeCodeCamp (Lance Martin, 2.5 h)](https://www.youtube.com/watch?v=sVcwVQRHIc8) · [rag-from-scratch notebooks](https://github.com/langchain-ai/rag-from-scratch) |
 | Agents | **LangGraph** | Explicit state machine with loops, retries and inspectable steps | [LangChain Academy – Introduction to LangGraph (free, ~4 h)](https://academy.langchain.com/courses/intro-to-langgraph) · [DeepLearning.AI – AI Agents in LangGraph](https://www.deeplearning.ai/short-courses/ai-agents-in-langgraph/) |
 | Vector search | **FAISS** | Fast exact/ANN search, runs on CPU | [Pinecone – Introduction to FAISS](https://www.pinecone.io/learn/series/faiss/faiss-tutorial/) |
@@ -186,7 +186,7 @@ If `langgraph` is not installed, `MiniStateGraph` provides the same API subset (
 
 **Suggested learning order (about 2 weeks part-time):**
 1. Watch the freeCodeCamp RAG course up to "Query Translation".
-2. Run Llama 3 in Ollama.
+2. Get a free OpenRouter key and call Llama 3.3 through its OpenAI-compatible API (optionally run Llama 3 locally in Ollama).
 3. Read the FAISS tutorial and the BM25 formula.
 4. Read the SBERT cross-encoder page.
 5. Read the HyDE paper abstract and method sections.
@@ -221,7 +221,7 @@ Each step ends with something you can run. The repository's history follows the 
 8. **RAG pipeline.**
    - Number the passages, build the evidence-only prompt, generate, then parse the citations.
    - Add the low-rerank-score refusal.
-9. **LangChain chain.** Build the LCEL chain with `ChatOllama`, and fall back to the plain client when LangChain is absent.
+9. **LangChain chain.** Build the LCEL chain with `ChatOpenAI` (or `ChatOllama` locally), and fall back to the plain client when LangChain is absent.
 10. **Query rewriting and HyDE.**
     - Write the JSON rewrite prompt (with robust parsing) and the HyDE prompt.
     - Pass `extra_queries` and `hyde_passages` into `retrieve()` and fuse everything.
@@ -250,7 +250,7 @@ Each step ends with something you can run. The repository's history follows the 
 ## 6. Running and verifying on your machine
 
 ```bash
-bash setup.sh                       # installs everything, pulls Llama 3, runs tests, loads demo papers
+bash setup.sh                       # installs everything, runs tests, loads demo papers; add your API key in Settings
 bash run.sh                         # http://localhost:8501
 .venv/bin/citense eval --answers    # retrieval ablation + answer metrics
 .venv/bin/citense eval --hallucination
@@ -258,7 +258,7 @@ bash run.sh                         # http://localhost:8501
 ```
 
 **Checklist after setup:**
-- Home shows every component green: Ollama, embeddings, reranker, NLI, FAISS, LangChain/LangGraph.
+- Overview shows every component green: LLM, embeddings, reranker, NLI, FAISS, LangChain/LangGraph.
 - Ask: *"Does cross-encoder reranking improve faithfulness?"* gives a cited answer with a verification table.
 - Review shows 4 sections, an agent trace and references.
 - Insights shows topics, a paper map and trends.
@@ -270,8 +270,9 @@ bash run.sh                         # http://localhost:8501
 
 | Symptom | Fix |
 |---|---|
-| "Ollama not reachable" | Run `ollama serve` (or open the Ollama app), then `ollama list` to confirm the model is there |
-| Slow answers on 8 GB RAM | `ollama pull llama3.2:3b` and select it on the Settings page |
+| "No API key" / 401 | Paste a key from openrouter.ai/keys on the Settings page |
+| "Rate limit reached" (429) | Free tier limit: Citense retries automatically; wait a minute for long reviews |
+| Want it fully offline | `LOCAL_LLM=1 bash setup.sh` installs Ollama + Llama 3.1 8B |
 | Model download fails | Re-run `bash setup.sh`. Citense falls back to lighter components in the meantime |
 | A PDF yields no text | It's scanned. Run OCR (e.g. `ocrmypdf`) first |
 | Too many refusals | Lower the refusal threshold or turn off strict mode in Settings, or add more relevant papers |

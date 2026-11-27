@@ -21,18 +21,17 @@ from citense.evaluation.runner import (
 from citense.rag.pipeline import retrieval_config_from
 from citense.schemas import EvalExample
 from citense.service import SAMPLE_DIR
-from ui import PALETTE, get_app, page, plotly_ok, stretch, style_fig
+from ui import PALETTE, empty_state, get_app, page, plotly_ok, stretch, style_fig
 
-page("Evaluate", "🧪")
+page("Evaluate", "🧪", subtitle="Measure retrieval quality, answer faithfulness and how much the guardrails reduce hallucinations.", eyebrow="Analyse")
 app = get_app()
-st.title("🧪 Evaluate")
 
 if not app.documents():
-    st.warning("Add papers first (Library page).")
+    empty_state("No papers yet", "Add papers on the Library page, or load the demo library from the Overview page.", icon="library_add")
     st.stop()
 
 tab_set, tab_ret, tab_ans, tab_hall, tab_traces, tab_reports = st.tabs(
-    ["🗒️ Question set", "🎯 Retrieval", "✍️ Answers", "🛡️ Hallucination", "🛰️ Traces", "📁 Reports"])
+    ["Question set", "Retrieval", "Answers", "Hallucination", "Traces", "Reports"])
 
 # ------------------------------------------------------------------ eval set
 with tab_set:

@@ -4,13 +4,12 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from ui import get_app, page, stretch
+from ui import empty_state, get_app, page, stretch
 
-page("Library", "📁")
+page("Library", "📁", subtitle="Upload PDFs, import papers from arXiv and manage what Citense can cite.", eyebrow="Workspace")
 app = get_app()
-st.title("📁 Library")
 
-tab_up, tab_arxiv, tab_text, tab_manage = st.tabs(["⬆️ Upload", "🔎 arXiv", "📝 Paste text", "🗂️ Manage"])
+tab_up, tab_arxiv, tab_text, tab_manage = st.tabs(["Upload", "arXiv", "Paste text", "Manage"])
 
 # ------------------------------------------------------------------ upload
 with tab_up:
@@ -67,7 +66,7 @@ with tab_arxiv:
                 bar.progress(i / len(chosen), text=f"Downloading {p.arxiv_id}")
                 try:
                     doc, new = app.ingest_arxiv(p, refresh=False)
-                    st.write(("✅ added " if new else "↩️ exists ") + doc.title)
+                    st.write(("added " if new else "exists ") + doc.title)
                 except Exception as e:
                     st.error(f"{p.arxiv_id}: {e}")
             app.retriever.refresh()
@@ -86,7 +85,7 @@ with tab_text:
 with tab_manage:
     docs = app.documents()
     if not docs:
-        st.info("No papers yet.")
+        empty_state("No papers yet", "Upload PDFs or import from arXiv above to get started.", icon="library_add")
         if st.button("Load demo library"):
             app.ingest_samples()
             st.rerun()
@@ -114,7 +113,7 @@ with tab_manage:
                     except OSError:
                         st.caption("PDF file missing")
             with c3:
-                if st.button("🗑️ Delete paper", type="secondary"):
+                if st.button("Delete paper", type="secondary"):
                     st.session_state["confirm_delete"] = sel
             if st.session_state.get("confirm_delete") == sel:
                 st.warning("Delete this paper, its chunks and extracted data? This cannot be undone.")
@@ -129,7 +128,7 @@ with tab_manage:
         st.divider()
         st.markdown("**Re-index library** – re-chunk and re-embed all papers using the current Settings "
                     "(needed after changing chunk size or the embedding model).")
-        if st.button("🔄 Re-index library"):
+        if st.button("Re-index library"):
             bar = st.progress(0.0)
             n_chunks = app.reindex(lambda f, label: bar.progress(min(f, 1.0), text=label[:60]))
             bar.empty()

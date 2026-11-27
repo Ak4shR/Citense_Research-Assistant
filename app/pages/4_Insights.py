@@ -5,21 +5,18 @@ import pandas as pd
 import streamlit as st
 
 from citense.analysis.insights import compute_insights
-from ui import PALETTE, SEQUENTIAL, color_map, get_app, page, plotly_ok, stretch, style_fig
+from ui import PALETTE, SEQUENTIAL, color_map, empty_state, get_app, page, plotly_ok, stretch, style_fig
 
-page("Insights", "🧠")
+page("Insights", "🧠", subtitle="Topics from TF-IDF + NMF, paper clusters from K-means (k chosen by silhouette score), and how often terms and topics appear per year.", eyebrow="Analyse")
 app = get_app()
-st.title("🧠 Library insights")
-st.caption("Topics are found with TF-IDF + NMF over every chunk, papers are grouped with K-means on their embeddings "
-           "(k chosen by silhouette score), and trends show how often terms and topics appear per year.")
 
 if not app.documents():
-    st.warning("Add papers first (Library page).")
+    empty_state("No papers yet", "Add papers on the Library page, or load the demo library from the Overview page.", icon="library_add")
     st.stop()
 
 c1, c2 = st.columns([1, 3])
 n_topics = c1.number_input("Topics (0 = automatic)", 0, 12, 0)
-if c2.button("🔄 Recompute") or "insights" not in st.session_state or \
+if c2.button("Recompute") or "insights" not in st.session_state or \
         st.session_state.get("insights_key") != (len(app.documents()), n_topics):
     with st.spinner("Modelling topics and clustering papers…"):
         st.session_state["insights"] = compute_insights(app, n_topics=int(n_topics))
@@ -35,7 +32,7 @@ m3.metric("Clusters", ins.n_clusters)
 m4.metric("Silhouette", "—" if pd.isna(ins.silhouette) else f"{ins.silhouette:.2f}",
           help="Cluster separation from -1 to 1; higher means more distinct groups.")
 
-tab_topics, tab_map, tab_trends = st.tabs(["🏷️ Topics", "🗺️ Paper map", "📈 Trends"])
+tab_topics, tab_map, tab_trends = st.tabs(["Topics", "Paper map", "Trends"])
 
 with tab_topics:
     if not ins.topics:

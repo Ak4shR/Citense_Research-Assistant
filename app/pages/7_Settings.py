@@ -1,45 +1,64 @@
 """Settings: models, retrieval, chunking, guardrails."""
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 import streamlit as st
 
 from citense.config import Settings
-from ui import get_app, health_table, page
+from citense.envfile import update_env
+from ui import ROOT, get_app, health_table, page
 
-page("Settings", "⚙️")
+page("Settings", "⚙️", subtitle="Choose the language model, tune retrieval and guardrails, and check system status.",
+     eyebrow="System")
 app = get_app()
-st.title("⚙️ Settings")
 s = app.settings
+ENV_PATH = Path(os.environ.get("CITENSE_ENV_FILE") or ROOT / ".env")
 
+# label -> (provider, default model, base URL, where to get a key)
 PRESETS = {
-    "Ollama (local Llama 3)": ("ollama", "llama3.1:8b", "http://localhost:11434"),
-    "Groq (hosted Llama 3, API key)": ("openai_compatible", "llama-3.1-8b-instant", "https://api.groq.com/openai/v1"),
-    "LM Studio (local)": ("openai_compatible", "local-model", "http://localhost:1234/v1"),
-    "OpenAI-compatible (custom)": ("openai_compatible", s.llm_model, s.llm_base_url),
-    "No LLM (extractive answers)": ("extractive", "none", ""),
+    "OpenRouter · Llama 3.3 70B (free, cloud)": ("openai_compatible", "meta-llama/llama-3.3-70b-instruct:free",
+                                                 "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+    "Groq (cloud, API key)": ("openai_compatible", "openai/gpt-oss-120b", "https://api.groq.com/openai/v1",
+                              "https://console.groq.com/keys"),
+    "OpenAI-compatible (custom)": ("openai_compatible", s.llm_model, s.llm_base_url, ""),
+    "Ollama (local Llama 3)": ("ollama", "llama3.1:8b", "http://localhost:11434", ""),
+    "No LLM (extractive answers)": ("extractive", "none", "", ""),
 }
 
-st.subheader("🧠 Language model")
-current = next((k for k, v in PRESETS.items() if v[0] == s.llm_provider and v[2] == s.llm_base_url),
-                   "OpenAI-compatible (custom)" if s.llm_provider == "openai_compatible" else
-                   "No LLM (extractive answers)" if s.llm_provider == "extractive" else "Ollama (local Llama 3)")
-preset = st.selectbox("Provider preset", list(PRESETS), index=list(PRESETS).index(current))
-p_provider, p_model, p_url = PRESETS[preset]
+
+def _current_preset() -> str:
+    for k, (prov, _m, url, _u) in PRESETS.items():
+        if prov == s.llm_provider and (url == s.llm_base_url or prov == "extractive") and k != "OpenAI-compatible (custom)":
+            return k
+    return "OpenAI-compatible (custom)"
+
+
+current = _current_preset()
+st.subheader("Language model")
+preset = st.selectbox("Provider", list(PRESETS), index=list(PRESETS).index(current))
+p_provider, p_model, p_url, key_url = PRESETS[preset]
 same = preset == current
+if key_url:
+    st.caption(f"Create a free API key at [{key_url.split('//')[1]}]({key_url}), paste it below and save. "
+               "It is stored only in this project's local `.env` file.")
 
 with st.form("settings"):
     c1, c2 = st.columns(2)
     model = c1.text_input("Model", value=s.llm_model if same else p_model, key=f"model_{preset}",
-                          help="Ollama: llama3.1:8b (quality) or llama3.2:3b (faster). Groq: llama-3.1-8b-instant")
+                          help="OpenRouter: meta-llama/llama-3.3-70b-instruct:free · Ollama: llama3.1:8b")
     base_url = c2.text_input("Base URL", value=s.llm_base_url if same else p_url, key=f"url_{preset}")
-    api_key = st.text_input("API key (OpenAI-compatible only; kept in memory, use .env to persist)",
-                            value=s.llm_api_key, type="password")
+    has_key = bool(s.llm_api_key)
+    api_key = st.text_input("API key", value="", type="password",
+                            placeholder="Saved - leave blank to keep it" if has_key else "Paste your API key",
+                            help="Saved to the local .env file (never committed to git).")
     c1, c2, c3 = st.columns(3)
     temperature = c1.slider("Temperature", 0.0, 1.0, float(s.temperature), 0.05)
     max_tokens = c2.number_input("Max answer tokens", 64, 8192, s.max_tokens, 64)
     timeout = c3.number_input("Request timeout (s)", 5, 1200, s.request_timeout)
 
-    st.subheader("🔎 Retrieval")
+    st.subheader("Retrieval")
     c1, c2 = st.columns(2)
     embedding = c1.text_input("Embedding model", s.embedding_model,
                               help="sentence-transformers id, e.g. BAAI/bge-small-en-v1.5, BAAI/bge-base-en-v1.5, "
@@ -57,20 +76,20 @@ with st.form("settings"):
     dw = c3.number_input("Dense weight", 0.0, 5.0, float(s.dense_weight), 0.1)
     bw = c4.number_input("BM25 weight", 0.0, 5.0, float(s.bm25_weight), 0.1)
 
-    st.subheader("🔁 Query transformation & generation")
+    st.subheader("Query transformation & generation")
     c1, c2, c3, c4 = st.columns(4)
     use_rw = c1.toggle("Query rewriting", s.use_query_rewriting)
     n_rw = c2.number_input("Rewrites", 1, 6, s.n_query_rewrites)
     use_hyde = c3.toggle("HyDE", s.use_hyde)
     use_lc = c4.toggle("LangChain chain", s.use_langchain, help="Generate through a LangChain LCEL chain.")
 
-    st.subheader("✂️ Chunking")
+    st.subheader("Chunking")
     c1, c2, c3 = st.columns(3)
     chunk_size = c1.number_input("Chunk size (words)", 50, 2000, s.chunk_size, 10)
     overlap = c2.number_input("Overlap (words)", 0, 500, s.chunk_overlap, 5)
     drop_refs = c3.toggle("Skip References section", s.drop_references)
 
-    st.subheader("🛡️ Hallucination guardrails & tracing")
+    st.subheader("Hallucination guardrails & tracing")
     c1, c2, c3 = st.columns(3)
     min_faith = c1.slider("Flag answers below faithfulness", 0.0, 1.0, float(s.min_faithfulness), 0.05)
     support = c2.slider("Lexical support threshold", 0.0, 1.0, float(s.support_threshold), 0.05)
@@ -81,12 +100,13 @@ with st.form("settings"):
     min_rr = c3.number_input("Refuse below rerank score", 0.0, 1.0, float(s.min_rerank_score), 0.01)
     tracing = c4.toggle("Write traces", s.enable_tracing)
 
-    submitted = st.form_submit_button("💾 Save settings", type="primary")
+    submitted = st.form_submit_button("Save settings", type="primary")
 
 if submitted:
     try:
         new = Settings(
-            workspace=s.workspace, llm_provider=p_provider, llm_model=model, llm_base_url=base_url, llm_api_key=api_key,
+            workspace=s.workspace, llm_provider=p_provider, llm_model=model.strip(), llm_base_url=base_url.strip(),
+            llm_api_key=api_key.strip() or s.llm_api_key,
             temperature=temperature, max_tokens=int(max_tokens), request_timeout=int(timeout),
             embedding_model=embedding.strip(), reranker_model=reranker.strip(), retrieval_mode=mode, top_k=int(top_k),
             candidates_per_retriever=int(candidates), rerank_top_n=int(rerank_n), use_reranker=use_rr,
@@ -97,6 +117,11 @@ if submitted:
             use_langchain=use_lc, nli_model=nli_model.strip() or "lexical", entailment_threshold=entail,
             strict_mode=strict, min_rerank_score=float(min_rr),
         )
+        env = {"CITENSE_LLM_PROVIDER": new.llm_provider, "CITENSE_LLM_MODEL": new.llm_model,
+               "CITENSE_LLM_BASE_URL": new.llm_base_url}
+        if api_key.strip():
+            env["CITENSE_LLM_API_KEY"] = api_key.strip()
+        update_env(ENV_PATH, env, set_process_env=False)  # .env overrides settings.json, so model choices must be saved there too
         with st.spinner("Applying settings (models may need to load)…"):
             changed = app.apply_settings(new)
         st.success("Saved. " + (f"Rebuilt: {', '.join(changed)}" if changed else "No component changes."))

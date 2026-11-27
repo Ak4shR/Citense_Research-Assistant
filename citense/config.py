@@ -61,9 +61,10 @@ class Settings(BaseModel):
     use_langchain: bool = Field(True, description="Run generation through a LangChain LCEL chain when installed.")
 
     # --- generation --------------------------------------------------------
-    llm_provider: LLMProvider = "ollama"
-    llm_model: str = "llama3.1:8b"
-    llm_base_url: str = "http://localhost:11434"
+    # Default: Llama 3.3 70B hosted on OpenRouter (free tier, OpenAI-compatible API). Ollama stays available.
+    llm_provider: LLMProvider = "openai_compatible"
+    llm_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    llm_base_url: str = "https://openrouter.ai/api/v1"
     llm_api_key: str = ""
     temperature: float = Field(0.1, ge=0.0, le=2.0)
     max_tokens: int = Field(900, ge=64, le=8192)
@@ -128,7 +129,7 @@ def _env_overrides() -> dict[str, Any]:
             out[name] = env
     # conventional names for API keys
     if "llm_api_key" not in out:
-        for key in ("OPENAI_API_KEY", "GROQ_API_KEY"):
+        for key in ("OPENROUTER_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "CITENSE_API_KEY"):
             if os.environ.get(key):
                 out["llm_api_key"] = os.environ[key]
                 break

@@ -25,6 +25,7 @@ def ui_env(tmp_path, monkeypatch):
     monkeypatch.setenv("CITENSE_EMBEDDING_MODEL", "hashing")
     monkeypatch.setenv("CITENSE_RERANKER_MODEL", "lexical")
     monkeypatch.setenv("CITENSE_LLM_PROVIDER", "extractive")
+    monkeypatch.setenv("CITENSE_ENV_FILE", str(tmp_path / "test.env"))
     st = FakeStreamlit()
     monkeypatch.setitem(sys.modules, "streamlit", st)
     for name, mod in make_plotly().items():
@@ -57,8 +58,8 @@ def _app(st):
 def test_home_empty_then_load_demo(ui_env):
     st, run = ui_env
     assert run(APP / "Home.py") == "done"
-    assert any(k == "info" for k, _ in st.rendered)  # empty-library hint
-    st.pressed.add("✨ Load demo library (8 synthetic papers)")
+    assert any(k == "markdown" and "Your library is empty" in str(v) for k, v in st.rendered)  # empty state
+    st.pressed.add("Load demo library")
     assert run(APP / "Home.py") == "done"
     assert _app(st).db.stats()["documents"] == 8
     assert not st.errors
@@ -91,13 +92,13 @@ def test_library_page_tabs(seeded):
     # delete flow with confirmation
     target = app.documents()[0].doc_id
     st.choices["Select a paper"] = target
-    st.pressed.add("🗑️ Delete paper")
+    st.pressed.add("Delete paper")
     run(PAGES["1_Library"])
     st.pressed.add("Yes, delete permanently")
     run(PAGES["1_Library"])
     assert app.db.get_document(target) is None
     # re-index
-    st.pressed.add("🔄 Re-index library")
+    st.pressed.add("Re-index library")
     assert run(PAGES["1_Library"]) == "done"
     assert not st.errors
 
@@ -130,7 +131,7 @@ def test_ask_page_streaming_and_non_streaming(seeded):
     assert len(st.session_state["chat"]) == 2
     # history re-render + example buttons + clear
     assert run(PAGES["2_Ask"]) == "done"
-    st.pressed.add("🧹 Clear chat")
+    st.pressed.add("Clear chat")
     run(PAGES["2_Ask"])
     assert st.session_state["chat"] == []
     assert not st.errors
@@ -139,7 +140,7 @@ def test_ask_page_streaming_and_non_streaming(seeded):
 def test_compare_page_extract_and_dashboards(seeded):
     st, run, app = seeded
     assert run(PAGES["5_Compare"]) == "stopped"  # nothing extracted yet
-    st.pressed.add("⚙️ Extract new papers")
+    st.pressed.add("Extract new papers")
     assert run(PAGES["5_Compare"]) == "done"
     assert len(app.db.list_extractions()) == 8
     st.choices.update({"Metric": "exact match", "chart_metric": "exact match"})
@@ -169,9 +170,26 @@ def test_settings_page_save(seeded):
     st, run, app = seeded
     assert run(PAGES["7_Settings"]) == "done"
     st.choices["Top-k context chunks"] = 4
-    st.pressed.add("💾 Save settings")
+    st.pressed.add("Save settings")
     assert run(PAGES["7_Settings"]) == "done"
     assert app.settings.top_k == 4
+    import os
+
+    env = open(os.environ["CITENSE_ENV_FILE"]).read()
+    assert "CITENSE_LLM_PROVIDER=extractive" in env and "API_KEY" not in env
+    # switching to the cloud preset with a key persists both
+    st.choices["Provider"] = "OpenRouter · Llama 3.3 70B (free, cloud)"
+    st.choices["API key"] = "sk-or-test-123"
+    st.pressed.add("Save settings")
+    assert run(PAGES["7_Settings"]) == "done"
+    env = open(os.environ["CITENSE_ENV_FILE"]).read()
+    assert "CITENSE_LLM_API_KEY=sk-or-test-123" in env and "openrouter.ai" in env
+    assert app.settings.llm_provider == "openai_compatible" and app.settings.llm_api_key == "sk-or-test-123"
+    assert os.environ.get("CITENSE_LLM_API_KEY") != "sk-or-test-123"  # process env untouched
+    st.choices["Provider"] = "No LLM (extractive answers)"
+    st.choices["API key"] = ""
+    st.pressed.add("Save settings")
+    assert run(PAGES["7_Settings"]) == "done" and app.llm.is_extractive
     st.pressed.update({"Test LLM connection", "Clear question history"})
     assert run(PAGES["7_Settings"]) == "done"
     assert not st.errors, st.errors
@@ -181,13 +199,13 @@ def test_review_page_runs_agents(seeded):
     st, run, app = seeded
     assert run(PAGES["3_Review"]) == "done"
     st.choices["Review topic"] = "hybrid retrieval and reranking"
-    st.pressed.add("🧭 Write review")
+    st.pressed.add("Write review")
     assert run(PAGES["3_Review"]) == "done"
     review = st.session_state["last_review"]
     assert review.sections and review.report_markdown.startswith("# Literature review")
     assert app.list_reviews(), "review should be saved to the workspace"
     st.choices["Review topic"] = "x"  # too short -> friendly error, no crash
-    st.pressed.add("🧭 Write review")
+    st.pressed.add("Write review")
     run(PAGES["3_Review"])
     assert any("longer" in e or "topic" in e for e in st.errors)
 

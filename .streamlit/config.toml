@@ -6,7 +6,15 @@ maxUploadSize = 200
 [browser]
 gatherUsageStats = false
 
+[client]
+# Citense draws its own grouped sidebar navigation (app/ui.py).
+showSidebarNavigation = false
+toolbarMode = "minimal"
+
 [theme]
-primaryColor = "#257de0"
 base = "light"
+primaryColor = "#4f46e5"
+backgroundColor = "#f6f7fb"
+secondaryBackgroundColor = "#eef0f6"
+textColor = "#0f172a"
 font = "sans serif"

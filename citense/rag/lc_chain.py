@@ -50,12 +50,29 @@ def _native_chat_model(settings: Settings):
         if settings.llm_provider == "openai_compatible":
             from langchain_openai import ChatOpenAI
 
+            if not settings.llm_api_key and "localhost" not in settings.llm_base_url:
+                return None  # no key: the Citense client raises a clear "add your API key" error instead
+            headers = {"HTTP-Referer": "https://github.com/Ak4shR/citense", "X-Title": "Citense"} \
+                if "openrouter" in settings.llm_base_url else None
             return ChatOpenAI(model=settings.llm_model, base_url=settings.llm_base_url,
                               api_key=settings.llm_api_key or "not-needed", temperature=settings.temperature,
-                              max_tokens=settings.max_tokens, timeout=settings.request_timeout)
+                              max_tokens=settings.max_tokens, timeout=settings.request_timeout,
+                              max_retries=4, default_headers=headers)
     except Exception as e:  # ImportError or bad config
         log.info("Native LangChain chat model unavailable (%s); wrapping Citense client", e)
     return None
+
+
+def _friendly(e: Exception) -> str:
+    """Readable message for provider errors raised inside LangChain (openai SDK exceptions etc.)."""
+    msg, name = str(e), type(e).__name__
+    if "401" in msg or "AuthenticationError" in name:
+        return "API key rejected (401). Check it on the Settings page."
+    if "429" in msg or "RateLimit" in name:
+        return "Free-tier rate limit reached - wait a minute and try again."
+    if "402" in msg:
+        return "Out of credits (402). Use a ':free' model or add credits."
+    return f"Generation failed: {msg[:300]}"
 
 
 class LangChainGenerator:
@@ -98,7 +115,7 @@ class LangChainGenerator:
         except LLMError:
             raise
         except Exception as e:
-            raise LLMError(f"LangChain generation failed: {e}") from e
+            raise LLMError(_friendly(e)) from e
 
     def stream(self, context: str, question: str) -> Iterator[str]:
         try:
@@ -111,7 +128,7 @@ class LangChainGenerator:
         except LLMError:
             raise
         except Exception as e:
-            raise LLMError(f"LangChain generation failed: {e}") from e
+            raise LLMError(_friendly(e)) from e
 
 
 def build_generator(settings: Settings, llm: LLMClient) -> Optional[LangChainGenerator]:

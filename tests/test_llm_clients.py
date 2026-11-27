@@ -21,8 +21,9 @@ MSGS = [Message("system", "s"), Message("user", "u")]
 
 
 class FakeResp:
-    def __init__(self, status=200, payload=None, lines=None, text=""):
+    def __init__(self, status=200, payload=None, lines=None, text="", headers=None):
         self.status_code = status
+        self.headers = headers or {}
         self._payload = payload
         self._lines = lines or []
         self.text = text or json.dumps(payload or {})
@@ -156,3 +157,109 @@ def test_parse_json_response(raw, expected):
 def test_parse_json_response_failure():
     with pytest.raises(ValueError):
         parse_json_response("no json here")
+
+
+# ------------------------------------------------------------------ cloud (OpenRouter) behaviour
+def test_openrouter_is_default_and_sends_attribution_headers(monkeypatch):
+    from citense.config import Settings
+
+    s = Settings(workspace="/tmp/citense-default-test")
+    assert s.llm_provider == "openai_compatible" and "openrouter.ai" in s.llm_base_url
+    assert "llama-3.3-70b" in s.llm_model
+    seen = {}
+
+    def fake_post(url, json=None, headers=None, timeout=None, stream=False):
+        seen.update(headers=headers)
+        return FakeResp(payload={"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr(clients.requests, "post", fake_post)
+    c = build_llm("openai_compatible", s.llm_model, s.llm_base_url, "sk-or-test")
+    assert c.name.startswith("openrouter/") and c.generate(MSGS) == "ok"
+    assert seen["headers"]["X-Title"] == "Citense" and seen["headers"]["Authorization"] == "Bearer sk-or-test"
+
+
+def test_missing_api_key_gives_clear_error_and_health(monkeypatch):
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: pytest.fail("must not call the API without a key"))
+    c = OpenAICompatibleClient("m", "https://openrouter.ai/api/v1", api_key="")
+    with pytest.raises(LLMError, match="No API key"):
+        c.generate(MSGS)
+    ok, msg = c.health()
+    assert not ok and "API key" in msg
+    # local servers (LM Studio, vLLM) need no key
+    monkeypatch.setattr(clients.requests, "post",
+                        lambda *a, **k: FakeResp(payload={"choices": [{"message": {"content": "local"}}]}))
+    assert OpenAICompatibleClient("m", "http://localhost:1234/v1").generate(MSGS) == "local"
+
+
+def test_retries_on_429_then_succeeds(monkeypatch):
+    calls, sleeps = [], []
+    seq = [FakeResp(status=429, text="rate limited", headers={"Retry-After": "1"}),
+           FakeResp(status=503, text="busy"),
+           FakeResp(payload={"choices": [{"message": {"content": "finally"}}]})]
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: calls.append(1) or seq[len(calls) - 1])
+    monkeypatch.setattr(clients.time, "sleep", sleeps.append)
+    c = OpenAICompatibleClient("m", api_key="k", backoff=0.5)
+    assert c.generate(MSGS) == "finally"
+    assert len(calls) == 3 and sleeps == [1.0, 2.0]
+
+
+def test_gives_up_after_max_retries_with_rate_limit_hint(monkeypatch):
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(status=429, text="slow down"))
+    monkeypatch.setattr(clients.time, "sleep", lambda s: None)
+    with pytest.raises(LLMError, match="rate limit"):
+        OpenAICompatibleClient("m", api_key="k", max_retries=2).generate(MSGS)
+
+
+def test_json_mode_unsupported_falls_back(monkeypatch):
+    payloads = []
+
+    def fake_post(url, json=None, headers=None, timeout=None, stream=False):
+        payloads.append(dict(json))
+        if "response_format" in json:
+            return FakeResp(status=400, text="response_format not supported")
+        return FakeResp(payload={"choices": [{"message": {"content": '{"a": 1}'}}]})
+
+    monkeypatch.setattr(clients.requests, "post", fake_post)
+    out = OpenAICompatibleClient("m", api_key="k").generate(MSGS, json_schema={})
+    assert out == '{"a": 1}' and len(payloads) == 2 and "response_format" not in payloads[1]
+
+
+def test_402_and_stream_errors(monkeypatch):
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(status=402, text="no credits"))
+    with pytest.raises(LLMError, match="credits"):
+        OpenAICompatibleClient("m", api_key="k").generate(MSGS)
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(
+        lines=[b": OPENROUTER PROCESSING", b'data: {"choices":[{"delta":{"content":"a"}}]}',
+               b'data: {"error":{"message":"provider down"}}']))
+    with pytest.raises(LLMError, match="provider down"):
+        list(OpenAICompatibleClient("m", api_key="k").stream(MSGS))
+
+
+def test_openrouter_health_validates_key(monkeypatch):
+    urls = []
+    monkeypatch.setattr(clients.requests, "get", lambda url, **k: urls.append(url) or FakeResp(status=401))
+    ok, msg = OpenAICompatibleClient("m", "https://openrouter.ai/api/v1", api_key="bad").health()
+    assert not ok and "401" in msg and urls[-1].endswith("/key")
+    monkeypatch.setattr(clients.requests, "get", lambda url, **k: FakeResp(payload={"data": {}}))
+    assert OpenAICompatibleClient("m", "https://openrouter.ai/api/v1", api_key="good").health()[0]
+
+
+def test_update_env_replaces_appends_and_quotes(tmp_path, monkeypatch):
+    import os
+
+    from citense.envfile import update_env
+
+    p = tmp_path / ".env"
+    p.write_text("# comment\nCITENSE_LLM_PROVIDER=ollama\n# CITENSE_LLM_API_KEY=old\nOTHER=1\nCITENSE_LLM_PROVIDER=dup\n")
+    monkeypatch.delenv("CITENSE_LLM_MODEL", raising=False)
+    update_env(p, {"CITENSE_LLM_PROVIDER": "openai_compatible", "CITENSE_LLM_API_KEY": "sk-1",
+                   "CITENSE_LLM_MODEL": "a b"}, set_process_env=False)
+    lines = p.read_text().splitlines()
+    assert lines[0] == "# comment" and "OTHER=1" in lines
+    assert lines.count("CITENSE_LLM_PROVIDER=openai_compatible") == 1 and not any("dup" in l for l in lines)
+    assert "CITENSE_LLM_API_KEY=sk-1" in lines and 'CITENSE_LLM_MODEL="a b"' in lines
+    assert "CITENSE_LLM_MODEL" not in os.environ
+    with pytest.raises(ValueError):
+        update_env(p, {"bad-key": "x"})
+    with pytest.raises(ValueError):
+        update_env(p, {"GOOD": "two\nlines"})
