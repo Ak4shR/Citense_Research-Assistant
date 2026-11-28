@@ -2,7 +2,7 @@
 
 <h1 align="center">Citense</h1>
 
-<p align="center"><b>A research assistant for academic papers.</b><br>
+<p align="center"><b>An AI powered Research Assistant for academic papers.</b><br>
 Structured paper reports, side-by-side comparison dashboards and cited answers, with every statement checked
 against the page it came from.</p>
 
