@@ -57,6 +57,8 @@ hosted publicly: each visitor gets a private, temporary library.
 | **Compare papers** | Select 2–6 papers. Agents research every paper on the same six aspects (problem, approach and architecture, data and setup, key results, strengths, limitations), fact-check every cell, then synthesise similarities, differences and "best for" guidance from the verified table. The dashboard adds deterministic insights: benchmark leaderboards with gaps to the best result, head-to-head wins, shared vs unique datasets and methods, evidence coverage per paper, a timeline and a similarity heatmap. |
 | **Agent activity** | A live SVG network of the LangGraph agents, redrawn on every node start/finish event, with timings, retry rounds and an activity log. Also shown for Ask (query planner → hybrid search → reranker → writer → fact-checker). |
 | **Free model fail-over** | Hosted models only. A router tries Cloudflare (Llama 3.3 70B) → Groq → Gemini, cools down a provider that is rate-limited, out of quota or failing, and never switches models mid-answer. |
+| **Add by link** | Paste arXiv abstract, PDF or HTML links, `arXiv:` ids or arXiv DOIs (one or many) and the papers are downloaded and indexed, alongside PDF upload and arXiv search. |
+| **Fair use and load** | Per-visitor rate limits, a cap on concurrent jobs with fast "busy" replies, a shared answer cache, saved reports and comparisons, single-flight for identical jobs, and incremental indexing. A built-in load test (`scripts/loadtest.py`) ran 500 simultaneous visitors on 2 CPUs with zero errors ([details](docs/LOAD_TESTING.md)). |
 | **Public hosting** | One deployment serves everyone: per-visitor private libraries with automatic expiry, a shared read-only demo library, per-visitor preferences, and all data (PDFs included) in Postgres. |
 | **Cited Q&A** | Answers built only from retrieved passages, with `[n]` citations to paper, page and section. |
 | **Literature reviews** | Planner → retriever → writer → fact-checker → composer agents write a sectioned, referenced review. |
@@ -185,25 +187,17 @@ container host. Full steps: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 | Page | What you can do |
 |---|---|
 | **Overview** | Your library at a glance, shortcuts to reports and comparisons, and the demo library. |
-| **Library** | Upload PDFs, import papers from arXiv, paste text, and manage your papers. |
+| **Library** | Upload PDFs, add papers by arXiv link or id, search arXiv, paste text, and manage your papers. |
 | **Paper reports** | Generate (or reopen) a structured, fact-checked report on any paper; download it as Markdown or JSON. |
 | **Compare papers** | Pick 2–6 papers: takeaways, benchmark leaderboards, head-to-head wins, evidence matrix, shared vs unique data and methods, timeline, similarity, and a written synthesis. |
 | **Ask** | Cited answers across your library, with **Sources** and **How this answer was checked** under each answer. |
 | **Literature review** | A structured, referenced review on any topic. |
 | **Themes & trends** | Main themes, groups of similar papers, and ideas gaining or losing attention over time. |
 | **Settings** | Answer length, sources per answer, verification strictness, agent-activity default and your data. Preferences apply to your session only. |
+| **About & Privacy** | How answers are checked, what happens to uploaded papers, fair-use limits and a link to the source. |
 
 Developer tools (retrieval ablations, answer-quality metrics and the hallucination benchmark) are available through `citense eval` and the hidden `/Evaluate` page; service configuration lives in `.env` (`citense configure`), not in the UI.
 
----|---|
-| **Home** | Health check of every component; load the demo library. |
-| **Library** | Upload PDFs, search arXiv, inspect chunks, delete papers. |
-| **Ask** | Cited Q&A with streaming output, toggles for rewriting/HyDE, retrieved passages, rewritten queries and a per-claim verification table (entailment, numbers, reason). |
-| **Review** | Generate a literature review. Tabs show the report, section checks and the agent trace. Download as Markdown. |
-| **Insights** | Topics (top terms + paper weights), interactive paper map coloured by K-means cluster, and term/topic trends over publication years. |
-| **Compare** | Extracted study data, metric leaderboards and statistical tests. |
-| **Evaluate** | Retrieval ablation, answer quality and the hallucination benchmark. |
-| **Settings** | Models, retrieval depth, rewriting/HyDE, NLI model, entailment threshold, strict mode, refusal threshold. |
 
 ---
 
@@ -211,6 +205,7 @@ Developer tools (retrieval ablations, answer-quality metrics and the hallucinati
 
 ```bash
 citense configure                                  # connect the AI service (one-time)
+citense warm --samples --pairs 10                  # pre-generate demo reports/comparisons before going public
 citense doctor                                     # what is installed / reachable
 citense samples                                    # index the demo corpus
 citense ingest ~/papers -r                         # add PDFs / .txt / .md recursively
@@ -264,7 +259,7 @@ Reports are saved to `workspace/eval/` and shown on the Evaluate page. The demo 
 bash test.sh          # or: .venv/bin/python -m pytest -q
 ```
 
-**412 tests** cover:
+**461 tests** cover:
 - the chunker and loaders;
 - BM25, RRF and the retriever;
 - query rewriting and HyDE;
@@ -277,6 +272,8 @@ bash test.sh          # or: .venv/bin/python -m pytest -q
 - storage on SQLite and Postgres (cascading deletes, expiry, legacy-database migration) and visitor isolation in public mode (private uploads, no cross-visitor search, reports, downloads or deletes, concurrent visitors on one index);
 - the model router (fail-over, cool-downs, no mid-answer switching) and streaming hardening (numeric tokens, dropped connections, unexpected errors);
 - agent-activity events and the network view, and the comparison insights;
+- fair use: rate limits, the job queue, caches, single-flight, race-free incremental indexing, simultaneous uploads and the load-test script;
+- arXiv link parsing (abs, pdf, html, DOI, old-style ids) and safe downloads (arXiv hosts only, size cap);
 - the CLI and Streamlit page smoke tests, including public mode.
 
 Heavy models are replaced with deterministic fakes, so the suite runs in seconds without downloads. Tests for the real LangGraph and the NLI model run automatically when those packages are installed. CI runs on Ubuntu, macOS and Windows (Python 3.10 and 3.12), plus a job with real LangChain and LangGraph and a job against a real Postgres 16 server.

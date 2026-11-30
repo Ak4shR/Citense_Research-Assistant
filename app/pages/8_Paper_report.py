@@ -60,13 +60,18 @@ authors = ", ".join(report.authors[:6]) + (" et al." if len(report.authors) > 6 
 meta = " · ".join(x for x in [authors or None, str(report.year) if report.year else None,
                               (f"{report.n_pages} page" + "s" * (report.n_pages != 1)) if report.n_pages else None]
                 if x)
+_doc = app.db.get_document(report.doc_id)
+_link = ""
+if _doc is not None and _doc.url and _doc.url.startswith("https://arxiv.org/"):
+    _link = (f'<a class="cz-pill" href="{html.escape(_doc.url)}" target="_blank" rel="noopener" '
+             f'style="text-decoration:none">View on arXiv ↗</a>')
 st.markdown(
     f'<div class="cz-panel cz-paperhead"><div class="ttl">{html.escape(report.title)}</div>'
     f'<div class="meta">{html.escape(meta)}</div>'
     f'<div class="cz-meta"><span class="badge" style="color:#4ade80;background:rgba(34,197,94,.12)">'
     f'{svg_icon("verified", 14)}{report.overall_faithfulness:.0%} of statements verified</span>'
     f'<span class="cz-pill"><b>{len(report.references)}</b> passages cited</span>'
-    f'<span class="cz-pill"><b>{len(verified)}/{len(report.sections)}</b> sections covered</span></div>'
+    f'<span class="cz-pill"><b>{len(verified)}/{len(report.sections)}</b> sections covered</span>{_link}</div>'
     f'{chips(report.keywords, "cyan") if report.keywords else ""}</div>',
     unsafe_allow_html=True)
 

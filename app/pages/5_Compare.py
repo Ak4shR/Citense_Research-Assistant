@@ -27,12 +27,15 @@ prev = [d for d in st.session_state.get("compare_ids", []) if d in labels]
 selected = st.multiselect("Papers to Compare", list(labels), default=prev or list(labels)[:3],
                           format_func=lambda k: labels[k], max_selections=6, help="Choose between 2 and 6 papers.")
 try:
-    c1, c2, _ = st.columns([1.1, 1.4, 3], vertical_alignment="center")
+    c1, c2, c3, _ = st.columns([1.1, 1.4, 1, 2], vertical_alignment="center")
 except TypeError:  # older Streamlit
-    c1, c2, _ = st.columns([1.1, 1.4, 3])
+    c1, c2, c3, _ = st.columns([1.1, 1.4, 1, 2])
 go = c1.button("Compare Papers", type="primary", disabled=len(selected) < 2, **stretch(st.button))
 with c2:
     show_flow = flow_toggle("compare")
+regen = c3.button("Regenerate", disabled=tuple(selected) not in st.session_state.get("comparisons", {}),
+                  help="Run the agents again instead of using the saved comparison.")
+go = go or regen
 if len(selected) < 2:
     st.caption("Select at least two papers.")
 
@@ -42,7 +45,7 @@ if go:
     flow = LiveFlow("compare", show_flow)
     bar = st.progress(0.0, text="Starting…")
     try:
-        results[key] = app.compare_papers(selected, on_event=flow.sink,
+        results[key] = app.compare_papers(selected, on_event=flow.sink, refresh=regen,
                                           progress=lambda label, f: bar.progress(min(max(f, 0.0), 1.0), text=label))
         st.session_state["compare_ids"] = selected
     except Exception as e:

@@ -304,6 +304,13 @@ class Database:
             r = con.execute("SELECT full_text FROM documents WHERE doc_id=?", (doc_id,)).fetchone()
         return (r["full_text"] or "") if r else ""
 
+    def find_by_url(self, url: str, owners: Optional[Iterable[str]] = None) -> Optional[Document]:
+        where, params = self._owner_clause(owners)
+        with self.connect() as con:
+            r = con.execute(f"SELECT {self._DOC_COLS} FROM documents WHERE url=?{where} ORDER BY owner LIMIT 1",
+                            [url, *params]).fetchone()
+        return self._row_to_doc(r) if r else None
+
     def get_file_path(self, doc_id: str) -> Optional[str]:
         """Legacy on-disk location of a PDF (older databases). New uploads are stored with :meth:`save_file`."""
         with self.connect() as con:
@@ -369,11 +376,14 @@ class Database:
         return Chunk(chunk_id=r["chunk_id"], doc_id=r["doc_id"], index=r["idx"], text=r["text"],
                      page=r["page"], section=r["section"] or "")
 
-    def list_chunks(self, doc_id: Optional[str] = None) -> list[Chunk]:
-        q = "SELECT chunk_id,doc_id,idx,text,page,section FROM chunks" + (" WHERE doc_id=?" if doc_id else "") \
-            + " ORDER BY doc_id, idx"
+    def list_chunks(self, doc_id: Optional[str] = None, doc_ids: Optional[list[str]] = None) -> list[Chunk]:
+        ids = [doc_id] if doc_id else list(doc_ids or [])
+        if doc_ids is not None and not ids:
+            return []
+        where = f" WHERE doc_id IN ({','.join('?' * len(ids))})" if ids else ""
         with self.connect() as con:
-            rows = con.execute(q, (doc_id,) if doc_id else ()).fetchall()
+            rows = con.execute("SELECT chunk_id,doc_id,idx,text,page,section FROM chunks" + where +
+                               " ORDER BY doc_id, idx", ids).fetchall()
         return [self._row_to_chunk(r) for r in rows]
 
     def count_chunks(self, owners: Optional[Iterable[str]] = None) -> int:
@@ -392,11 +402,14 @@ class Database:
                 [(cid, model, int(vectors.shape[1]), vectors[i].tobytes()) for i, cid in enumerate(chunk_ids)],
             )
 
-    def load_embeddings(self, model: str) -> tuple[list[str], np.ndarray]:
+    def load_embeddings(self, model: str, doc_ids: Optional[list[str]] = None) -> tuple[list[str], np.ndarray]:
+        if doc_ids is not None and not doc_ids:
+            return [], np.zeros((0, 0), dtype=np.float32)
+        extra = f" AND c.doc_id IN ({','.join('?' * len(doc_ids))})" if doc_ids else ""
         with self.connect() as con:
             rows = con.execute(
                 "SELECT e.chunk_id, e.dim, e.vec FROM embeddings e JOIN chunks c ON c.chunk_id=e.chunk_id "
-                "WHERE e.model=? ORDER BY c.doc_id, c.idx", (model,)
+                f"WHERE e.model=?{extra} ORDER BY c.doc_id, c.idx", [model, *(doc_ids or [])]
             ).fetchall()
         if not rows:
             return [], np.zeros((0, 0), dtype=np.float32)

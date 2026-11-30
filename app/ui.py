@@ -29,6 +29,8 @@ STATUS_STYLE = {
 }
 
 # Navigation: (script path relative to Home.py, label, material icon).
+REPO_URL = "https://github.com/Ak4shR/Citense_Research-Assistant"
+
 NAV = [
     ("Workspace", [("Home.py", "Overview", ":material/space_dashboard:"),
                    ("pages/1_Library.py", "Library", ":material/library_books:")]),
@@ -37,7 +39,8 @@ NAV = [
     ("Research", [("pages/2_Ask.py", "Ask Your Library", ":material/forum:"),
                   ("pages/3_Review.py", "Literature Review", ":material/auto_stories:"),
                   ("pages/4_Insights.py", "Themes & Trends", ":material/insights:")]),
-    ("Preferences", [("pages/7_Settings.py", "Settings", ":material/tune:")]),
+    ("More", [("pages/7_Settings.py", "Settings", ":material/tune:"),
+              ("pages/9_About.py", "About & Privacy", ":material/info:")]),
 ]
 
 LOGO_PATH = ROOT / "app" / "assets" / "logo.svg"
@@ -60,6 +63,8 @@ _ICON_PATHS = {
     "insights": '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
     "compare_arrows": '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
     "report": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 15v2"/><path d="M12 11v6"/><path d="M17 7v10"/>',
+    "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    "code": '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
     "lock": '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     "library_add": '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 7v6"/><path d="M9 10h6"/>',
     "inbox": '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
@@ -281,6 +286,10 @@ code { color: #c4b8ff !important; background: rgba(139,124,255,.12) !important; 
 
 
 COMPARE_CSS = """
+/* ---------- sidebar footer ---------- */
+.cz-sidefoot { margin-top:14px; font-size:.74rem; color:var(--cz-faint); padding:0 4px; }
+.cz-sidefoot a { color:var(--cz-muted) !important; text-decoration:none; }
+.cz-sidefoot a:hover { color:var(--cz-ink) !important; }
 /* ---------- comparison dashboard ---------- */
 .cz-legend { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin:6px 0 18px; }
 .cz-legend .it { border:1px solid var(--cz-border); border-radius:14px; padding:12px 14px; background:var(--cz-glass);
@@ -360,6 +369,10 @@ def sidebar(app=None) -> None:
                     f'<span class="cz-dot" style="background:{color};color:{color}"></span>{state}</div>')
             except Exception:
                 pass
+        from citense import __version__
+
+        _md(f'<div class="cz-sidefoot">Citense v{__version__} · '
+            f'<a href="{REPO_URL}" target="_blank" rel="noopener">Source code</a></div>')
 
 
 def llm_health(app, ttl: float = 60.0) -> tuple[bool, str]:

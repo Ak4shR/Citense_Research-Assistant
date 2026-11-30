@@ -56,6 +56,42 @@ def cmd_doctor(args) -> int:
     return 0
 
 
+def cmd_warm(args) -> int:
+    """Pre-generate reports (and comparisons of every pair) for the shared library, so a public deployment's demo
+    is instant for visitors and spends no AI quota per visit. Safe to re-run: finished results are skipped."""
+    from itertools import combinations
+
+    app = _app(args)
+    if args.samples and not app.db.count_documents([""]):
+        app.ingest_samples()
+    docs = app.db.list_documents([""])
+    if not docs:
+        print("The shared library is empty. Add papers first (citense samples).")
+        return 1
+    failed = 0
+    for i, d in enumerate(docs, 1):
+        cached = app.cached_report(d.doc_id) is not None
+        print(f"[{i}/{len(docs)}] report {'(cached) ' if cached else ''}{d.title[:70]}", flush=True)
+        if cached and not args.refresh:
+            continue
+        try:
+            app.paper_report(d.doc_id, refresh=args.refresh)
+        except Exception as e:
+            failed += 1
+            print(f"    failed: {e}")
+    if args.pairs:
+        pairs = list(combinations([d.doc_id for d in docs], 2))[: args.pairs]
+        for i, pair in enumerate(pairs, 1):
+            print(f"[{i}/{len(pairs)}] comparison {' vs '.join(p[:8] for p in pair)}", flush=True)
+            try:
+                app.compare_papers(list(pair), refresh=args.refresh)
+            except Exception as e:
+                failed += 1
+                print(f"    failed: {e}")
+    print("Done." + (f" {failed} failed." if failed else ""))
+    return 1 if failed else 0
+
+
 def cmd_samples(args) -> int:
     app = _app(args)
     rep = app.ingest_samples(_progress)
@@ -319,6 +355,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_configure)
     sub.add_parser("doctor", help="check installation").set_defaults(fn=cmd_doctor)
     sub.add_parser("samples", help="ingest bundled demo papers").set_defaults(fn=cmd_samples)
+    s = sub.add_parser("warm", help="pre-generate reports/comparisons for the shared library (before going public)")
+    s.add_argument("--pairs", type=int, default=0, help="also compare up to N pairs of papers")
+    s.add_argument("--refresh", action="store_true", help="regenerate even if saved")
+    s.add_argument("--samples", action="store_true", help="load the demo library first if it is empty")
+    s.set_defaults(fn=cmd_warm)
     s = sub.add_parser("ingest", help="ingest files or folders")
     s.add_argument("paths", nargs="+")
     s.add_argument("-r", "--recursive", action="store_true")

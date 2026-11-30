@@ -62,6 +62,9 @@ class Citense:
         self.settings.ensure_dirs()
         self.db = Database(self.settings.database_url or self.settings.db_path)
         self._last_purge = 0.0
+        from .limits import Guard
+
+        self.guard = Guard()  # shared by every visitor view (copy.copy keeps the reference)
         self.purge_expired(force=True)
         self.tracer = Tracer(self.settings.trace_dir, self.settings.enable_tracing, self.settings.langsmith_project)
         self.embedder = embedder or build_embedder(self.settings.embedding_model)
@@ -166,7 +169,7 @@ class Citense:
             log.warning("Could not purge expired uploads: %s", e)
             return []
         if gone and hasattr(self, "retriever"):
-            self.retriever.refresh()
+            self.retriever.sync()
         return gone
 
     def apply_settings(self, new: Settings, persist: bool = True) -> list[str]:
@@ -229,7 +232,7 @@ class Citense:
             self.db.save_file(doc_id, f"{(title or parsed.title or doc_id)[:80]}.pdf", pdf_bytes)
         self.db.replace_chunks(doc_id, chunks)
         if refresh:
-            self.retriever.refresh()
+            self.retriever.sync()
         return doc, True
 
     def ingest_file(self, path: Union[str, Path], tags: Optional[list[str]] = None, refresh: bool = True):
@@ -271,10 +274,47 @@ class Citense:
         return arxiv_client.search(query, max_results=max_results)
 
     def ingest_arxiv(self, paper: arxiv_client.ArxivPaper, refresh: bool = True):
+        existing = self.db.find_by_url(paper.abs_url, self.visible_owners)
+        if existing:  # already here (shared library or this visitor's): skip the download
+            return existing, False
         data = arxiv_client.download_pdf(paper)
         parsed = load_pdf(data, name=f"{paper.arxiv_id}.pdf")
         return self._add_parsed(parsed, "arxiv", url=paper.abs_url, pdf_bytes=data, refresh=refresh,
                                 title=paper.title, year=paper.year, authors=paper.authors)
+
+    def import_arxiv_links(self, text: str, limit: int = 10, progress: Progress = None) -> list[dict]:
+        """Add papers from pasted arXiv links, DOIs or ids (abs/pdf/html links, arXiv:..., 10.48550/arXiv...).
+
+        Returns one row per reference: {ref, status: added|exists|not_found|failed, title, doc_id, error}."""
+        refs = arxiv_client.parse_arxiv_refs(text)[:limit]
+        if not refs:
+            return []
+        self._rate("import")
+        try:
+            found = {p.arxiv_id: p for p in arxiv_client.fetch_by_ids(refs)}
+        except Exception as e:
+            return [{"ref": r, "status": "failed", "title": "", "doc_id": "",
+                     "error": f"arXiv could not be reached ({type(e).__name__})"} for r in refs]
+        rows = []
+        for i, ref in enumerate(refs):
+            if progress:
+                progress(f"Importing arXiv:{ref}", i / len(refs))
+            paper = found.get(ref)
+            if paper is None:
+                rows.append({"ref": ref, "status": "not_found", "title": "", "doc_id": "",
+                             "error": "No arXiv paper with this id"})
+                continue
+            try:
+                doc, new = self.ingest_arxiv(paper, refresh=False)
+                rows.append({"ref": ref, "status": "added" if new else "exists", "title": doc.title,
+                             "doc_id": doc.doc_id, "error": ""})
+            except Exception as e:
+                rows.append({"ref": ref, "status": "failed", "title": paper.title, "doc_id": "", "error": str(e)[:200]})
+        if any(r["status"] == "added" for r in rows):
+            self.retriever.sync()
+        if progress:
+            progress("Done", 1.0)
+        return rows
 
     def delete_document(self, doc_id: str) -> bool:
         if not self.can_modify(doc_id):
@@ -286,7 +326,7 @@ class Citense:
                 Path(fp).unlink(missing_ok=True)
             except OSError:
                 pass
-        self.retriever.refresh()
+        self.retriever.sync()
         return ok
 
     def reindex(self, progress: Progress = None) -> int:
@@ -303,22 +343,75 @@ class Citense:
         return self.db.count_chunks()
 
     # ------------------------------------------------------------------ Q&A
+    # ------------------------------------------------------------------ fair use (public mode)
+    @property
+    def limited(self) -> bool:
+        """Visitors of a public deployment are rate limited; the CLI and a personal local app are not."""
+        return self.visible_owners is not None
+
+    def _rate(self, kind: str) -> None:
+        if self.limited:
+            self.guard.rates.check(self.owner, kind)
+
+    def _gate(self, kind: str):
+        from contextlib import nullcontext
+
+        if not self.limited:
+            return nullcontext()
+        return self.guard.jobs.slot() if kind == "job" else self.guard.questions.slot()
+
+    def _answer_key(self, question: str, scope, year_range, history, overrides):
+        """Answers over the shared library only (no conversation history) can be reused across visitors."""
+        if history or not scope or scope == ["__none__"]:
+            return None
+        if any(self.db.document_owner(d) != "" for d in scope):
+            return None
+        s = self.settings
+        prefs = tuple((k, getattr(s, k)) for k in self.PREFERENCE_FIELDS)
+        return (" ".join(question.lower().split()), tuple(sorted(scope)), tuple(year_range or ()),
+                tuple(sorted((k, str(v)) for k, v in overrides.items())), prefs, self.llm.name)
+
     def ask(self, question: str, doc_ids=None, year_range=None, history=None, log_history: bool = True,
             **overrides) -> GroundedAnswer:
-        ans = self.pipeline.ask(question, doc_ids=self._scope(doc_ids), year_range=year_range, history=history,
-                                **overrides)
+        scope = self._scope(doc_ids)
+        key = self._answer_key(question, scope, year_range, history, overrides) if self.limited else None
+        ans = self.guard.answers.get(key) if key else None
+        if ans is None:
+            from contextlib import nullcontext
+
+            with self.guard.flight(("answer", key)) if key else nullcontext():  # identical questions share a run
+                ans = self.guard.answers.get(key) if key else None
+                if ans is None:
+                    self._rate("question")
+                    with self._gate("question"):
+                        ans = self.pipeline.ask(question, doc_ids=scope, year_range=year_range, history=history,
+                                                **overrides)
+                    if key and ans.status != "error":
+                        self.guard.answers.put(key, ans)
         if log_history and ans.status != "error":
             self.db.log_answer(ans, owner=self.owner)
         return ans
 
     def ask_stream(self, question: str, doc_ids=None, year_range=None, history=None,
                    **overrides) -> Iterator[Union[str, GroundedAnswer]]:
-        for item in self.pipeline.ask_stream(question, doc_ids=self._scope(doc_ids), year_range=year_range,
-                                             history=history, **overrides):
-            if isinstance(item, GroundedAnswer) and item.status != "error":
-                item_id = self.db.log_answer(item, owner=self.owner)
-                self.last_qa_id = item_id
-            yield item
+        scope = self._scope(doc_ids)
+        key = self._answer_key(question, scope, year_range, history, overrides) if self.limited else None
+        cached = self.guard.answers.get(key) if key else None
+        if cached is not None:  # same question on the shared library: no AI call, instant
+            yield cached.answer
+            self.last_qa_id = self.db.log_answer(cached, owner=self.owner)
+            yield cached
+            return
+        self._rate("question")
+        with self._gate("question"):
+            for item in self.pipeline.ask_stream(question, doc_ids=scope, year_range=year_range, history=history,
+                                                 **overrides):
+                if isinstance(item, GroundedAnswer):
+                    if key and item.status != "error":
+                        self.guard.answers.put(key, item)
+                    if item.status != "error":
+                        self.last_qa_id = self.db.log_answer(item, owner=self.owner)
+                yield item
 
     # ------------------------------------------------------------------ multi-agent literature review
     def literature_review(self, topic: str, doc_ids=None, year_range=None, max_sections: int = 4,
@@ -329,7 +422,9 @@ class Citense:
         agents = LiteratureReviewAgents(self.pipeline, max_sections=max_sections, max_rounds=max_rounds,
                                         progress=progress)
         agents.on_event = on_event
-        review = agents.run(topic, doc_ids=self._scope(doc_ids), year_range=year_range)
+        self._rate("job")
+        with self._gate("job"):
+            review = agents.run(topic, doc_ids=self._scope(doc_ids), year_range=year_range)
         if save:
             import re as _re
             from datetime import datetime as _dt
@@ -366,25 +461,60 @@ class Citense:
         agents = PaperReportAgents(self, self.pipeline, max_rounds=max_rounds, use_llm_extraction=self.ai_connected,
                                    progress=progress)
         agents.on_event = on_event
-        report = agents.run(doc_id)
-        owner = self.db.document_owner(doc_id) or ""
-        self.db.save_artifact("report", doc_id, report.model_dump_json(), owner=owner, title=report.title[:200])
+        with self.guard.flight(("report", doc_id)):
+            if not refresh and (cached := self.cached_report(doc_id)) is not None:
+                return cached  # someone else finished the same report while this one waited
+            self._rate("job")
+            with self._gate("job"):
+                report = agents.run(doc_id)
+            owner = self.db.document_owner(doc_id) or ""
+            self.db.save_artifact("report", doc_id, report.model_dump_json(), owner=owner, title=report.title[:200])
         return report
 
     def report_count(self) -> int:
         return len(self.db.list_artifacts("report", self.visible_owners))
 
-    def compare_papers(self, doc_ids: list[str], progress=None, max_rounds: int = 2, on_event=None):
+    def _comparison_key(self, doc_ids: list[str]) -> Optional[str]:
+        """Comparisons of shared papers are saved and reused by every visitor (never visitors' own uploads)."""
+        if len(doc_ids) < 2 or any(self.db.document_owner(d) != "" for d in doc_ids):
+            return None
+        import hashlib
+
+        raw = "|".join(sorted(doc_ids)) + f"|{self.llm.name}|{self.ai_connected}"
+        return hashlib.sha1(raw.encode()).hexdigest()[:24]
+
+    def compare_papers(self, doc_ids: list[str], progress=None, max_rounds: int = 2, on_event=None,
+                       refresh: bool = False):
         """Side-by-side, fact-checked comparison of 2-6 papers by the comparison agents."""
         from .agents.paper_intel import PaperComparisonAgents
+        from .schemas import PaperComparison
 
         scoped = self._scope(doc_ids)
         if scoped == ["__none__"]:
             scoped = []
+        key = self._comparison_key(scoped)
+        if key and not refresh and (raw := self.db.get_artifact("comparison", key)):
+            try:
+                comp = PaperComparison.model_validate_json(raw)
+                if set(comp.doc_ids) == set(scoped):
+                    return comp
+            except ValueError:
+                self.db.delete_artifact("comparison", key)
         agents = PaperComparisonAgents(self, self.pipeline, max_rounds=max_rounds,
                                        use_llm_extraction=self.ai_connected, progress=progress)
         agents.on_event = on_event
-        return agents.run(scoped)
+        from contextlib import nullcontext
+
+        with self.guard.flight(("comparison", key)) if key else nullcontext():
+            if key and not refresh and (raw := self.db.get_artifact("comparison", key)):
+                return PaperComparison.model_validate_json(raw)  # finished by someone else meanwhile
+            self._rate("job")
+            with self._gate("job"):
+                comp = agents.run(scoped)
+            if key and len(comp.doc_ids) >= 2:
+                self.db.save_artifact("comparison", key, comp.model_dump_json(), owner="",
+                                      title=" vs ".join(comp.titles.get(d, d)[:40] for d in comp.doc_ids)[:200])
+        return comp
 
     def list_reviews(self) -> list[dict]:
         """Saved literature reviews visible here: [{key, title, created_at}] newest first."""

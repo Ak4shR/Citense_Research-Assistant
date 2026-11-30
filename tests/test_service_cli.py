@@ -256,3 +256,13 @@ def test_env_aliases_for_fallback_keys(monkeypatch, tmp_path):
     monkeypatch.setenv("DATABASE_URL", "postgresql://x")
     s = load_settings(tmp_path / "ws")
     assert (s.groq_api_key, s.gemini_api_key, s.database_url) == ("g1", "m1", "postgresql://x")
+
+
+def test_cli_warm_pregenerates_shared_results(tmp_path, capsys):
+    base = ["--workspace", str(tmp_path / "w"), "--provider", "extractive", "--embedding", "hashing", "--no-rerank"]
+    assert main(base + ["warm"]) == 1 and "empty" in capsys.readouterr().out
+    assert main(base + ["warm", "--samples", "--pairs", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "[8/8] report" in out and "[2/2] comparison" in out and "Done." in out
+    assert main(base + ["warm"]) == 0
+    assert out.count("(cached)") == 0 and capsys.readouterr().out.count("(cached)") == 8

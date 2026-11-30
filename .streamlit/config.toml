@@ -1,14 +1,27 @@
 [server]
 # The file watcher crashes on torch internals when sentence-transformers is loaded; not needed for users.
 fileWatcherType = "none"
-maxUploadSize = 200
+headless = true
+# Uploads above 25 MB are rejected by the app in public mode; this is the hard server-side cap.
+maxUploadSize = 50
+maxMessageSize = 100
+enableXsrfProtection = true
+enableCORS = true
 
 [browser]
 gatherUsageStats = false
 
+[runner]
+fastReruns = true
+
+[logger]
+level = "info"
+
 [client]
 # Citense draws its own grouped sidebar navigation (app/ui.py).
 showSidebarNavigation = false
+# Visitors see a short error type, never a stack trace with server paths.
+showErrorDetails = "type"
 toolbarMode = "minimal"
 
 [theme]

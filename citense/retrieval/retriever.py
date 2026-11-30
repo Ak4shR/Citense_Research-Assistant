@@ -70,7 +70,6 @@ class HybridRetriever:
         missing = self.db.chunks_missing_embeddings(self.embedder.name)
         if not missing:
             return 0
-        self.docs = {d.doc_id: d for d in self.db.list_documents()}
         for start in range(0, len(missing), batch_size):
             batch = missing[start:start + batch_size]
             vecs = self.embedder.embed_documents([self._index_text(c) for c in batch])
@@ -96,15 +95,62 @@ class HybridRetriever:
         for cid, row in zip(ids, mat):
             if cid in by_id:
                 vecs[by_id[cid]] = row
-        self.vindex = VectorIndex(self.embedder.dim)
-        self.vindex.build([c.chunk_id for c in self.chunks], vecs)
-        self.bm25.build([self._index_text(c) for c in self.chunks])
-        rows: dict[str, list[int]] = {}
-        for i, c in enumerate(self.chunks):
-            rows.setdefault(c.doc_id, []).append(i)
-        self._doc_rows = {d: np.asarray(r) for d, r in rows.items()}
+        self._install(self.chunks, vecs)
         log.info("Indexed %d chunks from %d docs in %.0f ms", len(self.chunks), len(self.docs),
                  (time.perf_counter() - t0) * 1000)
+
+    def _install(self, chunks: list, vecs: np.ndarray) -> None:
+        self.chunks = chunks
+        self._vecs = vecs
+        self.vindex = VectorIndex(self.embedder.dim)
+        self.vindex.build([c.chunk_id for c in chunks], vecs)
+        self.bm25.build([self._index_text(c) for c in chunks])
+        rows: dict[str, list[int]] = {}
+        for i, c in enumerate(chunks):
+            rows.setdefault(c.doc_id, []).append(i)
+        self._doc_rows = {d: np.asarray(r) for d, r in rows.items()}
+
+    def sync(self, progress=None) -> dict:
+        """Incremental update after papers were added or removed: only the changed papers' chunks and vectors are
+        read from the database (a full :meth:`refresh` reloads every vector - slow with a remote database).
+        New chunks are embedded *before* the index lock is taken, so other visitors keep searching meanwhile."""
+        self.embed_missing(progress=progress)
+        with self._lock:
+            if getattr(self, "_vecs", None) is None:
+                self._refresh(progress)
+                return {"added": len(self.docs), "removed": 0, "full": True}
+            db_docs = {d.doc_id: d for d in self.db.list_documents()}
+            indexed = {c.doc_id for c in self.chunks}
+            gone = indexed - set(db_docs)
+            candidates = sorted(set(db_docs) - indexed)
+            self.docs = db_docs  # also picks up edited titles, years and tags
+            add, extra_rows = [], []
+            if candidates:
+                cand_chunks = self.db.list_chunks(doc_ids=candidates)
+                ids, mat = self.db.load_embeddings(self.embedder.name, doc_ids=candidates)
+                pos = {cid: i for i, cid in enumerate(ids)}
+                by_doc: dict[str, list] = {}
+                for c in cand_chunks:
+                    by_doc.setdefault(c.doc_id, []).append(c)
+                for doc_chunks in by_doc.values():
+                    # a paper joins the index only once all of its passages and vectors are stored; one that is
+                    # still being written by another visitor's upload is picked up by that upload's own sync
+                    if doc_chunks and all(c.chunk_id in pos for c in doc_chunks):
+                        add.extend(doc_chunks)
+                        extra_rows.extend(mat[pos[c.chunk_id]] for c in doc_chunks)
+            if not gone and not add:
+                return {"added": 0, "removed": 0, "full": False}
+            keep = [i for i, c in enumerate(self.chunks) if c.doc_id not in gone]
+            chunks = [self.chunks[i] for i in keep] + add
+            parts = []
+            if keep:
+                parts.append(self._vecs[keep])
+            if extra_rows:
+                parts.append(np.vstack(extra_rows).astype(np.float32))
+            vecs = np.vstack(parts) if parts else np.zeros((0, self.embedder.dim), dtype=np.float32)
+            new = {c.doc_id for c in add}
+            self._install(chunks, vecs)
+            return {"added": len(new), "removed": len(gone), "full": False}
 
     def _mask(self, doc_ids: Optional[Iterable[str]], year_range: Optional[tuple[int, int]]) -> Optional[np.ndarray]:
         if not doc_ids and not year_range:

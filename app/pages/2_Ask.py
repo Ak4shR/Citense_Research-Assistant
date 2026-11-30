@@ -80,8 +80,9 @@ if question:
                   use_hyde=use_rw and s.use_hyde)
     if selected and len(selected) <= 3:
         kwargs["min_rerank_score"] = 0.0  # you chose these papers: answer from them instead of refusing early
-    with st.chat_message("assistant", avatar="assistant"):
-        final: GroundedAnswer | None = None
+    from citense.limits import LimitError
+
+    def _answer(stream: bool, kwargs: dict):
         if stream:
             holder: dict = {}
 
@@ -97,10 +98,17 @@ if question:
                 st.caption("Searching your papers…")
                 st.write_stream(tokens())
             placeholder.empty()
-            final = holder.get("answer")
-        else:
-            with st.spinner("Searching your papers and checking the answer…"):
-                final = app.ask(question, **kwargs)
+            return holder.get("answer")
+        with st.spinner("Searching your papers and checking the answer…"):
+            return app.ask(question, **kwargs)
+
+    with st.chat_message("assistant", avatar="assistant"):
+        final: GroundedAnswer | None = None
+        try:
+            final = _answer(stream, kwargs)
+        except LimitError as e:
+            st.warning(str(e))
+            final = None
         if final is not None:
             qa_id = None
             if final.status != "error":

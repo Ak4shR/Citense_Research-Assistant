@@ -21,7 +21,8 @@ if public_mode():
     st.caption(f"Papers you add are private to you and kept {_ttl_text(app)}. Up to {MAX_UPLOADS} papers, "
                f"{MAX_MB} MB each.")
 
-tab_up, tab_arxiv, tab_text, tab_manage = st.tabs(["Upload PDFs", "Import from arXiv", "Paste Text", "Your Papers"])
+tab_up, tab_link, tab_arxiv, tab_text, tab_manage = st.tabs(
+    ["Upload PDFs", "Add by Link", "Search arXiv", "Paste Text", "Your Papers"])
 
 # ------------------------------------------------------------------ upload
 with tab_up:
@@ -56,6 +57,43 @@ with tab_up:
             st.error(f)
 
 # ------------------------------------------------------------------ arXiv
+with tab_link:
+    st.markdown("Paste one or more arXiv links or ids. Abstract pages, PDF links, `arXiv:` ids and arXiv DOIs all "
+                "work, separated by spaces, commas or new lines.")
+    links = st.text_area("arXiv Links or IDs", height=110, key="arxiv_links",
+                         placeholder="https://arxiv.org/abs/1706.03762\nhttps://arxiv.org/pdf/2005.11401\narXiv:2310.11511")
+    from citense.ingest.arxiv_client import parse_arxiv_refs
+
+    refs = parse_arxiv_refs(links or "")
+    if links and not refs:
+        st.caption("No arXiv ids found. Example: https://arxiv.org/abs/1706.03762 or 1706.03762.")
+    elif refs:
+        st.caption(f"Found {len(refs)} paper{'s' * (len(refs) != 1)}: " + ", ".join(refs[:10]) +
+                   (" (first 10 will be added)" if len(refs) > 10 else ""))
+    if st.button("Add Papers", type="primary", disabled=not refs, key="add_links"):
+        if room_left() < min(len(refs), 10):
+            st.error(f"That would exceed the library limit of {MAX_UPLOADS} papers. Delete a paper or add fewer.")
+        else:
+            bar = st.progress(0.0, text="Contacting arXiv…")
+            try:
+                rows = app.import_arxiv_links(links, limit=10,
+                                              progress=lambda label, f: bar.progress(min(max(f, 0.0), 1.0), text=label))
+            except Exception as e:  # rate limit or network
+                rows = []
+                st.warning(str(e))
+            bar.empty()
+            labels_ = {"added": "Added", "exists": "Already in library", "not_found": "Not found", "failed": "Failed"}
+            for r in rows:
+                line = f"**{labels_[r['status']]}** · arXiv:{r['ref']}" + (f" · {r['title']}" if r["title"] else "")
+                if r["error"] and r["status"] in ("failed", "not_found"):
+                    st.error(f"{line} · {r['error']}")
+                elif r["status"] == "added":
+                    st.success(line)
+                else:
+                    st.info(line)
+            if any(r["status"] == "added" for r in rows):
+                st.page_link("pages/8_Paper_report.py", label="Open a Paper Report", icon=":material/summarize:")
+
 with tab_arxiv:
     st.markdown("Search arXiv and import papers directly (PDFs are downloaded and indexed).")
     c1, c2 = st.columns([4, 1])
@@ -90,7 +128,7 @@ with tab_arxiv:
                     st.write(("Added: " if new else "Already in library: ") + doc.title)
                 except Exception as e:
                     st.error(f"{p.arxiv_id}: {e}")
-            app.retriever.refresh()
+            app.retriever.sync()
             bar.empty()
 
 # ------------------------------------------------------------------ paste text

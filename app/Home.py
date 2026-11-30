@@ -5,7 +5,7 @@ import html
 
 import streamlit as st
 
-from ui import _logo_svg, card, empty_state, get_app, kpis, page, public_mode, section
+from ui import _logo_svg, card, empty_state, get_app, kpis, page, public_mode, section, stretch
 
 page("Overview", "📚", header=False)
 app = get_app()
@@ -41,6 +41,32 @@ if not getattr(app, "ai_connected", True):
     if not public_mode():
         msg += " Run `citense configure` once in a terminal, then restart, for fully written reports."
     st.info(msg)
+
+with st.form("quick_add", clear_on_submit=True, border=False):
+    try:
+        c1, c2 = st.columns([5, 1], vertical_alignment="bottom")
+    except TypeError:  # older Streamlit
+        c1, c2 = st.columns([5, 1])
+    link = c1.text_input("Add a Paper from arXiv", placeholder="Paste an arXiv link or id, e.g. "
+                         "https://arxiv.org/abs/1706.03762", key="quick_link")
+    quick = c2.form_submit_button("Add Paper", type="primary", **stretch(st.button))
+if quick and link:
+    from citense.ingest.arxiv_client import parse_arxiv_refs
+
+    if not parse_arxiv_refs(link):
+        st.warning("That doesn't look like an arXiv link or id. Example: https://arxiv.org/abs/1706.03762")
+    else:
+        with st.spinner("Fetching from arXiv…"):
+            try:
+                rows = app.import_arxiv_links(link, limit=3)
+            except Exception as e:
+                rows = []
+                st.warning(str(e))
+        for r in rows:
+            if r["status"] in ("added", "exists"):
+                st.success(f"{'Added' if r['status'] == 'added' else 'Already in your library'}: {r['title']}")
+            else:
+                st.error(f"arXiv:{r['ref']}: {r['error']}")
 
 stats = app.stats()
 kpis([

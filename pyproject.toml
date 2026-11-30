@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "citense"
-version = "1.0.0"
+version = "1.1.0"
 description = "Citense - citation-grounded RAG and multi-agent literature reviews over academic papers (Llama 3, LangChain, LangGraph, hybrid FAISS/BM25, NLI verification)."
 readme = "README.md"
 requires-python = ">=3.10"
