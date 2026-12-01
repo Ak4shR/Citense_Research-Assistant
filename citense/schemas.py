@@ -304,6 +304,7 @@ class PaperReport(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     report_markdown: str = ""
     created_at: str = Field(default_factory=utcnow)
+    generator: str = ""  # results version + model set that produced it; saved copies from another one are redone
 
     def section(self, title: str) -> Optional[ReviewSection]:
         return next((s for s in self.sections if s.title == title), None)

@@ -126,9 +126,9 @@ if ex and ex.results and plotly_ok():
         higher = bool(sub["higher_is_better"].iloc[0])
         sub = sub.sort_values("value", ascending=not higher)
         fig = px.bar(sub, x="value", y="label", orientation="h", text="value",
-                     color_discrete_sequence=[PALETTE[0]], labels={"value": metric, "label": ""})
+                     color_discrete_sequence=[PALETTE[0]], labels={"value": metric_label(metric), "label": ""})
         fig.update_traces(texttemplate="%{text:.4g}", textposition="outside", marker_line_width=0, cliponaxis=False,
-                          hovertemplate="%{y}<br>" + metric + ": %{x:.4g}<extra></extra>")
+                          hovertemplate="%{y}<br>" + metric_label(metric) + ": %{x:.4g}<extra></extra>")
         fig.update_layout(title=f"{metric_label(metric)} ({'higher' if higher else 'lower'} is better)")
         fig.update_yaxes(categoryorder="array", categoryarray=list(sub["label"])[::-1])
         st.plotly_chart(style_fig(fig, height=max(260, 46 * len(sub) + 90)), **stretch(st.plotly_chart))

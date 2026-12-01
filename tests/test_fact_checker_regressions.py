@@ -90,3 +90,23 @@ def test_miscited_number_is_repaired_but_invented_number_is_not():
 def test_contradiction_is_never_repaired_onto_another_passage():
     rep = check("Reranking hurts answer faithfulness [5].")
     assert not rep.sentences[0].supported and rep.sentences[0].markers == [5]
+
+
+def test_quote_mode_reports_use_the_papers_own_sections(tmp_path):
+    """Regression from the live app: without an AI key, reports said 'Not covered' for Method, Data and Limitations
+    even though the paper has those sections."""
+    from citense.llm.clients import ExtractiveClient
+    from citense.service import Citense
+
+    from .conftest import make_settings
+
+    app = Citense(make_settings(tmp_path / "ws"), llm=ExtractiveClient())
+    app.ingest_samples()
+    covered = 0
+    for d in app.documents():
+        covered += sum(s.status == "verified" for s in app.paper_report(d.doc_id).sections)
+    assert covered >= 48, covered  # of 56 (8 papers x 7 sections); was ~35 before
+    chunking = next(d for d in app.documents() if d.title.startswith("Chunking"))
+    rep = app.cached_report(chunking.doc_id)
+    assert "We test four strategies" in rep.section("Method & architecture").text
+    assert "QASPER contains only NLP papers" in rep.section("Limitations & future work").text

@@ -337,14 +337,25 @@ def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentenc
     """Compose an answer purely from verbatim evidence sentences (no LLM)."""
     if not contexts:
         return INSUFFICIENT
+    # Report/comparison questions end with "(hint, hint, ...)": the paper's own section headings and typical phrasing
+    # for that part ("## 2 Method", "We test four strategies") are better evidence than word overlap with the question.
+    hints = [h.strip().lower() for group in re.findall(r"\(([^)]*)\)", question) for h in group.split(",") if h.strip()]
+    stems = [h if len(h) <= 6 else h[:6] for h in hints]
     scored = []
     for rank, rc in enumerate(contexts, start=1):
-        for s in split_sentences(rc.chunk.text):
+        heading = (rc.chunk.section or "").lower()
+        heading_match = bool(stems) and any(st in heading for st in stems)
+        for pos, s in enumerate(split_sentences(rc.chunk.text)):
             if len(s.split()) < 6 or s.count("|") >= 2:  # skip fragments and table dumps
                 continue
             if _METADATA_LINE.match(s):  # "Authors: ...", "Year: 2024", "Keywords: ..." are not evidence
                 continue
             rel = content_overlap(question, s)
+            if heading_match:
+                rel += 0.4 - 0.03 * min(pos, 5)  # earlier sentences of the matching section say it best
+            low = s.lower()
+            if hints and any(h in low for h in hints):
+                rel += 0.15
             scored.append((rel + 0.05 / rank, rank, s))
     scored.sort(key=lambda x: -x[0])
     picked, seen_ranks = [], set()

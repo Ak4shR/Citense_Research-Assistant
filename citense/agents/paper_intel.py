@@ -53,24 +53,26 @@ log = logging.getLogger(__name__)
 REPORT_OUTLINE: list[tuple[str, str]] = [
     ("Summary", "What does the paper propose and what does it find? (we propose, we present, results show)"),
     ("Research problem", "What problem or research question does the paper address, and why does it matter? "
-                         "(problem, challenge, question, motivation)"),
+                         "(problem, challenge, question, motivation, introduction)"),
     ("Key contributions", "What are the main contributions or novel ideas of the paper? "
-                          "(we propose, we introduce, contribution, novel)"),
+                          "(we propose, we introduce, we present, we show, we compare, we test, contribution, novel)"),
     ("Method & architecture", "What method, model or system architecture does the paper propose, and how does it "
-                              "work? (method, model, architecture, pipeline, approach)"),
+                              "work? (method, model, architecture, pipeline, approach, framework)"),
     ("Data & experimental setup", "Which datasets, baselines, metrics and experimental setup does the paper use? "
-                                  "(dataset, benchmark, baseline, evaluation, metric)"),
+                                  "(dataset, benchmark, baseline, evaluation, metric, experiments, setup, data)"),
     ("Key results", "What are the main quantitative results and findings? "
                     "(results, improves, outperforms, accuracy, achieves)"),
     ("Limitations & future work", "What limitations, open problems or future work does the paper report? "
-                                  "(limitation, however, future work, drawback)"),
+                                  "(limitation, future work, drawback, however)"),
 ]
 
 COMPARE_ASPECTS: list[tuple[str, str]] = [
-    ("Research problem", "What problem or research question does the paper address? (problem, challenge, question)"),
+    ("Research problem", "What problem or research question does the paper address? "
+                         "(problem, challenge, question, introduction)"),
     ("Approach & architecture", "What method, model or architecture does the paper propose? "
-                                "(we propose, method, model, architecture)"),
-    ("Data & setup", "Which datasets, baselines and evaluation metrics are used? (dataset, benchmark, baseline, metric)"),
+                                "(we propose, method, model, architecture, approach)"),
+    ("Data & setup", "Which datasets, baselines and evaluation metrics are used? "
+                     "(dataset, benchmark, baseline, metric, experiments, setup, data)"),
     ("Key results", "What are the main quantitative results reported? (results, improves, outperforms, achieves)"),
     ("Strengths", "What advantages or strengths does the approach show? (advantage, robust, efficient, better)"),
     ("Limitations", "What limitations or weaknesses are reported? (limitation, however, fails, future work)"),

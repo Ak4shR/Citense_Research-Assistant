@@ -439,13 +439,24 @@ class Citense:
         return expiry_from_now(self.settings.upload_ttl_hours) if self.owner else None
 
     # ------------------------------------------------------------------ paper reports & comparisons (agents)
+    RESULTS_VERSION = "2"  # bump when report/comparison logic changes, so saved copies are regenerated
+
+    @property
+    def generator(self) -> str:
+        """Identifies what produced a saved report: results version + AI setup (quote mode vs model chain)."""
+        return f"v{self.RESULTS_VERSION}|{self.llm.name}|{'ai' if self.ai_connected else 'quotes'}"
+
     def cached_report(self, doc_id: str):
+        """The saved report, unless it was made by an older version or a different AI setup (then it is redone,
+        e.g. quote-mode reports are rewritten once an AI key is added)."""
         from .schemas import PaperReport
 
         raw = self.db.get_artifact("report", doc_id)
         if raw:
             try:
-                return PaperReport.model_validate_json(raw)
+                rep = PaperReport.model_validate_json(raw)
+                if rep.generator == self.generator:
+                    return rep
             except ValueError:
                 self.db.delete_artifact("report", doc_id)
         return None
@@ -468,6 +479,7 @@ class Citense:
             with self._gate("job"):
                 report = agents.run(doc_id)
             owner = self.db.document_owner(doc_id) or ""
+            report.generator = self.generator
             self.db.save_artifact("report", doc_id, report.model_dump_json(), owner=owner, title=report.title[:200])
         return report
 
@@ -480,7 +492,7 @@ class Citense:
             return None
         import hashlib
 
-        raw = "|".join(sorted(doc_ids)) + f"|{self.llm.name}|{self.ai_connected}"
+        raw = "|".join(sorted(doc_ids)) + f"|{self.generator}"
         return hashlib.sha1(raw.encode()).hexdigest()[:24]
 
     def compare_papers(self, doc_ids: list[str], progress=None, max_rounds: int = 2, on_event=None,

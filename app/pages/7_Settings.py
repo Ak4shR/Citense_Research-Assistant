@@ -64,6 +64,11 @@ if getattr(app, "ai_connected", not app.llm.is_extractive):
 else:
     st.markdown("**Not connected.** Citense is working in quote mode: answers show the most relevant passages "
                 "from your papers.")
+    problem = getattr(app, "llm_problem", "") or ""
+    if problem:
+        st.caption(problem.replace("Run `citense configure` or add the hosting secrets.", "").strip() +
+                   " Add CITENSE_LLM_ACCOUNT_ID and CITENSE_LLM_API_KEY (or CITENSE_GROQ_API_KEY / "
+                   "CITENSE_GEMINI_API_KEY) to the app's secrets, then reboot the app.")
     if not public_mode():
         st.markdown("To connect the AI Assistant, run this once in a terminal from the project folder, then restart:")
         st.code("citense configure", language="bash")

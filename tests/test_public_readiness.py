@@ -322,3 +322,37 @@ def test_many_simultaneous_uploads_all_become_searchable(app):
     import numpy as np
 
     assert not np.any(np.all(app.retriever._vecs == 0, axis=1)), "no zero vectors in the index"
+
+
+def test_saved_results_are_redone_after_upgrades_or_when_ai_is_connected(app):
+    doc = app.documents()[0].doc_id
+    first = app.paper_report(doc)
+    calls = len(app.llm.calls)
+    assert app.paper_report(doc).created_at == first.created_at and len(app.llm.calls) == calls
+    app.RESULTS_VERSION = "999"  # a newer Citense
+    assert app.cached_report(doc) is None
+    app.paper_report(doc)
+    assert len(app.llm.calls) > calls
+    from citense.llm.clients import ExtractiveClient
+
+    app.llm = ExtractiveClient()  # a different AI setup (e.g. key removed) never reuses AI-written copies
+    assert app.cached_report(doc) is None
+
+
+def test_streamlit_secrets_are_read_forgivingly(ui_env, monkeypatch):
+    import ui
+
+    for k in ("CITENSE_LLM_API_KEY", "CITENSE_LLM_ACCOUNT_ID", "CITENSE_PUBLIC", "CITENSE_DATABASE_URL",
+              "CITENSE_GROQ_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    ui.st.secrets = {"citense_llm_api_key": "  tok  ", "CITENSE_PUBLIC": 1, "empty": "",
+                     "citense": {"CITENSE_LLM_ACCOUNT_ID": '"acc123"', "citense-groq-api-key": "g"},
+                     "CITENSE_DATABASE_URL": "postgresql://u:p@h/db"}
+    found = ui._secrets_to_env()
+    import os
+
+    assert os.environ["CITENSE_LLM_API_KEY"] == "tok" and os.environ["CITENSE_LLM_ACCOUNT_ID"] == "acc123"
+    assert os.environ["CITENSE_PUBLIC"] == "1" and os.environ["CITENSE_GROQ_API_KEY"] == "g"
+    assert "EMPTY" not in found and set(found) >= {"CITENSE_LLM_API_KEY", "CITENSE_DATABASE_URL"}
+    for k in found:
+        os.environ.pop(k, None)

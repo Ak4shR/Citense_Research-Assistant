@@ -455,16 +455,33 @@ def panel(title: str, body_html: str, icon: str = "", cls: str = "") -> None:
     _md(f'<div class="cz-panel {cls}"><h4>{ico}{html.escape(title)}</h4><div class="body">{body_html}</div></div>')
 
 
-def _secrets_to_env() -> None:
-    """On hosts that use Streamlit secrets (e.g. Streamlit Community Cloud), expose them as env variables."""
+def _secrets_to_env() -> list[str]:
+    """On hosts that use Streamlit secrets (e.g. Streamlit Community Cloud), expose them as env variables.
+
+    Forgiving about how they were typed: lower-case names, stray spaces or quotes, and keys placed under a
+    [section] header (e.g. [citense] or [general]) all work. Returns the names that were set (never values)."""
     import os
 
+    def norm(v):
+        return str(v).strip().strip('"').strip("'").strip() if isinstance(v, str) else str(v)
+
+    found: list[str] = []
     try:
-        for k, v in dict(st.secrets).items():
-            if isinstance(v, (str, int, float, bool)) and k.isupper():
-                os.environ.setdefault(k, str(v))
-    except Exception:  # no secrets file configured
-        pass
+        items = dict(st.secrets).items()
+    except Exception:  # no secrets configured
+        return found
+    flat: list[tuple[str, object]] = []
+    for k, v in items:
+        if isinstance(v, (str, int, float, bool)):
+            flat.append((k, v))
+        elif hasattr(v, "items"):
+            flat.extend((k2, v2) for k2, v2 in dict(v).items() if isinstance(v2, (str, int, float, bool)))
+    for k, v in flat:
+        name, value = str(k).strip().upper().replace("-", "_").replace(" ", "_"), norm(v)
+        if value and name and not os.environ.get(name):
+            os.environ[name] = value
+            found.append(name)
+    return found
 
 
 def _flag(name: str) -> bool:
