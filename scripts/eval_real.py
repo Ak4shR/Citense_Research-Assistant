@@ -124,7 +124,7 @@ def download() -> list[Path]:
         if not f.exists():
             for _ in range(3):
                 try:
-                    r = requests.get(f"https://arxiv.org/pdf/{aid}", timeout=90,
+                    r = requests.get(f"https://export.arxiv.org/pdf/{aid}", timeout=90,
                                      headers={"User-Agent": "citense-eval (github actions)"})
                     if r.ok and r.content[:4] == b"%PDF":
                         f.write_bytes(r.content)
