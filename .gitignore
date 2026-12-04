@@ -9,3 +9,7 @@ build/
 dist/
 .DS_Store
 .streamlit/secrets.toml
+
+# evaluation scratch
+eval_papers/
+.citense-eval/

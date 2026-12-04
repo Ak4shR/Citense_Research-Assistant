@@ -1,0 +1,60 @@
+name: Real-paper evaluation
+
+on:
+  push:
+    branches: [eval]
+    paths: [scripts/eval_real.py, .github/workflows/eval-real.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eval-real
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Which keys are configured (names only)
+        env:
+          CF: ${{ secrets.CITENSE_LLM_API_KEY }}
+          GQ: ${{ secrets.CITENSE_GROQ_API_KEY }}
+          GM: ${{ secrets.CITENSE_GEMINI_API_KEY }}
+        run: |
+          echo "cloudflare: $([ -n "$CF" ] && echo yes || echo no)"
+          echo "groq: $([ -n "$GQ" ] && echo yes || echo no)"
+          echo "gemini: $([ -n "$GM" ] && echo yes || echo no)"
+      - name: Evaluate
+        env:
+          CITENSE_LLM_API_KEY: ${{ secrets.CITENSE_LLM_API_KEY }}
+          CITENSE_LLM_ACCOUNT_ID: ${{ secrets.CITENSE_LLM_ACCOUNT_ID }}
+          CITENSE_GROQ_API_KEY: ${{ secrets.CITENSE_GROQ_API_KEY }}
+          CITENSE_GEMINI_API_KEY: ${{ secrets.CITENSE_GEMINI_API_KEY }}
+          N_QUESTIONS: "60"
+          N_ANSWER: "40"
+        run: python scripts/eval_real.py
+      - name: Summary
+        if: always()
+        run: cat eval_results/REPORT.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "citense-eval"
+          git config user.email "citense-eval@users.noreply.github.com"
+          git add eval_results || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Add real-paper evaluation results"
+          git push origin HEAD:eval
