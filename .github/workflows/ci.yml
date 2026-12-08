@@ -17,22 +17,8 @@ jobs:
       - name: Install core + test deps (no model downloads; heavy backends are faked in tests)
         run: |
           python -m pip install --upgrade pip
-          pip install -e . pytest reportlab
+          pip install -e ".[analysis,dev]"
       - name: Run tests
-        run: pytest -q
-  agents:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: pip
-      - name: Install with real LangChain + LangGraph
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[agents]" pytest reportlab
-      - name: Run tests (exercises the real LangGraph backend)
         run: pytest -q
   postgres:
     runs-on: ubuntu-latest
@@ -57,7 +43,7 @@ jobs:
       - name: Install with the cloud database driver
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[cloud]" pytest reportlab
+          pip install -e ".[analysis,cloud,dev]"
       - name: Storage tests against a real Postgres server
         run: pytest -q tests/test_storage.py -rs
       - name: Visitor isolation, expiry and concurrency with the app itself running on Postgres
@@ -75,10 +61,98 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e . reportlab
+          pip install -e ".[analysis,dev]"
       - name: 200 simultaneous visitors for 30 s (fails on any error)
         run: python scripts/loadtest.py --users 200 --duration 30 --json load-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: load-report
           path: load-report.json
+  api:
+    # the web API exactly as Vercel installs it: lean requirements, no local models
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the API's requirements only
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest httpx
+      - name: API and cloud-client tests
+        run: pytest -q tests/test_cloud_api.py tests/test_cloud_clients.py -p no:cacheprovider
+  schema:
+    # row-level security, hybrid search and quotas against a real Postgres with pgvector
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      CITENSE_TEST_PG_DSN: host=localhost port=5432 dbname=postgres user=postgres password=postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Apply the Supabase stand-in and every migration
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stub.sql
+          for f in supabase/migrations/*.sql; do psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"; done
+      - run: pip install "psycopg[binary]" pytest
+      - run: pytest -q supabase/tests
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+          NEXT_PUBLIC_API_URL: https://api.example.com
+  e2e:
+    # the real web app and API in Chrome, over an in-memory Supabase stand-in (scripts/e2e_stack.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pip install -r requirements.txt uvicorn httpx pytest
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npx playwright test
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report

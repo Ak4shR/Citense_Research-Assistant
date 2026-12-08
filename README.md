@@ -32,7 +32,42 @@ hosted publicly: each visitor gets a private, temporary library.
 
 ---
 
+## The web app
+
+Citense also ships as a full web app: a **Next.js** front end and a **FastAPI** back end, both on Vercel, with
+**Supabase** for accounts, storage and search. It reuses the same agents, extraction and fact-checker.
+
+- **Accounts and projects.** Sign in with an email link or try it as a guest. Papers, reports, conversations and
+  reviews are private to your account; Postgres row-level security enforces it on every query.
+- **Paper workspace.** A split view with the report or chat on one side and the PDF on the other. Pressing a
+  citation scrolls the PDF to the page and highlights the sentence that supports the claim.
+- **Add papers your way.** Upload PDFs, paste arXiv links, paste text, or search Semantic Scholar.
+- **Discovery.** Similar papers, citing papers and references for any paper, added to a project in one click.
+- **Compare, review, cite.** Comparison dashboards for 2–6 papers, literature reviews over a project, and BibTeX,
+  APA, MLA, IEEE or RIS export.
+- **Search in the database.** pgvector similarity and full-text ranking are fused (RRF) inside one SQL function,
+  then re-ranked; embeddings and reranking run on Cloudflare Workers AI, so no model runs on the server.
+- **Fact-checking without a local model.** One batched LLM call judges every claim against its passages; the
+  existing guardrails (numbers must appear in the source, citation repair, strict removal) run on top.
+
+```
+browser (Next.js on Vercel) ──Supabase Auth──▶ session token
+   │  reads: projects, papers, reports, conversations (row-level security)
+   │  uploads: PDFs straight to Supabase Storage
+   └─▶ Citense API (FastAPI on Vercel, streams progress as server-sent events)
+          ├─ ingest: parse PDF → chunk → embed (Workers AI) → pgvector
+          ├─ ask / report / compare / review: LangGraph agents + hybrid search RPC + rerank + LLM judge
+          ├─ discovery: Semantic Scholar · arXiv
+          └─ Llama 3.3 70B (Workers AI) → Groq → Gemini fail-over
+```
+
+Setup and deployment: [`docs/WEB_APP.md`](docs/WEB_APP.md). The Streamlit app below still works and is
+unchanged.
+
+---
+
 ## Contents
+- [The web app](#the-web-app)
 - [What it does](#what-it-does)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
@@ -163,7 +198,7 @@ Double-click `setup.bat`, then `run.bat`.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e . --no-deps
+pip install -r app/requirements.txt && pip install -e . --no-deps
 citense configure        # connect the AI service (saved to .env)
 citense samples && streamlit run app/Home.py
 ```
@@ -174,7 +209,10 @@ citense samples && streamlit run app/Home.py
 
 ## Deploy for free
 
-Citense deploys to **Streamlit Community Cloud** straight from this repository (main file `app/Home.py`,
+**Web app:** two Vercel projects from this repository (the API from the root, the front end from `web/`) plus a
+free Supabase project. Steps: [`docs/WEB_APP.md`](docs/WEB_APP.md).
+
+**Streamlit app:** Citense deploys to **Streamlit Community Cloud** straight from this repository (main file `app/Home.py`,
 Python 3.11) with a free **Supabase/Neon Postgres** database. Set `CITENSE_PUBLIC = "1"`, `CITENSE_DATABASE_URL`
 and your AI keys as app secrets. Every visitor then gets a private library that expires after 24 hours, the demo
 library is shared and read-only, and nothing is stored on the host's disk. A `Dockerfile` is included for any
@@ -259,7 +297,15 @@ Reports are saved to `workspace/eval/` and shown on the Evaluate page. The demo 
 bash test.sh          # or: .venv/bin/python -m pytest -q
 ```
 
-**461 tests** cover:
+For the web app:
+
+```bash
+pytest -q tests/test_cloud_api.py tests/test_cloud_clients.py     # API over in-memory Supabase fakes
+CITENSE_TEST_PG_DSN="..." pytest -q supabase/tests                 # row-level security on real Postgres
+cd web && npm test && npx playwright test                          # unit tests, then Chrome end to end
+```
+
+The Python suite covers:
 - the chunker and loaders;
 - BM25, RRF and the retriever;
 - query rewriting and HyDE;
@@ -274,9 +320,17 @@ bash test.sh          # or: .venv/bin/python -m pytest -q
 - agent-activity events and the network view, and the comparison insights;
 - fair use: rate limits, the job queue, caches, single-flight, race-free incremental indexing, simultaneous uploads and the load-test script;
 - arXiv link parsing (abs, pdf, html, DOI, old-style ids) and safe downloads (arXiv hosts only, size cap);
-- the CLI and Streamlit page smoke tests, including public mode.
+- the CLI and Streamlit page smoke tests, including public mode;
+- the web API: uploads only from your own folder, read-only demo, per-person hourly quotas, private papers
+  invisible to others, shared demo reports, comparison similarity and caching, arXiv and Semantic Scholar imports,
+  citation formats, and the LLM judge removing an unsupported claim; the lean API install runs it too;
+- the database: row-level security, hybrid search privacy, quotas, cascades and paper similarity on Postgres.
 
-Heavy models are replaced with deterministic fakes, so the suite runs in seconds without downloads. Tests for the real LangGraph and the NLI model run automatically when those packages are installed. CI runs on Ubuntu, macOS and Windows (Python 3.10 and 3.12), plus a job with real LangChain and LangGraph and a job against a real Postgres 16 server.
+The web app has unit tests (server-sent events, PDF passage matching, citation markers) and Playwright tests that
+drive the real app in Chrome against `scripts/e2e_stack.py`: guest sign-in, a cited answer, a report whose
+citation lights up in the PDF, upload, comparison, discovery on mobile, and axe accessibility checks.
+
+Heavy models are replaced with deterministic fakes, so the suite runs in seconds without downloads. Tests for the real LangGraph and the NLI model run automatically when those packages are installed. CI runs on Ubuntu, macOS and Windows (Python 3.10 and 3.12), plus jobs for the lean API install, the schema on Postgres with pgvector, the web app (lint, types, unit tests, production build) and the end-to-end tests.
 
 ---
 
@@ -320,10 +374,16 @@ citense/
   observability/  JSONL + LangSmith tracing
   service.py      Citense facade used by the UI and CLI
   cli.py          command-line interface
+  cloud/          the web API's services: Supabase client, Workers AI models, hybrid retriever, LLM judge,
+                  Semantic Scholar discovery, citation formats, CloudCitense (per-request facade)
+api/index.py      FastAPI app deployed on Vercel (auth, streaming jobs)
+web/              Next.js web app (Vercel): pages, components, unit tests, Playwright end-to-end tests
+supabase/         SQL migrations (schema, row-level security, hybrid search, quotas) and their tests
 app/              Streamlit app (Overview + 7 pages, assets/ with logo and favicon)
 data/sample/      8 synthetic demo papers (md + pdf) + labelled eval set
 docs/REPORT.md    full technical report: stack, learning resources, build guide
-tests/            pytest suite
+tests/            pytest suite (including the API over in-memory Supabase fakes)
+scripts/e2e_stack.py  local API + Supabase stand-in for end-to-end tests and offline development
 ```
 
 ---
