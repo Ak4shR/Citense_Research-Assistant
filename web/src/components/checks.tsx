@@ -1,0 +1,60 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, CircleAlert, CircleCheck, CircleSlash } from "lucide-react";
+import type { SentenceCheck } from "@/lib/types";
+import { StatusPill, cx } from "./ui";
+
+/** How well an answer is supported: every sentence was checked against the passage it cites. */
+export function AnswerChecks({
+  sentences,
+  faithfulness,
+  removed,
+  status,
+}: {
+  sentences: SentenceCheck[];
+  faithfulness: number;
+  removed: number;
+  status: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const kept = sentences.filter((s) => !s.removed);
+  const supported = kept.filter((s) => s.supported).length;
+  if (status === "insufficient" || status === "error" || !sentences.length) return null;
+  const tone = faithfulness >= 0.8 ? "ok" : faithfulness >= 0.5 ? "warn" : "bad";
+  return (
+    <div className="rounded-[var(--radius-control)] border border-rule bg-sheet">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm">
+        <StatusPill status={tone}>
+          {tone === "ok" ? <CircleCheck className="size-3.5" /> : <CircleAlert className="size-3.5" />}
+          {supported} of {kept.length} sentences supported
+        </StatusPill>
+        {removed > 0 && (
+          <span className="inline-flex items-center gap-1 text-ink-3">
+            <CircleSlash className="size-3.5" /> {removed} unsupported {removed === 1 ? "sentence" : "sentences"} removed
+          </span>
+        )}
+        <ChevronDown className={cx("ml-auto size-4 text-ink-3 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <ul className="space-y-2 border-t border-rule px-3 py-3 text-sm">
+          {sentences.map((s, i) => (
+            <li key={i} className="flex gap-2">
+              {s.removed ? (
+                <CircleSlash className="mt-0.5 size-4 shrink-0 text-bad" aria-label="Removed" />
+              ) : s.supported ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-label="Supported" />
+              ) : (
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-label="Weakly supported" />
+              )}
+              <span className="min-w-0">
+                <span className={cx("font-serif text-[15px]", s.removed && "text-ink-3 line-through")}>{s.sentence}</span>
+                {s.reason && <span className="block text-xs text-ink-3">{s.reason}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
