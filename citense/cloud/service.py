@@ -183,8 +183,9 @@ class CloudRuntime:
         return {"ai": self.ai_connected, "llm": self.llm.name, "embeddings": bool(self.models and self.models.available),
                 "fact_check": "llm-judge" if (self.config.llm_judge and self.ai_connected) else "lexical",
                 "demo_admin": self.admin is not None, "version": RESULTS_VERSION,
-                "problem": self.llm_problem or ("" if self.models else
-                                                "Cloudflare credentials missing: search falls back to keywords.")}
+                "problem": "" if self.ai_connected and self.models else
+                ("Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the API's environment variables: until then "
+                 "answers quote the papers and search uses keywords only.")}
 
 
 class CloudCitense:
