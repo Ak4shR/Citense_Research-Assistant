@@ -1,0 +1,791 @@
+"""The cloud back end of Citense: one shared :class:`CloudRuntime` per process (model clients, settings) and a
+lightweight :class:`CloudCitense` per request, bound to the signed-in person's Supabase token.
+
+Everything the person can read or change is decided by Postgres row-level security, because every query runs with
+their token. The service-role client (optional) is used only for the shared demo library and its cached results.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import re
+import tempfile
+import threading
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Iterator, Optional
+
+from ..agents.paper_intel import PaperComparisonAgents, PaperReportAgents
+from ..agents.review import LiteratureReviewAgents
+from ..config import Settings, llm_config_problem, llm_providers, load_settings
+from ..extraction.extractor import extract_paper
+from ..ingest import arxiv_client
+from ..ingest.chunker import chunk_pages
+from ..ingest.loaders import LoaderError, ParsedDocument, load_pdf, load_text
+from ..llm.clients import ExtractiveClient, LLMClient, OpenAICompatibleClient, RouterClient
+from ..observability.tracing import Tracer
+from ..rag.verification import LexicalNLI
+from ..schemas import Document, GroundedAnswer, PaperComparison, PaperExtraction, PaperReport
+from .cite import format_references
+from .discovery import DiscoveryError, ScholarPaper, SemanticScholar, download_open_pdf, paper_ref
+from .judge import JudgedNLI, JudgedPipeline
+from .models import CloudflareModels, ModelError
+from .retriever import SupabaseRetriever
+from .store import CloudStore, PAPER_COLUMNS, paper_to_document
+from .supabase import Supabase, SupabaseError, vector_literal
+
+log = logging.getLogger(__name__)
+
+RESULTS_VERSION = "cloud-1"
+BUCKET = "papers"
+MAX_PAGES = 120
+MAX_CHUNKS = 900
+EventSink = Optional[Callable[[dict], None]]
+
+
+class ServiceError(RuntimeError):
+    """An error that is safe to show to the person, with an HTTP status."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+@dataclass
+class CloudConfig:
+    supabase_url: str = ""
+    supabase_key: str = ""  # publishable (anon) key
+    service_key: str = ""  # optional service-role key: demo library + shared results
+    cf_account_id: str = ""
+    cf_api_token: str = ""
+    s2_api_key: str = ""
+    allowed_origins: list[str] = field(default_factory=list)
+    llm_judge: bool = True
+    quotas: dict[str, int] = field(default_factory=lambda: {"ask": 60, "job": 12, "ingest": 40})
+
+    @classmethod
+    def from_env(cls) -> "CloudConfig":
+        env = os.environ.get
+        origins = [o.strip().rstrip("/") for o in (env("CITENSE_ALLOWED_ORIGINS") or "").split(",") if o.strip()]
+        quotas = {"ask": int(env("CITENSE_QUOTA_ASK", "60")), "job": int(env("CITENSE_QUOTA_JOB", "12")),
+                  "ingest": int(env("CITENSE_QUOTA_INGEST", "40"))}
+        return cls(
+            supabase_url=env("SUPABASE_URL") or env("NEXT_PUBLIC_SUPABASE_URL") or "",
+            supabase_key=env("SUPABASE_PUBLISHABLE_KEY") or env("SUPABASE_ANON_KEY")
+            or env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") or env("NEXT_PUBLIC_SUPABASE_ANON_KEY") or "",
+            service_key=env("SUPABASE_SERVICE_KEY") or env("SUPABASE_SERVICE_ROLE_KEY") or env("SUPABASE_SECRET_KEY")
+            or "",
+            cf_account_id=env("CLOUDFLARE_ACCOUNT_ID") or "", cf_api_token=env("CLOUDFLARE_API_TOKEN") or "",
+            s2_api_key=env("SEMANTIC_SCHOLAR_API_KEY") or "", allowed_origins=origins,
+            llm_judge=(env("CITENSE_LLM_JUDGE") or "1").lower() not in ("0", "false", "no"), quotas=quotas)
+
+
+def _slim_answer(ans: GroundedAnswer) -> dict:
+    """What the browser needs: the answer, its citations and checks, and the cited passages (for highlighting)."""
+    cited = {c.chunk_id for c in ans.citations}
+    data = ans.model_dump(mode="json", exclude={"contexts", "raw_answer"})
+    data["contexts"] = [{"chunk_id": rc.chunk.chunk_id, "doc_id": rc.chunk.doc_id, "title": rc.title,
+                         "page": rc.chunk.page, "section": rc.chunk.section, "text": rc.chunk.text[:1500],
+                         "score": round(rc.rerank_score if rc.rerank_score is not None else rc.score, 4),
+                         "cited": rc.chunk.chunk_id in cited} for rc in ans.contexts]
+    return data
+
+
+class CloudRuntime:
+    """Process-wide state: settings, the LLM router, hosted embedding/reranking models, Semantic Scholar."""
+
+    def __init__(self, config: Optional[CloudConfig] = None, settings: Optional[Settings] = None,
+                 llm: Optional[LLMClient] = None, models: Optional[CloudflareModels] = None,
+                 scholar: Optional[SemanticScholar] = None, http=None, base: Optional[Supabase] = None,
+                 admin: Optional[Supabase] = None):
+        self.config = config or CloudConfig.from_env()
+        if not self.config.supabase_url or not self.config.supabase_key:
+            raise RuntimeError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be set for the API.")
+        self.settings = settings or load_settings(workspace=os.path.join(tempfile.gettempdir(), "citense"),
+                                                  enable_tracing=False, request_timeout=90)
+        self.tracer = Tracer(self.settings.trace_dir, enabled=False)
+        self.llm_problem = ""
+        self.llm = llm or self._build_llm()
+        if models is not None:
+            self.models: Optional[CloudflareModels] = models
+        elif self.config.cf_account_id and self.config.cf_api_token:
+            self.models = CloudflareModels(self.config.cf_account_id, self.config.cf_api_token)
+        else:
+            self.models = None
+        self.scholar = scholar or SemanticScholar(self.config.s2_api_key)
+        self.base = base or Supabase(self.config.supabase_url, self.config.supabase_key, session=http)
+        if admin is not None:
+            self.admin: Optional[Supabase] = admin
+        else:
+            self.admin = (Supabase(self.config.supabase_url, self.config.service_key, session=http)
+                          if self.config.service_key else None)
+        self._users: dict[str, tuple[float, dict]] = {}
+        self._lock = threading.Lock()
+        self._flights: dict[Any, threading.Lock] = {}
+
+    def _build_llm(self) -> LLMClient:
+        s = self.settings
+        self.llm_problem = llm_config_problem(s)
+        providers = llm_providers(s)
+        if self.llm_problem or not providers:
+            return ExtractiveClient()
+        return RouterClient([(label, OpenAICompatibleClient(model, url, key, s.request_timeout,
+                                                            max_retries=1 if len(providers) > 1 else 3))
+                             for label, model, url, key in providers])
+
+    @property
+    def ai_connected(self) -> bool:
+        return not self.llm.is_extractive
+
+    @property
+    def generator(self) -> str:
+        return f"{RESULTS_VERSION}|{self.llm.name}|{'ai' if self.ai_connected else 'quotes'}"
+
+    def flight(self, key: Any) -> threading.Lock:
+        """One lock per key, so identical expensive jobs in this process run once."""
+        with self._lock:
+            if len(self._flights) > 5000:
+                self._flights.clear()
+            return self._flights.setdefault(key, threading.Lock())
+
+    # ------------------------------------------------------------------ auth
+    def authenticate(self, token: str) -> dict:
+        """Validate a Supabase access token (cached briefly) and return the user."""
+        if not token or len(token) > 8192:
+            raise ServiceError("Please sign in.", 401)
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        now = time.time()
+        with self._lock:
+            hit = self._users.get(digest)
+            if hit and now - hit[0] < 60:
+                return hit[1]
+        try:
+            user = self.base.with_token(token).get_user()
+        except SupabaseError as e:
+            if e.status in (401, 403):
+                raise ServiceError("Your session has expired - please sign in again.", 401) from e
+            raise ServiceError("Authentication is temporarily unavailable.", 503) from e
+        if not user.get("id"):
+            raise ServiceError("Please sign in.", 401)
+        with self._lock:
+            if len(self._users) > 10000:
+                self._users.clear()
+            self._users[digest] = (now, user)
+        return user
+
+    def session(self, token: str, user: dict) -> "CloudCitense":
+        return CloudCitense(self, self.base.with_token(token), str(user["id"]))
+
+    def health(self) -> dict:
+        return {"ai": self.ai_connected, "llm": self.llm.name, "embeddings": bool(self.models and self.models.available),
+                "fact_check": "llm-judge" if (self.config.llm_judge and self.ai_connected) else "lexical",
+                "demo_admin": self.admin is not None, "version": RESULTS_VERSION,
+                "problem": self.llm_problem or ("" if self.models else
+                                                "Cloudflare credentials missing: search falls back to keywords.")}
+
+
+class CloudCitense:
+    """One person's view of Citense for one request."""
+
+    def __init__(self, rt: CloudRuntime, db: Supabase, user_id: Optional[str], admin_mode: bool = False):
+        self.rt = rt
+        self.sb = db
+        self.user_id = user_id
+        self.admin_mode = admin_mode  # demo seeding with the service role
+        self.store = CloudStore(db, rt.admin)
+        self.retriever = SupabaseRetriever(db, rt.models, self.store.documents_for)
+        if rt.config.llm_judge and rt.ai_connected:
+            nli = JudgedNLI(rt.llm)
+        else:
+            nli = LexicalNLI()
+        self.pipeline = JudgedPipeline(self.retriever, rt.llm, rt.settings, rt.tracer, nli=nli)
+        self._corpus: list[str] = []
+        self.embedder = type("CloudEmbedder", (), {"name": rt.models.name if rt.models else "none"})()
+
+    # ---- the interface the agents use -------------------------------------------------------------
+    @property
+    def db(self) -> CloudStore:
+        return self.store
+
+    def documents(self) -> list[Document]:
+        return list(self.store.documents_for(self._corpus).values()) if self._corpus else []
+
+    def extract(self, doc_id: str, use_llm: bool = True) -> PaperExtraction:
+        doc = self.store.get_document(doc_id)
+        if doc is None:
+            raise KeyError(doc_id)
+        ex = extract_paper(self.rt.llm if use_llm and self.rt.ai_connected else None, doc_id, doc.title,
+                           self.store.list_chunks(doc_id), self.store.get_full_text(doc_id), doc.year)
+        self.store.save_extraction(ex)
+        return ex
+
+    # ---- helpers ------------------------------------------------------------------------------------
+    def quota(self, kind: str) -> None:
+        if self.admin_mode:
+            return
+        limit = self.rt.config.quotas.get(kind, 0)
+        if limit <= 0:
+            return
+        try:
+            ok = self.sb.rpc("consume_quota", {"p_kind": kind, "p_limit": limit, "p_window_seconds": 3600})
+        except SupabaseError as e:
+            log.warning("Quota check failed (allowing): %s", e)
+            return
+        if ok is False:
+            what = {"ask": "questions", "job": "reports, comparisons and reviews", "ingest": "paper imports"}[kind]
+            raise ServiceError(f"You've reached the hourly limit for {what} ({limit}/hour). Please try again later.",
+                               429)
+
+    def require_paper(self, paper_id: str) -> dict:
+        try:
+            uuid.UUID(str(paper_id))
+        except ValueError:
+            raise ServiceError("Unknown paper.", 404)
+        row = self.store.paper(str(paper_id))
+        if row is None:
+            raise ServiceError("Unknown paper.", 404)
+        return row
+
+    def require_papers(self, paper_ids: list[str], ready: bool = True) -> dict[str, dict]:
+        ids = list(dict.fromkeys(str(p) for p in paper_ids or []))
+        for p in ids:
+            try:
+                uuid.UUID(p)
+            except ValueError:
+                raise ServiceError("Unknown paper.", 404)
+        rows = self.store.papers(ids)
+        missing = [p for p in ids if p not in rows]
+        if missing:
+            raise ServiceError("Some selected papers no longer exist.", 404)
+        if ready:
+            not_ready = [rows[p]["title"] for p in ids if rows[p].get("status") != "ready"]
+            if not_ready:
+                raise ServiceError(f"Still processing: {', '.join(not_ready[:3])}", 409)
+        return rows
+
+    def project_paper_ids(self, project_id: str) -> list[str]:
+        rows = self.sb.select("papers", "id", [("project_id", "eq", project_id), ("status", "eq", "ready")],
+                              order="created_at.desc", limit=500)
+        return [str(r["id"]) for r in rows]
+
+    def require_project(self, project_id: str, writable: bool = True) -> dict:
+        try:
+            uuid.UUID(str(project_id))
+        except ValueError:
+            raise ServiceError("Unknown project.", 404)
+        row = self.sb.select_one("projects", "id,owner,name,is_public", [("id", "eq", project_id)])
+        if row is None:
+            raise ServiceError("Unknown project.", 404)
+        if writable and not self.admin_mode and str(row.get("owner")) != self.user_id:
+            raise ServiceError("The demo library is read-only - add papers to one of your own projects.", 403)
+        return row
+
+    # ==================================================================== ingestion
+    def _db_for_write(self) -> Supabase:
+        return self.rt.admin if self.admin_mode and self.rt.admin is not None else self.sb
+
+    def _owner(self) -> Optional[str]:
+        return None if self.admin_mode else self.user_id
+
+    def _insert_paper(self, project_id: str, meta: dict) -> dict:
+        row = {"project_id": project_id, "status": "processing", **meta}
+        if self.admin_mode:
+            row.update(owner=None, is_public=True)
+        try:
+            return self._db_for_write().insert("papers", row)[0]
+        except SupabaseError as e:
+            if e.code == "23505":
+                raise ServiceError("This paper is already in the project.", 409) from e
+            raise
+
+    def _index(self, paper: dict, parsed: ParsedDocument, progress: EventSink = None) -> dict:
+        """Chunk, embed and store a parsed paper; mark it ready (or failed, with a reason)."""
+        db = self._db_for_write()
+        pid = str(paper["id"])
+        try:
+            pages = parsed.pages[:MAX_PAGES]
+            chunks = chunk_pages(pid, pages, self.rt.settings.chunk_size, self.rt.settings.chunk_overlap,
+                                 self.rt.settings.drop_references)[:MAX_CHUNKS]
+            if not chunks:
+                raise LoaderError("No readable text found in this file (is it a scanned image?).")
+            vectors: list = [None] * len(chunks)
+            if self.rt.models is not None and self.rt.models.available:
+                if progress:
+                    progress({"stage": "embedding", "chunks": len(chunks)})
+                try:
+                    vectors = list(self.rt.models.embed([f"{c.section}\n{c.text}".strip() for c in chunks]))
+                except ModelError as e:
+                    log.warning("Embedding failed for %s (keyword search only): %s", pid, e)
+            rows = [{"id": f"{pid}:{c.index}", "paper_id": pid, "owner": self._owner(), "idx": c.index,
+                     "page": c.page, "section": c.section[:200], "text": c.text,
+                     "embedding": vector_literal(v) if v is not None else None} for c, v in zip(chunks, vectors)]
+            if progress:
+                progress({"stage": "saving", "chunks": len(rows)})
+            for i in range(0, len(rows), 60):
+                db.insert("chunks", rows[i:i + 60], upsert=True, on_conflict="id", returning=False)
+            updated = db.update("papers", {"status": "ready", "pages": pages, "n_pages": len(parsed.pages),
+                                           "n_chunks": len(rows), "error": None}, [("id", "eq", pid)])
+            row = updated[0] if updated else {**paper, "status": "ready"}
+            self.store.remember(row)
+            return row
+        except Exception as e:
+            msg = str(e) if isinstance(e, (LoaderError, ServiceError)) else f"Processing failed ({type(e).__name__})."
+            if not isinstance(e, (LoaderError, ServiceError)):
+                log.exception("Indexing failed for %s", pid)
+            try:
+                db.update("papers", {"status": "failed", "error": msg[:300]}, [("id", "eq", pid)], returning=False)
+            except SupabaseError:
+                pass
+            raise ServiceError(msg, 422) from e
+
+    def ingest_upload(self, project_id: str, pdf_path: str, filename: str = "", progress: EventSink = None) -> dict:
+        """Index a PDF the browser already uploaded to storage at ``<user id>/<file>.pdf``."""
+        self.require_project(project_id)
+        if not self.admin_mode and (not pdf_path.startswith(f"{self.user_id}/") or ".." in pdf_path):
+            raise ServiceError("That file isn't in your upload folder.", 403)
+        self.quota("ingest")
+        try:
+            data = self._db_for_write().download(BUCKET, pdf_path)
+        except SupabaseError as e:
+            raise ServiceError("The uploaded file could not be read - please upload it again.", 404) from e
+        if not data.lstrip()[:5].startswith(b"%PDF"):
+            raise ServiceError("This file isn't a PDF.", 415)
+        try:
+            parsed = load_pdf(data, name=filename or pdf_path.rsplit("/", 1)[-1])
+        except LoaderError as e:
+            raise ServiceError(str(e), 422) from e
+        except Exception as e:
+            raise ServiceError("This PDF could not be read (it may be encrypted or damaged).", 422) from e
+        paper = self._insert_paper(project_id, {
+            "title": (parsed.title or filename or "Untitled paper")[:500], "authors": parsed.authors[:50],
+            "year": parsed.year if parsed.year and 1600 <= parsed.year <= 2200 else None,
+            "abstract": (parsed.abstract or "")[:5000] or None, "source": "upload", "pdf_path": pdf_path})
+        return self._index(paper, parsed, progress)
+
+    def ingest_text(self, project_id: str, text: str, title: str = "", progress: EventSink = None) -> dict:
+        self.require_project(project_id)
+        if len(text.split()) < 30:
+            raise ServiceError("Paste at least a few paragraphs of text.", 422)
+        self.quota("ingest")
+        parsed = load_text(text[:400_000], title=title or None)
+        paper = self._insert_paper(project_id, {"title": (title or parsed.title or "Pasted text")[:500],
+                                                "source": "text", "abstract": (parsed.abstract or "")[:5000] or None})
+        return self._index(paper, parsed, progress)
+
+    def _store_pdf(self, paper_id: str, data: bytes) -> Optional[str]:
+        path = f"{'public' if self.admin_mode else self.user_id}/{paper_id}.pdf"
+        try:
+            self._db_for_write().upload(BUCKET, path, data)
+            return path
+        except SupabaseError as e:
+            log.warning("Could not store the PDF for %s: %s", paper_id, e)
+            return None
+
+    def _ingest_pdf_bytes(self, project_id: str, data: bytes, meta: dict, progress: EventSink = None) -> dict:
+        try:
+            parsed = load_pdf(data, name=meta.get("title", "paper"))
+        except Exception as e:
+            raise ServiceError("The paper's PDF could not be read.", 422) from e
+        meta.setdefault("abstract", (parsed.abstract or "")[:5000] or None)
+        paper = self._insert_paper(project_id, meta)
+        path = self._store_pdf(str(paper["id"]), data)
+        if path:
+            paper = {**paper, "pdf_path": path}
+            self._db_for_write().update("papers", {"pdf_path": path}, [("id", "eq", str(paper["id"]))], returning=False)
+        return self._index(paper, parsed, progress)
+
+    def _existing(self, project_id: str, column: str, value: str) -> Optional[dict]:
+        return self.sb.select_one("papers", PAPER_COLUMNS, [("project_id", "eq", project_id), (column, "eq", value)])
+
+    def import_arxiv(self, project_id: str, text: str, limit: int = 8, progress: EventSink = None) -> list[dict]:
+        """Add papers from pasted arXiv links / ids. One row per reference: {ref, status, title, paper}."""
+        self.require_project(project_id)
+        refs = arxiv_client.parse_arxiv_refs(text)[:limit]
+        if not refs:
+            raise ServiceError("No arXiv links or ids found. Paste e.g. https://arxiv.org/abs/1706.03762", 422)
+        try:
+            found = {re.sub(r"v\d+$", "", p.arxiv_id): p for p in arxiv_client.fetch_by_ids(refs)}
+        except Exception as e:
+            raise ServiceError(f"arXiv could not be reached ({type(e).__name__}). Please try again.", 503) from e
+        rows = []
+        for i, ref in enumerate(refs):
+            if progress:
+                progress({"stage": "importing", "ref": ref, "index": i, "total": len(refs)})
+            paper = found.get(re.sub(r"v\d+$", "", ref))
+            if paper is None:
+                rows.append({"ref": ref, "status": "not_found", "title": "", "error": "No arXiv paper with this id"})
+                continue
+            base_id = re.sub(r"v\d+$", "", paper.arxiv_id)
+            existing = self._existing(project_id, "arxiv_id", base_id)
+            if existing:
+                rows.append({"ref": ref, "status": "exists", "title": existing["title"], "paper": existing})
+                continue
+            try:
+                self.quota("ingest")
+                data = arxiv_client.download_pdf(paper)
+                row = self._ingest_pdf_bytes(project_id, data, {
+                    "title": " ".join(paper.title.split())[:500], "authors": paper.authors[:50], "year": paper.year,
+                    "abstract": " ".join(paper.summary.split())[:5000], "source": "arxiv", "arxiv_id": base_id,
+                    "url": paper.abs_url}, progress)
+                rows.append({"ref": ref, "status": "added", "title": row["title"], "paper": row})
+            except ServiceError as e:
+                if e.status == 429:
+                    raise
+                rows.append({"ref": ref, "status": "failed", "title": paper.title, "error": str(e)})
+            except Exception as e:
+                log.exception("arXiv import failed for %s", ref)
+                rows.append({"ref": ref, "status": "failed", "title": paper.title,
+                             "error": f"Download failed ({type(e).__name__})"})
+        return rows
+
+    def import_scholar(self, project_id: str, s2_id: str, progress: EventSink = None) -> dict:
+        """Add a paper found through discovery: its arXiv PDF, else its open-access PDF, else its abstract."""
+        self.require_project(project_id)
+        try:
+            sp = self.rt.scholar.paper(s2_id)
+        except DiscoveryError as e:
+            raise ServiceError(str(e), e.status) from e
+        if sp.arxiv_id:
+            rows = self.import_arxiv(project_id, sp.arxiv_id, limit=1, progress=progress)
+            row = rows[0]
+            if row["status"] in ("added", "exists"):
+                return {"status": row["status"], "paper": row["paper"]}
+            if not sp.pdf_url and not sp.abstract:
+                raise ServiceError(row.get("error") or "This paper could not be imported.", 502)
+        existing = self._existing(project_id, "s2_id", sp.s2_id)
+        if existing:
+            return {"status": "exists", "paper": existing}
+        self.quota("ingest")
+        meta = {"title": sp.title[:500], "authors": sp.authors[:50], "year": sp.year, "venue": sp.venue or None,
+                "abstract": (sp.abstract or sp.tldr or "")[:5000] or None, "source": "semantic_scholar",
+                "s2_id": sp.s2_id, "doi": sp.doi, "url": sp.url}
+        if sp.pdf_url:
+            try:
+                data = download_open_pdf(sp.pdf_url)
+                return {"status": "added", "paper": self._ingest_pdf_bytes(project_id, data, meta, progress)}
+            except (DiscoveryError, ServiceError) as e:
+                log.info("Open-access PDF unavailable for %s (%s); using the abstract", sp.s2_id, e)
+        if not sp.abstract and not sp.tldr:
+            raise ServiceError("No full text or abstract is openly available for this paper.", 422)
+        text = f"{sp.title}\n\nAbstract\n{sp.abstract or sp.tldr}"
+        paper = self._insert_paper(project_id, meta)
+        row = self._index(paper, ParsedDocument(title=sp.title, pages=[text], authors=sp.authors, year=sp.year,
+                                                abstract=sp.abstract), progress)
+        return {"status": "added", "paper": row, "note": "Only the abstract is openly available for this paper."}
+
+    def delete_paper(self, paper_id: str) -> None:
+        row = self.require_paper(paper_id)
+        if row.get("is_public") or str(row.get("owner")) != self.user_id:
+            raise ServiceError("Demo papers can't be deleted.", 403)
+        if row.get("pdf_path"):
+            try:
+                self.sb.remove(BUCKET, [row["pdf_path"]])
+            except SupabaseError as e:
+                log.warning("Could not remove %s: %s", row["pdf_path"], e)
+        self.sb.delete("papers", [("id", "eq", paper_id)])
+
+    # ==================================================================== questions
+    def _history(self, conversation_id: str, turns: int = 3) -> list[tuple[str, str]]:
+        rows = self.sb.select("messages", "role,content", [("conversation_id", "eq", conversation_id)],
+                              order="created_at.desc", limit=turns * 2)
+        rows.reverse()
+        out, q = [], None
+        for r in rows:
+            if r["role"] == "user":
+                q = r["content"]
+            elif q is not None:
+                out.append((q, r["content"]))
+                q = None
+        return out
+
+    def ask_stream(self, question: str, project_id: Optional[str] = None, paper_ids: Optional[list[str]] = None,
+                   conversation_id: Optional[str] = None, **overrides) -> Iterator[dict]:
+        """Yields events: meta (conversation id), status, token (answer text), answer (final, checked), error."""
+        question = " ".join((question or "").split())
+        if len(question) < 3:
+            raise ServiceError("Please ask a longer question.", 422)
+        if len(question) > 1000:
+            raise ServiceError("Please keep questions under 1000 characters.", 422)
+        if paper_ids:
+            self.require_papers(paper_ids)
+            scope = list(dict.fromkeys(str(p) for p in paper_ids))
+            if not project_id:
+                project_id = str(self.store.paper(scope[0])["project_id"])
+        elif project_id:
+            self.require_project(project_id, writable=False)
+            scope = self.project_paper_ids(project_id)
+        else:
+            raise ServiceError("Choose a project or papers to ask about.", 422)
+        if not scope:
+            raise ServiceError("This project has no papers ready yet - add one first.", 409)
+        self.quota("ask")
+        history: list[tuple[str, str]] = []
+        if conversation_id:
+            conv = self.sb.select_one("conversations", "id", [("id", "eq", conversation_id)])
+            if conv is None:
+                raise ServiceError("Unknown conversation.", 404)
+            history = self._history(conversation_id)
+        else:
+            conv = self.sb.insert("conversations", {
+                "project_id": project_id, "paper_id": scope[0] if len(scope) == 1 and paper_ids else None,
+                "title": question[:120]})[0]
+            conversation_id = str(conv["id"])
+        yield {"event": "meta", "data": {"conversation_id": conversation_id, "papers": len(scope)}}
+        self.sb.insert("messages", {"conversation_id": conversation_id, "role": "user", "content": question},
+                       returning=False)
+        yield {"event": "status", "data": {"stage": "searching"}}
+        final: Optional[GroundedAnswer] = None
+        started = False
+        for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history, **overrides):
+            if isinstance(item, GroundedAnswer):
+                final = item
+            else:
+                if not started:
+                    started = True
+                    yield {"event": "status", "data": {"stage": "writing"}}
+                yield {"event": "token", "data": item}
+        if final is None:  # pragma: no cover - the pipeline always ends with an answer
+            raise ServiceError("No answer was produced.", 500)
+        if final.status != "error":
+            yield {"event": "status", "data": {"stage": "checked"}}
+        slim = _slim_answer(final)
+        try:
+            self.sb.insert("messages", {"conversation_id": conversation_id, "role": "assistant",
+                                        "content": final.answer, "answer": slim}, returning=False)
+            self.sb.update("conversations", {"updated_at": datetime.now(timezone.utc).isoformat()},
+                           [("id", "eq", conversation_id)], returning=False)
+        except SupabaseError as e:
+            log.warning("Could not save the answer: %s", e)
+        yield {"event": "answer", "data": slim}
+
+    # ==================================================================== agents
+    def _corpus_for(self, row: dict) -> list[str]:
+        rows = self.sb.select("papers", "id", [("project_id", "eq", str(row["project_id"])), ("status", "eq", "ready")],
+                              order="created_at.desc", limit=12)
+        return [str(r["id"]) for r in rows]
+
+    def cached_report(self, paper_id: str) -> Optional[PaperReport]:
+        rows = self.sb.select("reports", "owner,generator,data", [("paper_id", "eq", paper_id)], limit=5)
+        rows.sort(key=lambda r: r.get("owner") is None)  # own copy first, then the shared one
+        for r in rows:
+            if r.get("generator") == self.rt.generator:
+                try:
+                    return PaperReport.model_validate(r["data"])
+                except ValueError:
+                    continue
+        return None
+
+    def paper_report(self, paper_id: str, refresh: bool = False, on_event: EventSink = None,
+                     progress: Optional[Callable[[str, float], None]] = None) -> PaperReport:
+        row = self.require_paper(paper_id)
+        if row.get("status") != "ready":
+            raise ServiceError("This paper is still being processed.", 409)
+        if not refresh and (cached := self.cached_report(paper_id)) is not None:
+            return cached
+        with self.rt.flight(("report", paper_id, self.user_id if not row.get("is_public") else "")):
+            if not refresh and (cached := self.cached_report(paper_id)) is not None:
+                return cached
+            self.quota("job")
+            self._corpus = self._corpus_for(row)
+            agents = PaperReportAgents(self, self.pipeline, max_rounds=2, use_llm_extraction=self.rt.ai_connected,
+                                       progress=progress)
+            agents.on_event = on_event
+            report = agents.run(paper_id)
+            report.generator = self.rt.generator
+            self._save_report(row, report)
+        return report
+
+    def _save_report(self, row: dict, report: PaperReport) -> None:
+        data = report.model_dump(mode="json")
+        pid = str(row["id"])
+        try:
+            if row.get("is_public") and self.rt.admin is not None:
+                self.rt.admin.insert("reports", {"paper_id": pid, "owner": None, "generator": report.generator,
+                                                 "data": data}, upsert=True, on_conflict="paper_id,owner",
+                                     returning=False)
+                if report.keywords:
+                    self.rt.admin.update("papers", {"keywords": report.keywords[:8]}, [("id", "eq", pid)],
+                                         returning=False)
+            else:
+                self.sb.insert("reports", {"paper_id": pid, "owner": self.user_id, "generator": report.generator,
+                                           "data": data}, upsert=True, on_conflict="paper_id,owner", returning=False)
+                if report.keywords and str(row.get("owner")) == self.user_id:
+                    self.sb.update("papers", {"keywords": report.keywords[:8]}, [("id", "eq", pid)], returning=False)
+        except SupabaseError as e:
+            log.warning("Could not save the report for %s: %s", pid, e)
+
+    def _comparison_key(self, ids: list[str]) -> str:
+        return hashlib.sha1(("|".join(sorted(ids)) + "|" + self.rt.generator).encode()).hexdigest()[:24]
+
+    def compare(self, paper_ids: list[str], refresh: bool = False, on_event: EventSink = None,
+                progress: Optional[Callable[[str, float], None]] = None) -> PaperComparison:
+        ids = list(dict.fromkeys(str(p) for p in paper_ids or []))
+        if not 2 <= len(ids) <= 6:
+            raise ServiceError("Select between 2 and 6 papers to compare.", 422)
+        rows = self.require_papers(ids)
+        key = self._comparison_key(ids)
+        shared = all(r.get("is_public") for r in rows.values())
+
+        def cached() -> Optional[PaperComparison]:
+            for r in sorted(self.sb.select("comparisons", "owner,data", [("cache_key", "eq", key)], limit=3),
+                            key=lambda r: r.get("owner") is None):
+                try:
+                    return PaperComparison.model_validate(r["data"])
+                except ValueError:
+                    continue
+            return None
+
+        if not refresh and (hit := cached()) is not None:
+            return hit
+        with self.rt.flight(("compare", key, "" if shared else self.user_id)):
+            if not refresh and (hit := cached()) is not None:
+                return hit
+            self.quota("job")
+            self._corpus = ids
+            agents = CloudComparisonAgents(self, self.pipeline, max_rounds=2, use_llm_extraction=self.rt.ai_connected,
+                                           progress=progress)
+            agents.on_event = on_event
+            comp = agents.run(ids)
+            data = comp.model_dump(mode="json")
+            project = str(next(iter(rows.values()))["project_id"])
+            try:
+                if shared and self.rt.admin is not None:
+                    self.rt.admin.insert("comparisons", {"owner": None, "project_id": project, "paper_ids": ids,
+                                                         "cache_key": key, "data": data}, upsert=True,
+                                         on_conflict="cache_key,owner", returning=False)
+                else:
+                    self.sb.insert("comparisons", {"owner": self.user_id, "project_id": None if shared else project,
+                                                   "paper_ids": ids, "cache_key": key, "data": data}, upsert=True,
+                                   on_conflict="cache_key,owner", returning=False)
+            except SupabaseError as e:
+                log.warning("Could not save the comparison: %s", e)
+        return comp
+
+    def literature_review(self, topic: str, project_id: Optional[str] = None, paper_ids: Optional[list[str]] = None,
+                          max_sections: int = 4, on_event: EventSink = None,
+                          progress: Optional[Callable[[str, float], None]] = None) -> dict:
+        if paper_ids:
+            self.require_papers(paper_ids)
+            scope = list(dict.fromkeys(str(p) for p in paper_ids))
+            project_id = project_id or str(self.store.paper(scope[0])["project_id"])
+        elif project_id:
+            self.require_project(project_id, writable=False)
+            scope = self.project_paper_ids(project_id)
+        else:
+            raise ServiceError("Choose a project or papers for the review.", 422)
+        if len(scope) < 1:
+            raise ServiceError("Add some papers first.", 409)
+        topic = " ".join((topic or "").split())[:300]
+        self.quota("job")
+        agents = LiteratureReviewAgents(self.pipeline, max_sections=max_sections, max_rounds=2, progress=progress)
+        agents.on_event = on_event
+        try:
+            review = agents.run(topic, doc_ids=scope)
+        except ValueError as e:
+            raise ServiceError(str(e), 422) from e
+        data = review.model_dump(mode="json")
+        saved_id = None
+        try:
+            own_project = self.sb.select_one("projects", "id", [("id", "eq", project_id),
+                                                                ("owner", "eq", self.user_id)])
+            saved = self.sb.insert("reviews", {"project_id": project_id if own_project else None, "topic": topic,
+                                               "data": data})
+            saved_id = str(saved[0]["id"]) if saved else None
+        except SupabaseError as e:
+            log.warning("Could not save the review: %s", e)
+        return {"id": saved_id, "review": data}
+
+    # ==================================================================== discovery & citations
+    def _ref(self, row: dict) -> str:
+        ref = paper_ref(row.get("arxiv_id"), row.get("doi"), row.get("s2_id"))
+        if ref:
+            return ref
+        # find it by title, and remember the match for next time
+        hits = self.rt.scholar.search(row.get("title", ""), limit=3)
+        title = re.sub(r"\W+", " ", row.get("title", "").lower()).strip()
+        for h in hits:
+            if re.sub(r"\W+", " ", h.title.lower()).strip() == title:
+                try:
+                    self._db_for_write().update("papers", {"s2_id": h.s2_id}, [("id", "eq", str(row["id"]))],
+                                                returning=False)
+                except SupabaseError:
+                    pass
+                return h.s2_id
+        raise ServiceError("This paper couldn't be matched on Semantic Scholar.", 404)
+
+    def discover(self, paper_id: str, kind: str, limit: int = 12) -> list[dict]:
+        row = self.require_paper(paper_id)
+        try:
+            ref = self._ref(row)
+            if kind == "related":
+                found = self.rt.scholar.recommendations(ref, limit)
+            elif kind == "citations":
+                found = self.rt.scholar.citations(ref, limit)
+            elif kind == "references":
+                found = self.rt.scholar.references(ref, limit)
+            else:
+                raise ServiceError("Unknown discovery type.", 400)
+        except DiscoveryError as e:
+            raise ServiceError(str(e), e.status) from e
+        return [p.to_dict() for p in found]
+
+    def search_scholar(self, query: str, limit: int = 12, year: Optional[str] = None,
+                       open_access: bool = False) -> list[dict]:
+        try:
+            return [p.to_dict() for p in self.rt.scholar.search(query, limit, year, open_access)]
+        except DiscoveryError as e:
+            raise ServiceError(str(e), e.status) from e
+
+    def cite(self, paper_ids: list[str], style: str) -> str:
+        rows = self.require_papers(paper_ids, ready=False)
+        try:
+            return format_references([rows[p] for p in dict.fromkeys(str(x) for x in paper_ids)], style)
+        except ValueError as e:
+            raise ServiceError(str(e), 422) from e
+
+
+class CloudComparisonAgents(PaperComparisonAgents):
+    """Comparison agents whose topic-similarity matrix is computed inside Postgres (mean chunk embeddings)."""
+
+    def _similarity(self, doc_ids: list[str]) -> list[list[float]]:
+        try:
+            rows = self.citense.sb.rpc("paper_similarity", {"paper_ids": doc_ids}) or []
+        except SupabaseError as e:
+            log.info("Similarity unavailable: %s", e)
+            return []
+        sims = {(str(r["a"]), str(r["b"])): float(r["similarity"]) for r in rows}
+        if any((d, d) not in sims for d in doc_ids):
+            return []
+        return [[round(sims.get((a, b), 0.0), 3) for b in doc_ids] for a in doc_ids]
+
+
+# ---------------------------------------------------------------------------- demo library
+DEMO_PROJECT = "Retrieval-augmented generation (demo)"
+DEMO_DESCRIPTION = ("Five landmark papers on retrieval and RAG, ready to explore: open a report, ask a question, "
+                    "or compare them.")
+DEMO_ARXIV = ["1706.03762", "2005.11401", "2004.04906", "2004.12832", "2310.11511"]
+
+
+def seed_demo(rt: CloudRuntime, papers: Optional[list[str]] = None) -> dict:
+    """Create the public demo project from arXiv (idempotent). Needs the service-role key."""
+    if rt.admin is None:
+        raise ServiceError("Demo seeding needs SUPABASE_SERVICE_KEY.", 503)
+    with rt.flight("seed-demo"):
+        project = rt.admin.select_one("projects", "id", [("is_public", "is", True), ("name", "eq", DEMO_PROJECT)])
+        if project is None:
+            project = rt.admin.insert("projects", {"owner": None, "name": DEMO_PROJECT, "description": DEMO_DESCRIPTION,
+                                                   "is_public": True})[0]
+        pid = str(project["id"])
+        wanted = papers or DEMO_ARXIV
+        ready = rt.admin.select("papers", "arxiv_id,title", [("project_id", "eq", pid), ("status", "eq", "ready")])
+        if not papers and {r.get("arxiv_id") for r in ready} >= set(wanted):
+            return {"project_id": pid, "papers": [{"ref": r["arxiv_id"], "status": "exists", "title": r["title"]}
+                                                  for r in ready]}
+        svc = CloudCitense(rt, rt.admin, None, admin_mode=True)
+        # papers that failed half-way are retried
+        rt.admin.delete("papers", [("project_id", "eq", pid), ("status", "neq", "ready")])
+        rows = svc.import_arxiv(pid, " ".join(wanted), limit=10)
+        return {"project_id": pid, "papers": [{k: r.get(k) for k in ("ref", "status", "title", "error")} for r in rows]}

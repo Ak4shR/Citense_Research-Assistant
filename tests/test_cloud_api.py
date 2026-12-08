@@ -1,0 +1,379 @@
+"""End-to-end tests of the web API (FastAPI) over in-memory Supabase, models and Semantic Scholar fakes."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from citense.cloud import service as cloud_service  # noqa: E402
+from citense.cloud.discovery import ScholarPaper  # noqa: E402
+from citense.cloud.service import CloudConfig, CloudRuntime, seed_demo  # noqa: E402
+from citense.ingest.arxiv_client import ArxivPaper  # noqa: E402
+from citense.llm.clients import ExtractiveClient  # noqa: E402
+
+from .cloud_fakes import FakeDB, FakeModels, FakeScholar, FakeSupabase  # noqa: E402
+from .conftest import SAMPLE_PDFS, FakeLLM, make_settings  # noqa: E402
+
+PDFS = sorted(SAMPLE_PDFS.glob("*.pdf"))
+
+
+def sse(resp) -> list[tuple[str, object]]:
+    """Parse a server-sent-events body into (event, data) pairs."""
+    out = []
+    for block in resp.text.split("\n\n"):
+        lines = [x for x in block.splitlines() if x and not x.startswith(":")]
+        if not lines:
+            continue
+        ev = next(x[7:] for x in lines if x.startswith("event: "))
+        data = json.loads(next(x[6:] for x in lines if x.startswith("data: ")))
+        out.append((ev, data))
+    return out
+
+
+def result(resp):
+    events = sse(resp)
+    errors = [d for e, d in events if e == "error"]
+    assert not errors, errors
+    return next(d for e, d in events if e == "result")
+
+
+def error(resp) -> dict:
+    return next(d for e, d in sse(resp) if e == "error")
+
+
+class World:
+    def __init__(self, tmp_path, llm=None, quotas=None, admin=True):
+        self.db = FakeDB()
+        self.models = FakeModels()
+        self.scholar = FakeScholar([
+            ScholarPaper(s2_id="S2-A", title="Sparse retrieval still matters", authors=["Ada Lovelace"], year=2023,
+                         abstract="BM25 sparse retrieval remains a strong baseline for dense retrievers.",
+                         arxiv_id=None, citation_count=10),
+            ScholarPaper(s2_id="S2-B", title="Hybrid retrieval for RAG", authors=["Alan Turing"], year=2024,
+                         abstract="Hybrid retrieval fuses BM25 and dense vectors with reciprocal rank fusion.",
+                         citation_count=3),
+        ])
+        cfg = CloudConfig(supabase_url="https://fake.supabase.co", supabase_key="pk", service_key="sk" if admin else "",
+                          llm_judge=False, quotas=quotas or {"ask": 100, "job": 100, "ingest": 100})
+        settings = make_settings(tmp_path / "ws", strict_mode=True)
+        self.rt = CloudRuntime(cfg, settings=settings, llm=llm or ExtractiveClient(), models=self.models,
+                               scholar=self.scholar, base=FakeSupabase(self.db),
+                               admin=FakeSupabase(self.db, service=True) if admin else None)
+        cloud_service_api.set_runtime(self.rt)
+        self.client = TestClient(cloud_service_api.app)
+        self.uid, self.token = self.db.add_user()
+        self.me = FakeSupabase(self.db, self.token)
+        self.project = self.me.insert("projects", {"name": "My research"})[0]["id"]
+
+    def h(self, token=None):
+        return {"Authorization": f"Bearer {token or self.token}"}
+
+    def upload(self, pdf, token=None, uid=None, project=None):
+        uid = uid or self.uid
+        path = f"{uid}/{pdf.stem}.pdf"
+        self.db.storage[path] = pdf.read_bytes()
+        r = self.client.post("/v1/papers/upload", headers=self.h(token),
+                             json={"project_id": project or self.project, "pdf_path": path, "filename": pdf.name})
+        return result(r)["paper"]
+
+    def demo(self):
+        admin = FakeSupabase(self.db, service=True)
+        proj = admin.insert("projects", {"owner": None, "name": "Demo", "is_public": True})[0]["id"]
+        svc = cloud_service.CloudCitense(self.rt, admin, None, admin_mode=True)
+        papers = []
+        for pdf in PDFS[:2]:
+            parsed = cloud_service.load_pdf(pdf.read_bytes(), name=pdf.name)
+            paper = svc._insert_paper(proj, {"title": parsed.title, "source": "upload"})
+            papers.append(svc._index(paper, parsed))
+        return proj, papers
+
+
+import api.index as cloud_service_api  # noqa: E402
+
+
+@pytest.fixture
+def world(tmp_path):
+    w = World(tmp_path)
+    yield w
+    cloud_service_api.set_runtime(None)
+
+
+def test_health_is_public_and_reports_setup(world):
+    r = world.client.get("/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] and body["embeddings"] and body["ai"] is False and body["fact_check"] == "lexical"
+
+
+def test_requests_need_a_valid_session(world):
+    assert world.client.post("/v1/ask", json={"question": "hi there", "project_id": world.project}).status_code == 401
+    r = world.client.post("/v1/ask", headers=world.h("tok-nobody"), json={"question": "hello?", "project_id": "x"})
+    assert r.status_code == 401 and "sign in" in r.json()["detail"].lower()
+
+
+def test_upload_is_parsed_chunked_embedded_and_ready(world):
+    paper = world.upload(PDFS[0])
+    assert paper["status"] == "ready" and paper["n_chunks"] > 0 and paper["n_pages"] >= 1
+    chunks = [c for c in world.db.tables["chunks"] if c["paper_id"] == paper["id"]]
+    assert len(chunks) == paper["n_chunks"] and all(c["embedding"] and c["owner"] == world.uid for c in chunks)
+    assert all(c["id"] == f"{paper['id']}:{c['idx']}" for c in chunks)
+
+
+def test_upload_only_from_your_own_folder_and_into_your_own_project(world):
+    other, other_tok = world.db.add_user()
+    world.db.storage[f"{other}/x.pdf"] = PDFS[0].read_bytes()
+    r = world.client.post("/v1/papers/upload", headers=world.h(),
+                          json={"project_id": world.project, "pdf_path": f"{other}/x.pdf"})
+    assert error(r)["status"] == 403
+    demo_project, _ = world.demo()
+    world.db.storage[f"{world.uid}/y.pdf"] = PDFS[0].read_bytes()
+    r = world.client.post("/v1/papers/upload", headers=world.h(),
+                          json={"project_id": demo_project, "pdf_path": f"{world.uid}/y.pdf"})
+    assert error(r)["status"] == 403 and "read-only" in error(r)["message"]
+    # someone else's project is invisible
+    r = world.client.post("/v1/papers/upload", headers=world.h(other_tok),
+                          json={"project_id": world.project, "pdf_path": f"{other}/x.pdf"})
+    assert error(r)["status"] == 404
+
+
+def test_not_a_pdf_is_rejected_clearly(world):
+    world.db.storage[f"{world.uid}/fake.pdf"] = b"hello, not a pdf"
+    r = world.client.post("/v1/papers/upload", headers=world.h(),
+                          json={"project_id": world.project, "pdf_path": f"{world.uid}/fake.pdf"})
+    assert error(r) == {"message": "This file isn't a PDF.", "status": 415}
+
+
+def test_ask_streams_a_cited_answer_and_keeps_the_conversation(world):
+    world.upload(PDFS[0])
+    world.upload(PDFS[1])
+    r = world.client.post("/v1/ask", headers=world.h(), json={"question": "How does hybrid retrieval perform?",
+                                                               "project_id": world.project})
+    events = sse(r)
+    kinds = [e for e, _ in events]
+    assert kinds[0] == "meta" and "token" in kinds and kinds[-2] == "answer" and kinds[-1] == "done"
+    answer = next(d for e, d in events if e == "answer")
+    assert answer["citations"] and answer["contexts"] and all("raw_answer" not in answer for _ in [0])
+    assert any(c["cited"] for c in answer["contexts"])
+    conv = next(d for e, d in events if e == "meta")["conversation_id"]
+    msgs = world.me.select("messages", filters=[("conversation_id", "eq", conv)])
+    assert [m["role"] for m in msgs] == ["user", "assistant"] and msgs[1]["answer"]["citations"]
+    r2 = world.client.post("/v1/ask", headers=world.h(), json={"question": "And what about reranking?",
+                                                                "project_id": world.project, "conversation_id": conv})
+    assert next(d for e, d in sse(r2) if e == "meta")["conversation_id"] == conv
+    assert len(world.me.select("messages", filters=[("conversation_id", "eq", conv)])) == 4
+
+
+def test_ask_scoped_to_selected_papers_only_cites_them(world):
+    a = world.upload(PDFS[0])
+    world.upload(PDFS[1])
+    r = world.client.post("/v1/ask", headers=world.h(), json={"question": "What retrieval methods are compared?",
+                                                               "paper_ids": [a["id"]]})
+    answer = next(d for e, d in sse(r) if e == "answer")
+    assert {c["doc_id"] for c in answer["citations"]} <= {a["id"]}
+
+
+def test_hourly_quota_is_enforced_per_person(tmp_path):
+    w = World(tmp_path, quotas={"ask": 1, "job": 1, "ingest": 5})
+    try:
+        w.upload(PDFS[0])
+        body = {"question": "What is studied here?", "project_id": w.project}
+        assert next(e for e, _ in sse(w.client.post("/v1/ask", headers=w.h(), json=body))) == "meta"
+        err = error(w.client.post("/v1/ask", headers=w.h(), json=body))
+        assert err["status"] == 429 and "hourly limit" in err["message"]
+        other, tok = w.db.add_user()
+        demo, _ = w.demo()
+        ok = sse(w.client.post("/v1/ask", headers=w.h(tok), json={"question": "What is studied here?",
+                                                                    "project_id": demo}))
+        assert ok[0][0] == "meta"  # someone else still has their own allowance
+    finally:
+        cloud_service_api.set_runtime(None)
+
+
+def test_paper_report_streams_agents_and_is_saved(world):
+    paper = world.upload(PDFS[0])
+    r = world.client.post(f"/v1/papers/{paper['id']}/report", headers=world.h(), json={})
+    events = sse(r)
+    agents = {d["node"] for e, d in events if e == "agent"}
+    assert {"planner", "extractor", "retriever", "writer", "fact_checker", "composer"} <= agents
+    assert any(e == "progress" for e, _ in events)
+    rep = next(d for e, d in events if e == "result")
+    assert rep["doc_id"] == paper["id"] and rep["sections"] and rep["generator"] == world.rt.generator
+    saved = world.me.select("reports", filters=[("paper_id", "eq", paper["id"])])
+    assert len(saved) == 1 and saved[0]["owner"] == world.uid
+    assert world.client.get(f"/v1/papers/{paper['id']}/report", headers=world.h()).json()["doc_id"] == paper["id"]
+    n_selects = len(world.db.calls)
+    again = result(world.client.post(f"/v1/papers/{paper['id']}/report", headers=world.h(), json={}))
+    assert again["latency_ms"] == rep["latency_ms"]  # served from the saved copy
+    assert not any(c == ("rpc", "match_chunks") for c in world.db.calls[n_selects:])
+
+
+def test_demo_reports_are_shared_between_people(world):
+    _, (p1, _) = world.demo()
+    rep = result(world.client.post(f"/v1/papers/{p1['id']}/report", headers=world.h(), json={}))
+    shared = [r for r in world.db.tables["reports"] if r["paper_id"] == p1["id"]]
+    assert len(shared) == 1 and shared[0]["owner"] is None
+    _, tok = world.db.add_user()
+    got = world.client.get(f"/v1/papers/{p1['id']}/report", headers=world.h(tok))
+    assert got.status_code == 200 and got.json()["latency_ms"] == rep["latency_ms"]
+
+
+def test_private_papers_are_invisible_to_others(world):
+    paper = world.upload(PDFS[0])
+    assert world.client.get(f"/v1/papers/{paper['id']}/report", headers=world.h()).json() is None  # none written yet
+    _, tok = world.db.add_user()
+    assert world.client.get(f"/v1/papers/{paper['id']}/report", headers=world.h(tok)).status_code == 404
+    assert error(world.client.post("/v1/ask", headers=world.h(tok),
+                                   json={"question": "What is this paper about?", "paper_ids": [paper["id"]]}))[
+        "status"] == 404
+
+
+def test_compare_two_papers_with_similarity_and_cache(world):
+    a, b = world.upload(PDFS[0]), world.upload(PDFS[1])
+    comp = result(world.client.post("/v1/compare", headers=world.h(), json={"paper_ids": [a["id"], b["id"]]}))
+    assert set(comp["doc_ids"]) == {a["id"], b["id"]} and comp["cells"]
+    sim = comp["similarity"]
+    assert len(sim) == 2 and sim[0][0] == pytest.approx(1.0, abs=1e-3) and 0 < sim[0][1] < 1
+    assert len(world.me.select("comparisons")) == 1
+    again = result(world.client.post("/v1/compare", headers=world.h(), json={"paper_ids": [b["id"], a["id"]]}))
+    assert again["latency_ms"] == comp["latency_ms"]
+    r = world.client.post("/v1/compare", headers=world.h(), json={"paper_ids": [a["id"]]})
+    assert r.status_code == 422
+
+
+def test_literature_review_over_a_project(world):
+    world.upload(PDFS[0])
+    world.upload(PDFS[1])
+    out = result(world.client.post("/v1/review", headers=world.h(),
+                                   json={"topic": "hybrid retrieval and reranking", "project_id": world.project}))
+    assert out["id"] and out["review"]["sections"] and out["review"]["report_markdown"]
+    assert world.me.select("reviews")[0]["project_id"] == world.project
+
+
+def test_citation_export(world):
+    paper = world.upload(PDFS[0])
+    world.me.update("papers", {"authors": ["Jane Q. Doe", "John Smith"], "year": 2024, "arxiv_id": "2401.00001"},
+                    [("id", "eq", paper["id"])])
+    r = world.client.post("/v1/cite", headers=world.h(), json={"paper_ids": [paper["id"]], "style": "bibtex"})
+    assert r.status_code == 200 and r.text.startswith("@article{doe2024") and "eprint = {2401.00001}" in r.text
+    assert "attachment" in r.headers["content-disposition"]
+    apa = world.client.post("/v1/cite", headers=world.h(), json={"paper_ids": [paper["id"]], "style": "apa"}).text
+    assert apa.startswith("Doe, J. Q., & Smith, J. (2024).")
+    assert world.client.post("/v1/cite", headers=world.h(), json={"paper_ids": [paper["id"]],
+                                                                   "style": "chicago"}).status_code == 422
+
+
+def test_discovery_and_import_from_semantic_scholar(world):
+    hits = world.client.get("/v1/search", headers=world.h(), params={"q": "hybrid retrieval"}).json()["papers"]
+    assert hits and hits[0]["s2_id"] == "S2-B"
+    added = result(world.client.post("/v1/papers/scholar", headers=world.h(),
+                                     json={"project_id": world.project, "s2_id": "S2-B"}))
+    assert added["status"] == "added" and "abstract" in added["note"]
+    paper = added["paper"]
+    assert paper["source"] == "semantic_scholar" and paper["s2_id"] == "S2-B" and paper["status"] == "ready"
+    dup = result(world.client.post("/v1/papers/scholar", headers=world.h(),
+                                   json={"project_id": world.project, "s2_id": "S2-B"}))
+    assert dup["status"] == "exists"
+    related = world.client.get(f"/v1/papers/{paper['id']}/discover", headers=world.h(),
+                               params={"kind": "related"}).json()["papers"]
+    assert [p["s2_id"] for p in related] == ["S2-A"]
+    cites = world.client.get(f"/v1/papers/{paper['id']}/discover", headers=world.h(), params={"kind": "citations"})
+    assert cites.status_code == 200
+
+
+def test_unmatched_paper_gives_a_clear_discovery_error(world):
+    paper = world.upload(PDFS[3])
+    r = world.client.get(f"/v1/papers/{paper['id']}/discover", headers=world.h(), params={"kind": "related"})
+    assert r.status_code == 404 and "Semantic Scholar" in r.json()["detail"]
+
+
+def test_arxiv_import_stores_the_pdf_and_skips_duplicates(world, monkeypatch):
+    calls = []
+    paper = ArxivPaper(arxiv_id="2005.11401v4", title="Retrieval-Augmented Generation for Knowledge-Intensive NLP",
+                       summary="We combine parametric and non-parametric memory.", authors=["Patrick Lewis"],
+                       published="2020-05-22")
+    monkeypatch.setattr(cloud_service.arxiv_client, "fetch_by_ids", lambda ids, timeout=30: [paper])
+    monkeypatch.setattr(cloud_service.arxiv_client, "download_pdf",
+                        lambda p, timeout=60: calls.append(p.arxiv_id) or PDFS[1].read_bytes())
+    rows = result(world.client.post("/v1/papers/arxiv", headers=world.h(),
+                                    json={"project_id": world.project, "text": "https://arxiv.org/abs/2005.11401"}))[
+        "rows"]
+    assert rows[0]["status"] == "added"
+    added = rows[0]["paper"]
+    assert added["arxiv_id"] == "2005.11401" and added["title"].startswith("Retrieval-Augmented")
+    assert added["pdf_path"] == f"{world.uid}/{added['id']}.pdf" and added["pdf_path"] in world.db.storage
+    again = result(world.client.post("/v1/papers/arxiv", headers=world.h(),
+                                     json={"project_id": world.project, "text": "arXiv:2005.11401"}))["rows"]
+    assert again[0]["status"] == "exists" and calls == ["2005.11401v4"]
+    bad = world.client.post("/v1/papers/arxiv", headers=world.h(), json={"project_id": world.project, "text": "hello"})
+    assert error(bad)["status"] == 422
+
+
+def test_delete_paper_removes_file_and_rows_but_not_demo(world):
+    paper = world.upload(PDFS[0])
+    assert world.client.delete(f"/v1/papers/{paper['id']}", headers=world.h()).status_code == 200
+    assert not world.me.select("papers", filters=[("id", "eq", paper["id"])])
+    assert not [c for c in world.db.tables["chunks"] if c["paper_id"] == paper["id"]]
+    assert f"{world.uid}/{PDFS[0].stem}.pdf" not in world.db.storage
+    _, (demo_paper, _) = world.demo()
+    assert world.client.delete(f"/v1/papers/{demo_paper['id']}", headers=world.h()).status_code == 403
+
+
+def test_seed_demo_builds_public_library_once(world, monkeypatch):
+    papers = [ArxivPaper(arxiv_id=f"2001.0000{i}", title=f"Demo paper {i}", summary="About retrieval.",
+                         authors=["A. Author"], published="2020-01-01") for i in range(2)]
+    monkeypatch.setattr(cloud_service.arxiv_client, "fetch_by_ids",
+                        lambda ids, timeout=30: [p for p in papers if p.arxiv_id in ids])
+    downloads = []
+    monkeypatch.setattr(cloud_service.arxiv_client, "download_pdf",
+                        lambda p, timeout=60: downloads.append(p.arxiv_id) or PDFS[2].read_bytes())
+    monkeypatch.setattr(cloud_service, "DEMO_ARXIV", [p.arxiv_id for p in papers])
+    out = seed_demo(world.rt)
+    assert [p["status"] for p in out["papers"]] == ["added", "added"]
+    rows = [p for p in world.db.tables["papers"] if p["project_id"] == out["project_id"]]
+    assert all(p["is_public"] and p["owner"] is None and p["pdf_path"].startswith("public/") for p in rows)
+    again = seed_demo(world.rt)
+    assert {p["status"] for p in again["papers"]} == {"exists"} and len(downloads) == 2
+    # everyone can read the demo, nobody but the service role can change it
+    _, tok = world.db.add_user()
+    other = FakeSupabase(world.db, tok)
+    assert len(other.select("papers", filters=[("project_id", "eq", out["project_id"])])) == 2
+    assert other.update("papers", {"title": "hacked"}, [("project_id", "eq", out["project_id"])]) == []
+
+
+def test_seed_demo_needs_the_service_key(tmp_path):
+    w = World(tmp_path, admin=False)
+    try:
+        with pytest.raises(cloud_service.ServiceError):
+            seed_demo(w.rt)
+        assert w.client.get("/health").json()["demo_admin"] is False
+    finally:
+        cloud_service_api.set_runtime(None)
+
+
+def test_generated_answer_is_fact_checked_by_the_judge(tmp_path):
+    """With an AI model, one batched judge call decides support; an unsupported claim is removed (strict mode)."""
+    def fn(messages):
+        system = messages[0].content
+        if "fact-checker" in system:
+            return json.dumps({"claims": [{"claim": 1, "verdict": "supported", "passages": [1]},
+                                          {"claim": 2, "verdict": "unsupported", "passages": []}]})
+        return ("Hybrid retrieval combines sparse and dense retrieval [1]. "
+                "It also cures every known disease in medicine [1].")
+
+    llm = FakeLLM(fn=fn)
+    w = World(tmp_path, llm=llm)
+    try:
+        w.rt.config.llm_judge = True
+        w.upload(PDFS[1])
+        r = w.client.post("/v1/ask", headers=w.h(), json={"question": "What does hybrid retrieval combine?",
+                                                           "project_id": w.project})
+        answer = next(d for e, d in sse(r) if e == "answer")
+        assert any("fact-checker" in m[0].content for m in llm.calls)
+        assert "disease" not in answer["answer"] and "Hybrid retrieval" in answer["answer"]
+        assert answer["removed_sentences"] == 1
+    finally:
+        cloud_service_api.set_runtime(None)

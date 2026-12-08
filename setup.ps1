@@ -45,7 +45,7 @@ Step "2/6  Creating virtual environment (.venv) and installing packages (several
 if (-not (Test-Path ".venv\Scripts\python.exe")) { & $pyExe @pyArgs -m venv .venv; Check "venv creation" }
 $venvPy = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 & $venvPy -m pip install --upgrade pip; Check "pip upgrade"
-& $venvPy -m pip install -r requirements.txt; Check "pip install -r requirements.txt"
+& $venvPy -m pip install -r app/requirements.txt; Check "pip install -r app/requirements.txt"
 & $venvPy -m pip install -e . --no-deps; Check "pip install -e ."
 if (-not (Test-Path ".env")) { Copy-Item ".env.example" ".env"; Write-Host "Created .env from .env.example" }
 

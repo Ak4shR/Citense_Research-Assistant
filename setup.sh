@@ -18,7 +18,7 @@ echo "Using $PY ($("$PY" --version))"
 say "Creating virtual environment (.venv) and installing packages"
 [ -d .venv ] || "$PY" -m venv .venv
 .venv/bin/python -m pip install --upgrade pip wheel
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r app/requirements.txt
 .venv/bin/python -m pip install -e . --no-deps
 [ -f .env ] || cp .env.example .env
 

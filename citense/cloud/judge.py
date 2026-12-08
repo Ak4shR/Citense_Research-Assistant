@@ -1,0 +1,142 @@
+"""Fact-checking without a local NLI model: one batched LLM call judges which retrieved passages support each claim
+of an answer, and the result is served to the existing fact-checker through the NLI interface
+(``score(premise, hypothesis) -> (P(entailment), P(contradiction))``).
+
+So the guardrails stay exactly the same (numbers must appear in the cited passage, quotes must match, citations
+are repaired or claims removed); only the "does this passage support this claim?" signal comes from the hosted
+model instead of a local DeBERTa. If the judge call fails, scoring falls back to lexical overlap.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import threading
+from typing import Optional
+
+from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
+from ..rag.guardrails import _MARKER_RE, _units
+from ..rag.pipeline import PreparedQuery, RAGPipeline
+from ..rag.verification import LexicalNLI
+from ..schemas import GroundedAnswer, RetrievedChunk
+
+log = logging.getLogger(__name__)
+
+JUDGE_SYSTEM = """You are a meticulous fact-checker for a research assistant.
+You get numbered PASSAGES from papers and numbered CLAIMS. For every claim decide, using ONLY the passages:
+- "supported": at least one passage states it (paraphrase is fine; every number must match the passage)
+- "contradicted": a passage states the opposite or a different number for the same thing
+- "unsupported": the passages do not establish it
+List the passage numbers that support it (empty unless supported).
+Return JSON: {"claims": [{"claim": <number>, "verdict": "supported|contradicted|unsupported", "passages": [<numbers>]}]}"""
+
+SUPPORTED, CONTRADICTED, UNSUPPORTED = (0.95, 0.02), (0.03, 0.92), (0.05, 0.05)
+
+
+def _norm(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", _MARKER_RE.sub("", text).lower()))
+
+
+def answer_claims(text: str) -> list[str]:
+    """Claims as the fact-checker will see them (one per sentence, citation markers removed)."""
+    out = []
+    for unit in _units(text):
+        for s in unit:
+            c = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
+            c = re.sub(r"\s+([.,;:!?])", r"\1", c)
+            if len(c.split()) >= 3 and not c.endswith(":"):
+                out.append(c)
+    return out
+
+
+class JudgedNLI:
+    """NLI scores looked up from the judge's verdicts for the answer currently being checked (per thread)."""
+
+    name = "llm-judge"
+
+    def __init__(self, llm: LLMClient, max_claims: int = 24):
+        self.llm = llm
+        self.max_claims = max_claims
+        self._local = threading.local()
+        self.lexical = LexicalNLI()
+
+    # verdicts for this thread's answer: [(normalised claim, verdict, {supporting passage texts}, {all passages})]
+    @property
+    def _verdicts(self) -> Optional[list]:
+        return getattr(self._local, "verdicts", None)
+
+    def judge(self, answer: str, contexts: list[RetrievedChunk]) -> bool:
+        """Judge every claim of ``answer`` against ``contexts`` in one call. Returns False if the judge failed."""
+        self._local.verdicts = None
+        claims = answer_claims(answer)[: self.max_claims]
+        if not claims or not contexts or getattr(self.llm, "is_extractive", False):
+            return False
+        passages = "\n\n".join(f"[{i}] {rc.chunk.text[:1800]}" for i, rc in enumerate(contexts, 1))
+        numbered = "\n".join(f"{i}. {c}" for i, c in enumerate(claims, 1))
+        try:
+            raw = self.llm.generate([Message("system", JUDGE_SYSTEM),
+                                     Message("user", f"PASSAGES:\n{passages}\n\nCLAIMS:\n{numbered}")],
+                                    temperature=0.0, max_tokens=min(1500, 60 * len(claims) + 200),
+                                    json_schema={"type": "object"})
+            data = parse_json_response(raw)
+        except (LLMError, ValueError) as e:
+            log.warning("Fact-check judge failed, using lexical checks: %s", e)
+            return False
+        verdicts = []
+        for item in (data or {}).get("claims", []) if isinstance(data, dict) else []:
+            try:
+                n = int(item.get("claim"))
+            except (TypeError, ValueError):
+                continue
+            if not 1 <= n <= len(claims):
+                continue
+            verdict = str(item.get("verdict", "")).lower()
+            nums = {int(p) for p in item.get("passages", []) or [] if str(p).isdigit() and 1 <= int(p) <= len(contexts)}
+            supporting = {contexts[p - 1].chunk.text for p in nums}
+            verdicts.append((_norm(claims[n - 1]), verdict, supporting))
+        self._local.verdicts = verdicts
+        return bool(verdicts)
+
+    def clear(self) -> None:
+        self._local.verdicts = None
+
+    def _find(self, hypothesis: str):
+        h = _norm(hypothesis)
+        if not h or not self._verdicts:
+            return None
+        hs = set(h.split())
+        best, best_j = None, 0.0
+        for claim, verdict, supporting in self._verdicts:
+            if claim == h or claim in h or h in claim:
+                return claim, verdict, supporting
+            cs = set(claim.split())
+            j = len(hs & cs) / max(1, len(hs | cs))
+            if j > best_j:
+                best, best_j = (claim, verdict, supporting), j
+        return best if best_j >= 0.8 else None
+
+    def score(self, premise: str, hypothesis: str) -> tuple[float, float]:
+        hit = self._find(hypothesis)
+        if hit is None:  # not judged (judge failed or claim not seen): lexical fallback, never a free pass
+            ent, con = self.lexical.score(premise, hypothesis)
+            return min(ent, 0.45), con
+        _, verdict, supporting = hit
+        in_support = any(premise.strip() and (premise.strip() in p or p in premise) for p in supporting)
+        if verdict == "supported":
+            return SUPPORTED if in_support else UNSUPPORTED
+        if verdict == "contradicted":
+            return CONTRADICTED
+        return UNSUPPORTED
+
+
+class JudgedPipeline(RAGPipeline):
+    """RAG pipeline whose fact-check step first asks the hosted model to judge the draft's claims."""
+
+    def finalize(self, prepared: PreparedQuery, raw_answer: str, gen_ms: float = 0.0,
+                 strict: Optional[bool] = None) -> GroundedAnswer:
+        if isinstance(self.nli, JudgedNLI):
+            self.nli.judge(raw_answer, prepared.contexts)
+        try:
+            return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
+        finally:
+            if isinstance(self.nli, JudgedNLI):
+                self.nli.clear()

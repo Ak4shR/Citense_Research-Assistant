@@ -126,26 +126,52 @@ def renumber_citations(sections: list[ReviewSection]) -> tuple[dict[int, str], l
     return texts, references
 
 
+def _keyword_terms(text: str) -> list[str]:
+    """Unigrams and bigrams of content words (the same token rule as the TF-IDF vectorizer)."""
+    from ..ingest.text_utils import STOPWORDS
+
+    words = [w for w in re.findall(r"\b[a-zA-Z][a-zA-Z0-9\-]{2,}\b", text.lower()) if w not in STOPWORDS]
+    return words + [f"{a} {b}" for a, b in zip(words, words[1:])]
+
+
+def _tfidf_keywords(docs: list[str], k: int) -> list[tuple[str, float]]:
+    """Pure-Python sublinear TF-IDF of docs[0] against the others (used when scikit-learn isn't installed)."""
+    import math
+    from collections import Counter
+
+    counts = [Counter(_keyword_terms(d)) for d in docs]
+    n = len(docs)
+    df: Counter = Counter()
+    for c in counts:
+        df.update(c.keys())
+    scores = {t: (1 + math.log(tf)) * (math.log((1 + n) / (1 + df[t])) + 1) for t, tf in counts[0].items()}
+    norm = math.sqrt(sum(v * v for v in scores.values())) or 1.0
+    return sorted(((t, v / norm) for t, v in scores.items()), key=lambda x: (-x[1], x[0]))[: k * 6]
+
+
 def distinctive_keywords(doc_text: str, corpus_texts: list[str], k: int = 8) -> list[str]:
     """Top TF-IDF terms of one paper relative to the library (plain term frequency if the library is tiny)."""
-    from sklearn.feature_extraction.text import TfidfVectorizer
-
     docs = [doc_text] + [t for t in corpus_texts if t and t is not doc_text]
     if not doc_text.strip():
         return []
     try:
-        vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=20000, sublinear_tf=True,
-                              token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9\-]{2,}\b")
-        mat = vec.fit_transform(docs)
-    except ValueError:
-        return []
-    row = mat[0].toarray().ravel()
-    terms = np.array(vec.get_feature_names_out())
+        from sklearn.feature_extraction.text import TfidfVectorizer
+    except ImportError:  # the lean cloud API: same ranking in pure Python
+        ranked = _tfidf_keywords(docs, k)
+    else:
+        try:
+            vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=20000, sublinear_tf=True,
+                                  token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9\-]{2,}\b")
+            mat = vec.fit_transform(docs)
+        except ValueError:
+            return []
+        row = mat[0].toarray().ravel()
+        terms = np.array(vec.get_feature_names_out())
+        ranked = [(str(terms[i]), float(row[i])) for i in row.argsort()[::-1][: k * 6]]
     out: list[str] = []
-    for i in row.argsort()[::-1]:
-        if row[i] <= 0 or len(out) >= k:
+    for t, score in ranked:
+        if score <= 0 or len(out) >= k:
             break
-        t = terms[i]
         if any(t in o or o in t for o in out):  # skip overlapping uni/bi-grams
             continue
         out.append(t)

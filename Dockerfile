@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface
 WORKDIR /app
 
-COPY requirements.txt pyproject.toml ./
+COPY app/requirements.txt pyproject.toml ./
 RUN pip install -r requirements.txt
 
 COPY . .

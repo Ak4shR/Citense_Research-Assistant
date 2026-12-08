@@ -9,38 +9,47 @@ description = "Citense - citation-grounded RAG and multi-agent literature review
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+# Core engine + the web API (kept lean: this is what the Vercel function installs).
 dependencies = [
     "numpy>=1.26",
-    "pandas>=2.1",
-    "scipy>=1.11",
-    "scikit-learn>=1.4",
     "pydantic>=2.6",
     "pypdf>=4.0",
     "requests>=2.31",
+    "fastapi>=0.115",
+    "langchain-core>=0.3",
+    "langgraph>=0.2",
 ]
 
 [project.optional-dependencies]
+# Corpus analytics and the local library (topic model, clustering, result tables).
+analysis = [
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "scikit-learn>=1.4",
+]
 # Full experience: neural embeddings, FAISS, cross-encoder reranking, UI.
 full = [
+    "citense[analysis]",
     "sentence-transformers>=3.0",
     "faiss-cpu>=1.8",
     "streamlit>=1.40",
     "plotly>=5.20",
     "python-dotenv>=1.0",
 ]
-# LLM orchestration: LangChain LCEL chain + LangGraph agents (hosted Llama 3.3 70B).
-agents = [
-    "langchain-core>=0.3",
-    "langgraph>=0.2",
-]
+# Kept for compatibility: LangChain + LangGraph are now core dependencies.
+agents = []
 # Cloud database for hosted deployments (CITENSE_DATABASE_URL=postgresql://...).
 cloud = ["psycopg[binary]>=3.1"]
 # Optional tracing / evaluation integrations.
 integrations = ["langsmith>=0.2", "ragas>=0.2", "datasets>=2.19"]
-dev = ["pytest>=8.0", "reportlab>=4.0"]
+dev = ["pytest>=8.0", "reportlab>=4.0", "httpx>=0.27"]
 
 [project.scripts]
 citense = "citense.cli:main"
+
+# Vercel: the FastAPI app that serves the web front end (web/).
+[tool.vercel]
+entrypoint = "api.index:app"
 
 [tool.setuptools.packages.find]
 include = ["citense*"]

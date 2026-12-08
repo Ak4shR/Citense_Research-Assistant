@@ -1,32 +1,9 @@
-# CPU-only PyTorch wheels (much smaller; Citense needs no GPU). Harmless on macOS/Windows.
---extra-index-url https://download.pytorch.org/whl/cpu
-
-# ---- Core (required) ----
+# Web API (Vercel). Mirrors the core dependencies in pyproject.toml; no local models are installed here.
+# The Streamlit app's full stack lives in app/requirements.txt.
 numpy>=1.26
-pandas>=2.1
-scipy>=1.11
-scikit-learn>=1.4            # TF-IDF, NMF topic model, K-means, PCA, silhouette
 pydantic>=2.6
 pypdf>=4.0
 requests>=2.31
-python-dotenv>=1.0
-
-# ---- Retrieval + verification models ----
-torch>=2.2
-sentence-transformers>=3.0   # bge-small embeddings, ms-marco cross-encoder reranker, NLI cross-encoder
-faiss-cpu>=1.8               # vector index
-
-# ---- LLM orchestration (hosted Llama 3.3 70B; LangChain + LangGraph) ----
-langchain-core>=0.3          # LCEL generation chain
-langgraph>=0.2               # planner / retriever / writer / fact-checker agent graph
-
-# ---- Cloud database (optional: used when CITENSE_DATABASE_URL is set) ----
-psycopg[binary]>=3.1
-
-# ---- App / dashboards ----
-streamlit>=1.40
-plotly>=5.20
-
-# ---- Testing ----
-pytest>=8.0
-reportlab>=4.0               # test fixtures + sample-PDF generator
+fastapi>=0.115
+langchain-core>=0.3
+langgraph>=0.2
