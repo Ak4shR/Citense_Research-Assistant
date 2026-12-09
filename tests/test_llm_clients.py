@@ -356,3 +356,15 @@ def test_empty_answer_is_an_error_so_the_router_fails_over(monkeypatch):
         list(c.stream(MSGS))
     b = ScriptedClient("groq", tokens=("ok",))
     assert "".join(RouterClient([("CF", c), ("Groq", b)]).stream(MSGS)) == "ok"
+
+
+def test_read_timeout_is_not_retried(monkeypatch):
+    calls = []
+
+    def hang(*a, **k):
+        calls.append(1)
+        raise requests.ReadTimeout("slow")
+    monkeypatch.setattr(clients.requests, "post", hang)
+    with pytest.raises(LLMError, match="ReadTimeout"):
+        OpenAICompatibleClient("m", "https://x/v1", "k", max_retries=3).generate(MSGS)
+    assert len(calls) == 1

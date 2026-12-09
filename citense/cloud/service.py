@@ -105,7 +105,7 @@ class CloudRuntime:
         if not self.config.supabase_url or not self.config.supabase_key:
             raise RuntimeError("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be set for the API.")
         self.settings = settings or load_settings(workspace=os.path.join(tempfile.gettempdir(), "citense"),
-                                                  enable_tracing=False, request_timeout=90)
+                                                  enable_tracing=False, request_timeout=60)
         self.tracer = Tracer(self.settings.trace_dir, enabled=False)
         self.llm_problem = ""
         self.llm = llm or self._build_llm()

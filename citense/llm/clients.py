@@ -116,7 +116,8 @@ class OpenAICompatibleClient:
                                   stream=stream, timeout=self.timeout)
             except (requests.ConnectionError, requests.Timeout) as e:
                 last = f"Cannot reach {self.base_url} ({type(e).__name__})"
-                if attempt == self.max_retries:
+                # a hung model rarely recovers on retry: give up so the router can try the next provider
+                if attempt == self.max_retries or isinstance(e, requests.ReadTimeout):
                     raise LLMError(last) from e
             else:
                 if r.status_code < 400:
