@@ -28,11 +28,16 @@ export default function PdfViewer({ url, target, onPages }: { url: string; targe
     if (!items) return false;
     const hits = matchItems(items, passage);
     setMarks({ page, items: hits });
+    // go to the page now, then centre the highlight once the text layer has re-rendered with it
+    box.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: "start" });
     if (hits.size) {
-      setTimeout(() => {
+      let tries = 0;
+      const find = () => {
         const el = box.current?.querySelector(`[data-page="${page}"] mark.evidence`);
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 120);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        else if (++tries < 30) setTimeout(find, 100);
+      };
+      setTimeout(find, 50);
     }
     return true;
   }, []);
