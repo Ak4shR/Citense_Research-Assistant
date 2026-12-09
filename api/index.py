@@ -205,8 +205,8 @@ def health(db: bool = False) -> dict:
         try:
             rt.base.select("projects", "id", [("is_public", "is", True)], limit=1)
             out["database"] = "ok"
-        except Exception as e:  # report, don't fail the health check
-            out["database"] = f"error: {type(e).__name__}"
+        except Exception as e:  # report, don't fail the health check (messages never contain keys)
+            out["database"] = f"error: {getattr(e, 'status', '')} {str(e)[:200]}".strip()
     return out
 
 
