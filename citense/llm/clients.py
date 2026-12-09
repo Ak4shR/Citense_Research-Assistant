@@ -153,16 +153,24 @@ class OpenAICompatibleClient:
             data = r.json()
             if "error" in data and not data.get("choices"):
                 raise LLMError(f"API error: {str(data['error'])[:300]}")
-            return _as_text(data["choices"][0]["message"].get("content"))
+            out = _as_text(data["choices"][0]["message"].get("content"))
         except (KeyError, IndexError, ValueError) as e:
             raise LLMError(f"Unexpected API response: {e}") from e
+        if not out.strip():  # reasoning models can spend the whole budget thinking and return nothing
+            raise LLMError(f"{self.provider_label} returned an empty answer")
+        return out
 
     def stream(self, messages, *, temperature=0.1, max_tokens=900) -> Iterator[str]:
         payload = {"model": self.model, "messages": [m.to_dict() for m in messages], "temperature": temperature,
                    "max_tokens": max_tokens, "stream": True}
         with self._post(payload, stream=True) as r:
             try:
-                yield from self._iter_sse(r)
+                got = False
+                for tok in self._iter_sse(r):
+                    got = True
+                    yield tok
+                if not got:
+                    raise LLMError(f"{self.provider_label} returned an empty answer")
             except requests.RequestException as e:  # connection dropped mid-stream
                 raise LLMError(f"Connection to {self.provider_label} was interrupted ({type(e).__name__})") from e
 

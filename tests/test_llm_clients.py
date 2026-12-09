@@ -61,7 +61,7 @@ def test_stream_coerces_numeric_and_list_tokens(monkeypatch):
     assert "".join(out) == "Top-50.5 acc"
 
 
-@pytest.mark.parametrize("content,expected", [(7, "7"), (None, ""), ([{"text": "a"}, "b"], "ab"), ("s", "s")])
+@pytest.mark.parametrize("content,expected", [(7, "7"), ([{"text": "a"}, "b"], "ab"), ("s", "s")])
 def test_generate_coerces_content(monkeypatch, content, expected):
     monkeypatch.setattr(clients.requests, "post",
                         lambda *a, **k: FakeResp(payload={"choices": [{"message": {"content": content}}]}))
@@ -341,3 +341,18 @@ def test_update_env_replaces_appends_and_quotes(tmp_path, monkeypatch):
         update_env(p, {"bad-key": "x"})
     with pytest.raises(ValueError):
         update_env(p, {"GOOD": "two\nlines"})
+
+
+def test_empty_answer_is_an_error_so_the_router_fails_over(monkeypatch):
+    """Reasoning models can spend the whole budget thinking and return no content."""
+    empty = {"choices": [{"message": {"content": "", "reasoning_content": "thinking..."}}]}
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(payload=empty))
+    c = OpenAICompatibleClient("m", "https://x/v1", "k")
+    with pytest.raises(LLMError, match="empty"):
+        c.generate(MSGS)
+    lines = _sse({"choices": [{"delta": {"reasoning_content": "hmm"}}]}, {"choices": [{"delta": {}}]})
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: FakeResp(lines=lines))
+    with pytest.raises(LLMError, match="empty"):
+        list(c.stream(MSGS))
+    b = ScriptedClient("groq", tokens=("ok",))
+    assert "".join(RouterClient([("CF", c), ("Groq", b)]).stream(MSGS)) == "ok"
