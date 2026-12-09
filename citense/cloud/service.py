@@ -116,6 +116,11 @@ class CloudRuntime:
         else:
             self.models = None
         self.scholar = scholar or SemanticScholar(self.config.s2_api_key)
+        self.key_problem = ""
+        if self.config.service_key.startswith("sb_publishable_"):  # a common mix-up: it can't write the demo
+            self.key_problem = ("SUPABASE_SECRET_KEY holds a publishable key (sb_publishable_...). Use the secret "
+                                "key (sb_secret_...) from Supabase Settings > API Keys > Secret keys.")
+            self.config.service_key = ""
         self.base = base or Supabase(self.config.supabase_url, self.config.supabase_key, session=http)
         if admin is not None:
             self.admin: Optional[Supabase] = admin
@@ -183,7 +188,7 @@ class CloudRuntime:
         return {"ai": self.ai_connected, "llm": self.llm.name, "embeddings": bool(self.models and self.models.available),
                 "fact_check": "llm-judge" if (self.config.llm_judge and self.ai_connected) else "lexical",
                 "demo_admin": self.admin is not None, "version": RESULTS_VERSION,
-                "problem": "" if self.ai_connected and self.models else
+                "problem": self.key_problem or "" if self.ai_connected and self.models else
                 ("Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the API's environment variables: until then "
                  "answers quote the papers and search uses keywords only.")}
 

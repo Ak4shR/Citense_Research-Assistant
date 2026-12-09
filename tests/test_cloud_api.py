@@ -382,3 +382,15 @@ def test_generated_answer_is_fact_checked_by_the_judge(tmp_path):
         assert answer["removed_sentences"] == 1
     finally:
         cloud_service_api.set_runtime(None)
+
+
+def test_a_publishable_key_in_the_secret_slot_is_reported_not_used(tmp_path):
+    from citense.llm.clients import ExtractiveClient as _E
+
+    cfg = CloudConfig(supabase_url="https://fake.supabase.co", supabase_key="pk",
+                      service_key="sb_publishable_wrong", llm_judge=False)
+    rt = CloudRuntime(cfg, settings=make_settings(tmp_path / "ws"), llm=_E(), models=FakeModels(),
+                      scholar=FakeScholar(), base=FakeSupabase(FakeDB()))
+    assert rt.admin is None and "sb_secret_" in rt.key_problem
+    with pytest.raises(cloud_service.ServiceError):
+        seed_demo(rt)
