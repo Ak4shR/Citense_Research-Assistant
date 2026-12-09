@@ -19,7 +19,6 @@ create or replace function storage.foldername(name text) returns text[] language
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 grant usage on schema public, auth, storage, extensions to anon, authenticated, service_role;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+-- like current Supabase projects: no automatic table privileges, so the migrations must grant them
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 grant all on all tables in schema storage to authenticated, service_role;
