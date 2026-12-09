@@ -84,6 +84,24 @@ The first signed-in visitor triggers `POST /v1/demo/seed`, which imports five la
 from arXiv into a public, read-only project (needs `SUPABASE_SERVICE_KEY`). It is idempotent: later calls return
 at once.
 
+## Keeping it free
+
+Every service runs on a free plan that stops instead of charging when it runs out:
+
+| Service | Free plan | What happens at the limit |
+|---|---|---|
+| Vercel Hobby | free, personal non-commercial use | usage pauses until the next 30 days; never billed |
+| Supabase Free | 500 MB database, 1 GB files, 2 projects | pauses after 7 idle days, so `.github/workflows/keepalive.yml` queries it every two days |
+| Cloudflare Workers AI (Workers Free plan) | 10,000 Neurons a day, reset at 00:00 UTC | requests fail; the app fails over to Groq / Gemini and to keyword search |
+| Gemini API (key from a project **without** billing) | Flash models, low per-minute limits | 429 errors; never billed unless you link billing |
+| Groq Free | per-model daily limits, no card | 429 errors |
+| Semantic Scholar | shared public limit | "busy, try again" |
+
+To stay at zero: don't upgrade Cloudflare to Workers Paid, don't link a billing account to the Gemini key's project
+(and create the key with a personal Google account; some Workspace accounts are excluded from the free tier), and
+keep Vercel on Hobby. The API uses `@cf/google/gemma-4-26b-a4b-it` (`CITENSE_LLM_MODEL`), which gets about four times
+more answers out of the daily allocation than Llama 3.3 70B.
+
 ## Limits
 
 - Requests and responses on Vercel are capped at 4.5 MB, so PDFs never pass through the API: the browser uploads

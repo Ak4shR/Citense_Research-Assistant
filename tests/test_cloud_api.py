@@ -109,6 +109,11 @@ def test_health_is_public_and_reports_setup(world):
     assert body["ok"] and body["embeddings"] and body["ai"] is False and body["fact_check"] == "lexical"
 
 
+def test_deep_health_check_touches_the_database(world):
+    body = world.client.get("/health", params={"db": 1}).json()
+    assert body["database"] == "ok" and ("select", "projects") in world.db.calls
+
+
 def test_requests_need_a_valid_session(world):
     assert world.client.post("/v1/ask", json={"question": "hi there", "project_id": world.project}).status_code == 401
     r = world.client.post("/v1/ask", headers=world.h("tok-nobody"), json={"question": "hello?", "project_id": "x"})

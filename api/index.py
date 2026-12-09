@@ -192,12 +192,22 @@ class CiteIn(BaseModel):
 # ---------------------------------------------------------------------------- routes
 @app.get("/")
 @app.get("/health")
-def health() -> dict:
+def health(db: bool = False) -> dict:
+    """What is connected. `?db=1` also runs a tiny database query: the scheduled keep-alive uses it so the free
+    Supabase project, which pauses after a week without activity, stays awake."""
     try:
-        info = runtime().health()
+        rt = runtime()
+        info = rt.health()
     except RuntimeError as e:
         return {"ok": False, "problem": str(e)}
-    return {"ok": True, **info, "time": time.time()}
+    out = {"ok": True, **info, "time": time.time()}
+    if db:
+        try:
+            rt.base.select("projects", "id", [("is_public", "is", True)], limit=1)
+            out["database"] = "ok"
+        except Exception as e:  # report, don't fail the health check
+            out["database"] = f"error: {type(e).__name__}"
+    return out
 
 
 @app.get("/v1/me")
