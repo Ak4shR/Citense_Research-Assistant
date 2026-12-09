@@ -51,7 +51,15 @@ class Supabase:
 
     # ------------------------------------------------------------------ plumbing
     def _headers(self, extra: Optional[dict] = None) -> dict:
-        h = {"apikey": self.key, "Authorization": f"Bearer {self.token or self.key}"}
+        h = {"apikey": self.key}
+        if self.token:  # a signed-in person's session (a JWT)
+            h["Authorization"] = f"Bearer {self.token}"
+        elif not self.key.startswith(("sb_publishable_", "sb_secret_")):
+            h["Authorization"] = f"Bearer {self.key}"  # legacy JWT anon / service_role keys
+        # new publishable and secret keys aren't JWTs: Supabase wants them in `apikey` only
+        if extra:
+            h.update(extra)
+        return h
         if extra:
             h.update(extra)
         return h

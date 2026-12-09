@@ -218,3 +218,13 @@ def test_keywords_without_scikit_learn_match_the_tfidf_ranking():
     except ImportError:
         return
     assert len(set(pure[:5]) & set(distinctive_keywords(docs[1], docs)[:6])) >= 4
+
+
+def test_new_style_keys_go_in_the_apikey_header_only():
+    s = Session(Resp(200, []), Resp(200, []), Resp(200, []))
+    Supabase("https://x.supabase.co", "sb_secret_abc", session=s).select("papers")
+    assert s.requests[0][2]["headers"] == {"apikey": "sb_secret_abc"}
+    Supabase("https://x.supabase.co", "sb_publishable_abc", token="user.jwt.sig", session=s).select("papers")
+    assert s.requests[1][2]["headers"]["Authorization"] == "Bearer user.jwt.sig"
+    Supabase("https://x.supabase.co", "eyJlegacy", session=s).select("papers")
+    assert s.requests[2][2]["headers"]["Authorization"] == "Bearer eyJlegacy"
