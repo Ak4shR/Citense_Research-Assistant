@@ -20,7 +20,8 @@ allocation, and optionally Groq and Gemini free tiers as fail-over.
 3. Search is one SQL call: `match_chunks` ranks passages by pgvector similarity and by full-text relevance and
    fuses the two rankings (RRF) inside Postgres. Query rewrites and HyDE run extra calls that are fused again,
    then Cloudflare's `bge-reranker-base` re-orders the candidates.
-4. The answer is written by Llama 3.3 70B (Workers AI, failing over to Groq and Gemini). One more call judges every
+4. The answer is written by the model in `CITENSE_LLM_MODEL` (Llama 4 Scout on Workers AI in the live deployment),
+   failing over to Groq and Gemini if it errors, times out or returns nothing. One more call judges every
    claim against its cited passages, and the existing guardrails remove anything unsupported, check that every
    number appears in the source and repair citations.
 
@@ -99,14 +100,15 @@ Every service runs on a free plan that stops instead of charging when it runs ou
 
 To stay at zero: don't upgrade Cloudflare to Workers Paid, don't link a billing account to the Gemini key's project
 (and create the key with a personal Google account; some Workspace accounts are excluded from the free tier), and
-keep Vercel on Hobby. The API uses `@cf/google/gemma-4-26b-a4b-it` (`CITENSE_LLM_MODEL`), which gets about four times
-more answers out of the daily allocation than Llama 3.3 70B.
+keep Vercel on Hobby. The live API uses `@cf/meta/llama-4-scout-17b-16e-instruct` (`CITENSE_LLM_MODEL`): it costs far fewer
+Neurons per answer than Llama 3.3 70B and, unlike reasoning models such as Gemma 4, it always returns its answer
+in the normal content field.
 
 ## Limits
 
 - Requests and responses on Vercel are capped at 4.5 MB, so PDFs never pass through the API: the browser uploads
   them to Storage (25 MB per file) and the API reads them from there.
-- A function runs for at most 300 seconds on Hobby. Reports and comparisons usually take under a minute or two;
+- A function runs for at most 300 seconds on Hobby. A paper report takes two to four minutes on the free models;
   each paper is capped at 120 pages and 900 passages.
 - Hourly quotas per person protect the free model allocations. Identical demo reports and comparisons are served
   from the shared cache without any model calls.

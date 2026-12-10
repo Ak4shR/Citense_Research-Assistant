@@ -149,6 +149,16 @@ def _tfidf_keywords(docs: list[str], k: int) -> list[tuple[str, float]]:
     return sorted(((t, v / norm) for t, v in scores.items()), key=lambda x: (-x[1], x[0]))[: k * 6]
 
 
+# words from reference lists, links and page furniture: never a paper's topic
+CITATION_NOISE = frozenset("""www http https url doi org com edu html pdf arxiv preprint abs aclweb anthology
+proceedings proc conference conf journal volume vol pages pp et al ieee acm springer elsevier neurips nips icml
+iclr acl emnlp naacl coling aaai ijcai cvpr iccv eccv sigir kdd www2 corr abs arxiv.org github""".split())
+
+
+def _is_noise(term: str) -> bool:
+    return any(w in CITATION_NOISE or w.isdigit() for w in term.split())
+
+
 def distinctive_keywords(doc_text: str, corpus_texts: list[str], k: int = 8) -> list[str]:
     """Top TF-IDF terms of one paper relative to the library (plain term frequency if the library is tiny)."""
     docs = [doc_text] + [t for t in corpus_texts if t and t is not doc_text]
@@ -172,7 +182,7 @@ def distinctive_keywords(doc_text: str, corpus_texts: list[str], k: int = 8) -> 
     for t, score in ranked:
         if score <= 0 or len(out) >= k:
             break
-        if any(t in o or o in t for o in out):  # skip overlapping uni/bi-grams
+        if _is_noise(t) or any(t in o or o in t for o in out):  # skip citation noise and overlapping n-grams
             continue
         out.append(t)
     return out
