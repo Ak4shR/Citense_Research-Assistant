@@ -238,12 +238,14 @@ class PaperReportAgents(LiteratureReviewAgents):
         graph.add_edge("composer", END)
         return graph.compile()
 
+    VOICE = " Write in the third person ('The paper proposes', 'The authors show'), never as the authors ('we')."
+
     def writer_instruction(self, section: ReviewSection) -> str:
         if section.title == "Summary":
             return (f"Write a 2-3 sentence summary of this paper (problem, approach, main result) answering: "
-                    f"{section.question}")
+                    f"{section.question}" + self.VOICE)
         return (f"Write the '{section.title}' part of a structured report on one research paper as 2-4 concise "
-                f"bullet points (each line starting with '- '), answering: {section.question}")
+                f"bullet points (each line starting with '- '), answering: {section.question}" + self.VOICE)
 
     def planner(self, state: ReportState) -> dict:
         t0 = time.perf_counter()

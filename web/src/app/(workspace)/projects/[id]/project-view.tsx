@@ -197,6 +197,7 @@ function PapersTab({
 }) {
   const [filter, setFilter] = useState("");
   const toast = useToast();
+  const demoId = useProjects().demo[0]?.id;
   const shown = papers.filter((p) => !filter || `${p.title} ${p.authors.join(" ")} ${p.keywords.join(" ")}`.toLowerCase().includes(filter.toLowerCase()));
   const toggle = (id: string) => {
     const s = new Set(selected);
@@ -210,6 +211,17 @@ function PapersTab({
     return (
       <EmptyState
         title="Add your first paper"
+        footer={
+          own && demoId ? (
+            <>
+              New here?{" "}
+              <Link href={`/projects/${demoId}`} className="font-medium text-pen underline underline-offset-2">
+                Try the demo library
+              </Link>{" "}
+              to see reports, answers and comparisons on five well-known papers.
+            </>
+          ) : null
+        }
         action={
           own ? (
             <>

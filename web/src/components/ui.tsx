@@ -119,12 +119,13 @@ export function Tabs<T extends string>({
 }
 
 /* ------------------------------------------------------------------ states */
-export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ title, children, action, footer }: { title: string; children?: ReactNode; action?: ReactNode; footer?: ReactNode }) {
   return (
     <div className="mx-auto max-w-md py-16 text-center">
       <h3 className="text-lg font-semibold text-ink">{title}</h3>
       {children && <div className="mt-2 text-ink-2">{children}</div>}
       {action && <div className="mt-6 flex justify-center gap-2">{action}</div>}
+      {footer && <div className="mt-6 text-sm text-ink-3">{footer}</div>}
     </div>
   );
 }

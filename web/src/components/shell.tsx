@@ -125,7 +125,7 @@ function Sidebar({ onClose }: { onClose: () => void }) {
                 {p.name.replace(/ \(demo\)$/, "")}
               </NavLink>
             ))}
-            {!demo.length && (
+            {!demo.length && !loading && (
               <div className="flex items-center gap-2 px-2.5 py-1.5 text-sm text-ink-3">
                 {preparingDemo ? (
                   <>

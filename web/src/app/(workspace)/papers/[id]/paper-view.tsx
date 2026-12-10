@@ -202,7 +202,7 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
     return (
       <div className="space-y-4">
         <AgentFlow kind="report" state={job.flow} message={job.message} />
-        <p className="text-sm text-ink-3">Usually under a minute. Sections the fact-checker rejects are searched and written again.</p>
+        <p className="text-sm text-ink-3">This takes two to four minutes on the free models; keep this tab open. Sections the fact-checker rejects are searched and written again.</p>
         <ErrorNote error={job.error} />
       </div>
     );
