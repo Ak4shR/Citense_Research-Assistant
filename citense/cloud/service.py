@@ -161,6 +161,16 @@ class CloudRuntime:
     def generator(self) -> str:
         return f"{RESULTS_VERSION}|{self.llm.name}|{'ai' if self.ai_connected else 'quotes'}"
 
+    @property
+    def result_kind(self) -> str:
+        """What makes a saved result reusable: the results format and whether a model wrote it (or quotes did).
+        Which provider answered doesn't matter, so changing the fail-over chain keeps everyone's saved work."""
+        return f"{RESULTS_VERSION}|{'ai' if self.ai_connected else 'quotes'}"
+
+    def same_kind(self, generator: str) -> bool:
+        parts = generator.split("|")
+        return len(parts) >= 2 and f"{parts[0]}|{parts[-1]}" == self.result_kind
+
     def flight(self, key: Any) -> threading.Lock:
         """One lock per key, so identical expensive jobs in this process run once."""
         with self._lock:
@@ -657,7 +667,7 @@ class CloudCitense:
         rows = self.sb.select("reports", "owner,generator,data", [("paper_id", "eq", paper_id)], limit=5)
         rows.sort(key=lambda r: r.get("owner") is None)  # own copy first, then the shared one
         for r in rows:
-            if r.get("generator") == self.rt.generator:
+            if self.rt.same_kind(r.get("generator") or ""):
                 try:
                     return PaperReport.model_validate(r["data"])
                 except ValueError:
@@ -706,7 +716,7 @@ class CloudCitense:
             log.warning("Could not save the report for %s: %s", pid, e)
 
     def _comparison_key(self, ids: list[str]) -> str:
-        return hashlib.sha1(("|".join(sorted(ids)) + "|" + self.rt.generator).encode()).hexdigest()[:24]
+        return hashlib.sha1(("|".join(sorted(ids)) + "|" + self.rt.result_kind).encode()).hexdigest()[:24]
 
     def compare(self, paper_ids: list[str], refresh: bool = False, on_event: EventSink = None,
                 progress: Optional[Callable[[str, float], None]] = None) -> PaperComparison:

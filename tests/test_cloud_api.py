@@ -515,3 +515,12 @@ def test_pdf_downloads_never_reach_internal_addresses(monkeypatch, addr):
     assert discovery._public_host("evil.example") is False
     with pytest.raises(discovery.DiscoveryError):
         discovery.download_open_pdf("https://evil.example/paper.pdf")
+
+
+def test_saved_reports_survive_a_change_of_model_providers(world, monkeypatch):
+    _, (p1, _) = world.demo()
+    first = result(world.client.post(f"/v1/papers/{p1['id']}/report", headers=world.h(), json={}))
+    for r in world.db.tables["reports"]:  # as if written when the fail-over chain was different
+        r["generator"] = r["generator"].replace(world.rt.llm.name, "cloudflare/x → groq/y → gemini/z")
+    got = world.client.get(f"/v1/papers/{p1['id']}/report", headers=world.h())
+    assert got.json() is not None and got.json()["latency_ms"] == first["latency_ms"]
