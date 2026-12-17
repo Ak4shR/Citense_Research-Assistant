@@ -56,6 +56,8 @@ class FakeDB:
         self.storage: dict[str, bytes] = {}
         self.users: dict[str, dict] = {}
         self.calls: list[tuple] = []
+        self.ip_events: list[tuple[str, str]] = []
+        self.deleted_users: list[str] = []
 
     def add_user(self, uid: Optional[str] = None) -> tuple[str, str]:
         uid = uid or str(uuid.uuid4())
@@ -224,6 +226,20 @@ class FakeSupabase:
             self.fdb.tables["usage_events"].append({"id": len(self.fdb.tables["usage_events"]) + 1, "owner": uid,
                                                     "kind": args["p_kind"], "created_at": _now()})
             return True
+        if fn == "consume_ip_quota":
+            if not self.service:
+                raise SupabaseError(403, "permission denied for function consume_ip_quota")
+            key = (args["p_ip_hash"], args["p_kind"])
+            if len(args["p_ip_hash"] or "") != 64:
+                return False
+            if sum(1 for e in self.fdb.ip_events if e == key) >= args["p_limit"]:
+                return False
+            self.fdb.ip_events.append(key)
+            return True
+        if fn == "stale_guest_accounts":
+            if not self.service:
+                raise SupabaseError(403, "permission denied for function stale_guest_accounts")
+            return [u["id"] for u in self.fdb.users.values() if u.get("is_anonymous") and u.get("stale")]
         if fn == "match_chunks":
             ids = {str(x) for x in args["paper_ids"]}
             rows = [c for c in self.select("chunks") if str(c["paper_id"]) in ids]
@@ -281,6 +297,22 @@ class FakeSupabase:
         for p in paths:
             self._check_path(p, True)
             self.fdb.storage.pop(p, None)
+
+    def list_objects(self, bucket, prefix, limit=1000):
+        self._check_path(prefix.rstrip("/") + "/x", False)
+        folder = prefix.rstrip("/") + "/"
+        return [p for p in self.fdb.storage if p.startswith(folder)]
+
+    def admin_delete_user(self, user_id):
+        if not self.service:
+            raise SupabaseError(403, "not allowed")
+        uid = str(user_id)
+        for token, u in list(self.fdb.users.items()):
+            if u["id"] == uid:
+                del self.fdb.users[token]
+        for table, rows in self.fdb.tables.items():
+            self.fdb.tables[table] = [r for r in rows if str(r.get("owner")) != uid]
+        self.fdb.deleted_users.append(uid)
 
     def signed_url(self, bucket, path, expires_in=3600):
         self._check_path(path, False)

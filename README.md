@@ -49,7 +49,7 @@ so that you never have to take its word for anything:
 | **Find what to read next** | Search Semantic Scholar, or see similar papers, citing papers and references for any paper. arXiv and open-access PDFs are added in one click. |
 | **Add papers your way** | Upload PDFs, paste arXiv links or ids, or paste text. |
 | **Cite in any style** | BibTeX, APA, MLA, IEEE or RIS for one paper or a selection. |
-| **Keep your work private** | Accounts by email link or guest session. Postgres row-level security means each query only ever sees your own papers. |
+| **Keep your work private** | Sign in by email link or as a guest; no passwords. Postgres row-level security means each query only ever sees your own papers, and you can delete your account and everything in it at any time. See [SECURITY.md](SECURITY.md) and the in-app [privacy page](https://citense-web.vercel.app/privacy). |
 
 <table>
   <tr>
@@ -77,7 +77,7 @@ Citense API (FastAPI on Vercel) ── every DB call runs with the user's own to
   ├─ agents    LangGraph: ask · paper report · comparison · literature review
   ├─ checking  batched LLM judge + number/quote checks + citation repair → unsupported sentences removed
   ├─ discovery Semantic Scholar · arXiv
-  └─ models    Llama 4 Scout on Cloudflare Workers AI  →  Groq  →  Gemini   (automatic fail-over)
+  └─ models    Llama 4 Scout on Cloudflare Workers AI  →  Groq   (automatic fail-over; neither trains on your data)
 ```
 
 **The report agents**, as a LangGraph state machine. Sections are written in parallel; a section the fact-checker
@@ -106,10 +106,18 @@ flowchart LR
 6. **Strict removal.** Unsupported sentences are taken out and listed under the answer.
 
 **Built to stay free and stay up.** Everything runs on free tiers (Vercel Hobby, Supabase Free, Cloudflare Workers
-AI's daily allocation, Groq and Gemini free tiers). A router fails over between model providers when one is rate
+AI's daily allocation, Groq's free tier). A router fails over between model providers when one is rate
 limited, times out or returns an empty answer, and never switches models mid-answer. Per-person hourly quotas
 protect the shared allocation, demo reports and comparisons are cached for everyone, and a scheduled GitHub Action
 keeps the database from pausing.
+
+## Security and privacy
+
+User data is protected by the database itself, not only by the app: row-level security on every table, least-privilege
+roles, per-account storage limits and per-network rate limits enforced in Postgres, a strict Content-Security-Policy,
+no passwords, and one-click account deletion. Papers only go to model providers that don't train on them. The schema
+and API test suites try to break all of this (cross-account reads and writes, SQL injection, path traversal, forged
+tokens, floods of guest accounts) on every commit. Details are in [SECURITY.md](SECURITY.md).
 
 ## Tech stack
 
@@ -119,7 +127,7 @@ keeps the database from pausing.
 | API | FastAPI on Vercel (Python 3.12), server-sent events for live agent progress |
 | Agents | LangGraph `StateGraph`, LangChain LCEL |
 | Search | Supabase Postgres with pgvector + full-text search, Reciprocal Rank Fusion in SQL, cross-encoder reranking |
-| Models | Cloudflare Workers AI (Llama 4 Scout, bge-base-en-v1.5, bge-reranker-base); Groq and Gemini as fail-over |
+| Models | Cloudflare Workers AI (Llama 4 Scout, bge-base-en-v1.5, bge-reranker-base); Groq as fail-over |
 | Data and auth | Supabase Auth, Storage and row-level security; Semantic Scholar and arXiv APIs |
 | Quality | pytest, Vitest, Playwright with axe accessibility checks, GitHub Actions |
 
@@ -180,7 +188,7 @@ tests/            pytest suite
 ## Limitations
 
 - **Free-tier capacity.** Cloudflare's free allocation is 10,000 Neurons a day. When it runs out, the app moves to
-  the Groq and Gemini free tiers; heavy use on one day can still hit every limit.
+  Groq's free tier; heavy use on one day can still hit every limit.
 - **Speed.** A full paper report takes two to four minutes on the free models. Demo reports are cached, so they open
   instantly.
 - **Scanned PDFs** without a text layer need OCR first.

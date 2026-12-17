@@ -38,3 +38,19 @@ describe("agent activity", () => {
     expect(s.retriever).toEqual({ status: "running", ms: 120, detail: "round 1", runs: 2 });
   });
 });
+
+describe("CitedText markers", () => {
+  it("keeps each marker group on one line with its word and punctuation", () => {
+    const { container } = render(<CitedText text="Dense retrieval beats **BM25** by far [1] [2]. It is fast [3]." />);
+    const groups = [...container.querySelectorAll("span.whitespace-nowrap")].map((g) => g.textContent);
+    expect(groups).toEqual(["far12.", "fast3."]);
+    expect(container.textContent).toBe("Dense retrieval beats BM25 by far12. It is fast3.");
+    expect(container.querySelector("strong")?.textContent).toBe("BM25");
+  });
+
+  it("drops markers outside the known set and leaves plain text alone", () => {
+    const { container } = render(<CitedText text="No sources here, and an unknown one [9]." markers={[1]} />);
+    expect(container.querySelectorAll("button.cite")).toHaveLength(0);
+    expect(container.textContent).toBe("No sources here, and an unknown one.");
+  });
+});

@@ -152,7 +152,8 @@ def _tfidf_keywords(docs: list[str], k: int) -> list[tuple[str, float]]:
 # words from reference lists, links and page furniture: never a paper's topic
 CITATION_NOISE = frozenset("""www http https url doi org com edu html pdf arxiv preprint abs aclweb anthology
 proceedings proc conference conf journal volume vol pages pp et al ieee acm springer elsevier neurips nips icml
-iclr acl emnlp naacl coling aaai ijcai cvpr iccv eccv sigir kdd www2 corr abs arxiv.org github""".split())
+iclr acl emnlp naacl coling aaai ijcai cvpr iccv eccv sigir kdd www2 corr abs arxiv.org github
+eos bos sos unk pad mask cls sep""".split())
 
 
 def _is_noise(term: str) -> bool:

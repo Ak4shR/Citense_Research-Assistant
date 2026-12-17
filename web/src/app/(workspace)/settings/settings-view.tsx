@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiGet } from "@/lib/api";
+import { apiDelete, apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usageThisHour } from "@/lib/data";
 import { useAsync } from "@/lib/hooks";
 import { supabase } from "@/lib/supabase";
-import { Button, ErrorNote, Field, Skeleton, inputClass, useToast } from "@/components/ui";
+import { Button, Dialog, ErrorNote, Field, Skeleton, inputClass, useToast } from "@/components/ui";
 
 const LABELS: Record<string, string> = { ask: "Questions", job: "Reports, comparisons and reviews", ingest: "Papers added" };
 
@@ -20,6 +20,10 @@ export function SettingsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const [deleting, setDeleting] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-10 lg:px-10">
@@ -111,8 +115,71 @@ export function SettingsView() {
         >
           Sign out
         </Button>
-        {isGuest && <p className="mt-2 text-sm text-ink-3">Signing out of a guest session deletes access to its projects.</p>}
+        {isGuest && (
+          <p className="mt-2 text-sm text-ink-3">
+            After you sign out of a guest session you can&apos;t get back into it. Its projects are deleted automatically
+            after 30 days, or delete them now below.
+          </p>
+        )}
       </section>
+
+      <section className="mt-10 border-t border-rule pt-6">
+        <h2 className="text-base font-semibold">Delete your account</h2>
+        <p className="mt-1 text-sm text-ink-2">
+          Permanently deletes your account and everything in it: projects, uploaded PDFs, conversations, reports and
+          reviews. This can&apos;t be undone.
+        </p>
+        <Button variant="danger" className="mt-4" onClick={() => setDeleting(true)}>
+          Delete account
+        </Button>
+      </section>
+
+      <Dialog
+        open={deleting}
+        onClose={() => {
+          setDeleting(false);
+          setConfirmText("");
+          setDeleteError(null);
+        }}
+        title="Delete your account?"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setDeleteBusy(true);
+            setDeleteError(null);
+            try {
+              await apiDelete("/v1/me");
+              await signOut();
+              router.replace("/");
+            } catch (err) {
+              setDeleteError(err instanceof Error ? err.message : "Your account couldn't be deleted. Please try again.");
+              setDeleteBusy(false);
+            }
+          }}
+        >
+          <p className="text-ink-2">
+            Everything in your account will be deleted straight away, including your uploaded PDFs. Type{" "}
+            <span className="font-semibold text-ink">delete</span> to confirm.
+          </p>
+          <div className="mt-4">
+            <Field label="Confirmation">
+              <input className={inputClass} value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
+            </Field>
+          </div>
+          <div className="mt-3">
+            <ErrorNote error={deleteError} />
+          </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setDeleting(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" busy={deleteBusy} disabled={confirmText.trim().toLowerCase() !== "delete"}>
+              Delete everything
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

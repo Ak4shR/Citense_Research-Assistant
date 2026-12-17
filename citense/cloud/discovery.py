@@ -178,7 +178,11 @@ def _public_host(host: str) -> bool:
         return False
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        # only addresses routable on the public internet (rules out 0.0.0.0, private, loopback, link-local,
+        # carrier-grade NAT, documentation and reserved ranges)
+        if not ip.is_global or ip.is_multicast:
             return False
     return bool(infos)
 

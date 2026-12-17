@@ -65,9 +65,11 @@ export function CompareView() {
             <Button variant="ghost" size="sm" onClick={() => download("comparison.md", comp.report_markdown)}>
               <Download className="size-4" /> Markdown
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => run(true)} busy={job.running}>
-              {!job.running && <RefreshCw className="size-4" />} Redo
-            </Button>
+            {!(papers.data ?? []).every((p) => p.is_public) && (
+              <Button variant="ghost" size="sm" onClick={() => run(true)} busy={job.running}>
+                {!job.running && <RefreshCw className="size-4" />} Redo
+              </Button>
+            )}
           </div>
         )}
       </div>

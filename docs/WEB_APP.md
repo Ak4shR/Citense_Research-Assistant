@@ -9,7 +9,7 @@ The web app is two Vercel projects built from this one repository, plus a Supaba
 | `supabase/migrations/` | Supabase | Postgres schema with row-level security, pgvector + full-text hybrid search (`match_chunks`), per-person quotas (`consume_quota`), paper similarity, and the private `papers` storage bucket. |
 
 All hosting is on free tiers: Vercel Hobby (non-commercial use), Supabase Free, Cloudflare Workers AI's daily free
-allocation, and optionally Groq and Gemini free tiers as fail-over.
+allocation, and optionally Groq's free tier as fail-over.
 
 ## How a request flows
 
@@ -21,7 +21,7 @@ allocation, and optionally Groq and Gemini free tiers as fail-over.
    fuses the two rankings (RRF) inside Postgres. Query rewrites and HyDE run extra calls that are fused again,
    then Cloudflare's `bge-reranker-base` re-orders the candidates.
 4. The answer is written by the model in `CITENSE_LLM_MODEL` (Llama 4 Scout on Workers AI in the live deployment),
-   failing over to Groq and Gemini if it errors, times out or returns nothing. One more call judges every
+   failing over to Groq if it errors, times out or returns nothing. One more call judges every
    claim against its cited passages, and the existing guardrails remove anything unsupported, check that every
    number appears in the source and repair citations.
 
@@ -93,8 +93,8 @@ Every service runs on a free plan that stops instead of charging when it runs ou
 |---|---|---|
 | Vercel Hobby | free, personal non-commercial use | usage pauses until the next 30 days; never billed |
 | Supabase Free | 500 MB database, 1 GB files, 2 projects | pauses after 7 idle days, so `.github/workflows/keepalive.yml` queries it every two days |
-| Cloudflare Workers AI (Workers Free plan) | 10,000 Neurons a day, reset at 00:00 UTC | requests fail; the app fails over to Groq / Gemini and to keyword search |
-| Gemini API (key from a project **without** billing) | Flash models, low per-minute limits | 429 errors; never billed unless you link billing |
+| Cloudflare Workers AI (Workers Free plan) | 10,000 Neurons a day, reset at 00:00 UTC | requests fail; the app fails over to Groq and to keyword search |
+| Gemini API (off by default) | Only used if you set `CITENSE_ALLOW_GEMINI=1`. Its free tier lets Google use inputs to improve its products, and its terms allow only the paid tier for users in the UK, EU and Switzerland, so leave it off for a public app | |
 | Groq Free | per-model daily limits, no card | 429 errors |
 | Semantic Scholar | shared public limit | "busy, try again" |
 

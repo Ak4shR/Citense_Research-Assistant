@@ -394,3 +394,124 @@ def test_a_publishable_key_in_the_secret_slot_is_reported_not_used(tmp_path):
     assert rt.admin is None and "sb_secret_" in rt.key_problem
     with pytest.raises(cloud_service.ServiceError):
         seed_demo(rt)
+
+
+# ---------------------------------------------------------------------------- security (Dec 2026 audit)
+def test_security_headers_and_no_public_api_map(world):
+    r = world.client.get("/health")
+    for h in ("x-content-type-options", "x-frame-options", "strict-transport-security", "content-security-policy",
+              "referrer-policy"):
+        assert h in r.headers, h
+    assert world.client.get("/docs").status_code == 404
+    assert world.client.get("/openapi.json").status_code == 404
+    assert world.client.get("/v1/me", headers=world.h()).headers["cache-control"] == "no-store"
+
+
+def test_malformed_ids_and_paths_are_rejected_before_any_work(world):
+    bad = [("post", "/v1/ask", {"question": "q", "conversation_id": "1 or 1=1"}),
+           ("post", "/v1/ask", {"question": "q", "project_id": "'; drop table papers;--"}),
+           ("post", "/v1/compare", {"paper_ids": ["a", "b"]}),
+           ("post", "/v1/cite", {"paper_ids": ["../../etc/passwd"]}),
+           ("post", "/v1/papers/upload", {"project_id": world.project, "pdf_path": f"{world.uid}/../x/evil.pdf"}),
+           ("post", "/v1/papers/upload", {"project_id": world.project, "pdf_path": "public/demo.pdf"}),
+           ("post", "/v1/papers/scholar", {"project_id": world.project, "s2_id": "x?y=<script>"}),
+           ("get", "/v1/papers/not-a-uuid/report", None),
+           ("delete", "/v1/papers/1%20or%201=1", None)]
+    for method, url, body in bad:
+        r = world.client.request(method.upper(), url, headers=world.h(), json=body)
+        assert r.status_code == 422, (url, body, r.status_code)
+    assert not any(c[0] == "rpc" for c in world.db.calls if c[1] == "consume_quota")
+
+
+def test_oversized_requests_are_refused_unread(world):
+    r = world.client.post("/v1/papers/text", headers={**world.h(), "Content-Type": "application/json"},
+                          content=b'{"project_id":"x","text":"' + b"a" * 2_100_000 + b'"}')
+    assert r.status_code == 413
+
+
+def test_every_route_needs_a_valid_session(world):
+    for method, url in [("get", "/v1/me"), ("delete", "/v1/me"), ("post", "/v1/ask"), ("post", "/v1/compare"),
+                        ("post", "/v1/demo/seed"), ("get", "/v1/search?q=x")]:
+        for headers in ({}, {"Authorization": "Bearer forged.jwt.token"}, {"Authorization": "Basic abc"}):
+            r = world.client.request(method.upper(), url, headers=headers, json={"question": "q", "paper_ids": []})
+            assert r.status_code in (401, 422), (url, headers, r.status_code)
+
+
+def test_one_network_cannot_get_around_limits_with_many_guest_accounts(tmp_path):
+    w = World(tmp_path)
+    w.rt.config.ip_quotas = {"ask": 3, "job": 3, "ingest": 3, "seed": 3, "account": 3}
+    _, (paper, _) = w.demo()  # the public demo library: every account can ask about it
+    codes = []
+    for _ in range(5):  # a fresh guest account for every request, all from the same address
+        uid, tok = w.db.add_user()
+        r = w.client.post("/v1/ask", headers=w.h(tok), json={"question": "What is this?", "paper_ids": [paper["id"]]})
+        codes.append(next((d["status"] for e, d in sse(r) if e == "error"), 200))
+    assert codes == [200, 200, 200, 429, 429], codes  # 3 asks per address, whatever the account
+
+
+def test_quota_check_failing_refuses_work_instead_of_allowing_it(world, monkeypatch):
+    paper = world.upload(PDFS[0])
+    real = FakeSupabase.rpc
+
+    def broken(self, fn, args):
+        if fn == "consume_quota":
+            raise cloud_service.SupabaseError(500, "boom")
+        return real(self, fn, args)
+
+    monkeypatch.setattr(FakeSupabase, "rpc", broken)
+    r = world.client.post("/v1/ask", headers=world.h(), json={"question": "What is this?", "paper_ids": [paper["id"]]})
+    assert error(r)["status"] == 503
+
+
+def test_visitors_cannot_overwrite_shared_demo_reports(world):
+    _, (p1, _) = world.demo()
+    first = result(world.client.post(f"/v1/papers/{p1['id']}/report", headers=world.h(), json={}))
+    _, tok = world.db.add_user()
+    again = result(world.client.post(f"/v1/papers/{p1['id']}/report", headers=world.h(tok), json={"refresh": True}))
+    assert again["latency_ms"] == first["latency_ms"], "a visitor's refresh must return the shared copy"
+
+
+def test_deleting_an_account_removes_everything_and_nothing_of_anyone_else(world):
+    mine = world.upload(PDFS[0])
+    other_uid, other_tok = world.db.add_user()
+    other = FakeSupabase(world.db, other_tok)
+    op = other.insert("projects", {"name": "Not yours"})[0]["id"]
+    theirs = world.upload(PDFS[1], token=other_tok, uid=other_uid, project=op)
+    assert world.client.delete("/v1/me", headers=world.h()).json() == {"ok": True}
+    assert world.uid in world.db.deleted_users
+    assert not any(p.startswith(f"{world.uid}/") for p in world.db.storage)
+    assert not any(str(r.get("owner")) == world.uid for rows in world.db.tables.values() for r in rows)
+    assert world.client.get("/v1/me", headers=world.h()).status_code == 401, "old session must stop working"
+    assert any(str(p["id"]) == theirs["id"] for p in world.db.tables["papers"])
+    assert any(p.startswith(f"{other_uid}/") for p in world.db.storage)
+    assert mine["id"] not in {str(p["id"]) for p in world.db.tables["papers"]}
+
+
+def test_health_check_never_leaks_internal_errors(world, monkeypatch):
+    def fail(*a, **k):
+        raise cloud_service.SupabaseError(500, "connection to 10.0.0.5:5432 failed password=hunter2")
+
+    monkeypatch.setattr(FakeSupabase, "select", fail)
+    body = world.client.get("/health?db=1").text
+    assert "hunter2" not in body and "10.0.0.5" not in body and '"database":"error"' in body.replace(" ", "")
+
+
+def test_stale_guest_accounts_are_cleaned_up_with_their_files(world):
+    uid, tok = world.db.add_user()
+    world.db.users[tok].update(is_anonymous=True, stale=True)
+    world.db.storage[f"{uid}/old.pdf"] = b"%PDF-1.4"
+    assert world.rt.purge_stale() == {"guests_removed": 1}
+    assert uid in world.db.deleted_users and f"{uid}/old.pdf" not in world.db.storage
+    assert world.uid not in world.db.deleted_users
+
+
+@pytest.mark.parametrize("addr", ["127.0.0.1", "0.0.0.0", "10.1.2.3", "169.254.169.254", "100.64.0.1", "::1",
+                                  "::ffff:127.0.0.1", "fd00::1", "192.168.1.1"])
+def test_pdf_downloads_never_reach_internal_addresses(monkeypatch, addr):
+    import socket
+
+    from citense.cloud import discovery
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(None, None, None, "", (addr, 443))])
+    assert discovery._public_host("evil.example") is False
+    with pytest.raises(discovery.DiscoveryError):
+        discovery.download_open_pdf("https://evil.example/paper.pdf")

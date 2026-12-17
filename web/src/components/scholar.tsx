@@ -1,5 +1,6 @@
 "use client";
 
+import { safeExternalUrl } from "@/lib/safe";
 import { useState } from "react";
 import { Check, ExternalLink, Plus, Quote } from "lucide-react";
 import { ApiError, apiStream } from "@/lib/api";
@@ -29,7 +30,7 @@ export function ScholarRow({ p, projectId, onAdded }: { p: ScholarPaper; project
     <li className="border-b border-rule py-4 last:border-0">
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <a href={p.url} target="_blank" rel="noreferrer" className="font-medium leading-snug text-ink hover:text-pen">
+          <a href={safeExternalUrl(p.url)} target="_blank" rel="noopener noreferrer" className="font-medium leading-snug text-ink hover:text-pen">
             {p.title}
           </a>
           <div className="mt-0.5 text-sm text-ink-3">
@@ -56,7 +57,7 @@ export function ScholarRow({ p, projectId, onAdded }: { p: ScholarPaper; project
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-3">
             <span>{p.citation_count.toLocaleString()} citations</span>
             {p.arxiv_id ? <span>arXiv {p.arxiv_id}</span> : p.pdf_url ? <span>Open-access PDF</span> : <span>Abstract only</span>}
-            <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-pen">
+            <a href={safeExternalUrl(p.url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-pen">
               Semantic Scholar <ExternalLink className="size-3" />
             </a>
           </div>

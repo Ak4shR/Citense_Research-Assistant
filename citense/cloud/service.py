@@ -7,6 +7,7 @@ their token. The service-role client (optional) is used only for the shared demo
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import os
 import re
@@ -65,6 +66,9 @@ class CloudConfig:
     allowed_origins: list[str] = field(default_factory=list)
     llm_judge: bool = True
     quotas: dict[str, int] = field(default_factory=lambda: {"ask": 60, "job": 12, "ingest": 40})
+    # per network address and hour, across every account on it (stops one machine minting guest accounts)
+    ip_quotas: dict[str, int] = field(default_factory=lambda: {"ask": 150, "job": 25, "ingest": 80, "seed": 20,
+                                                               "account": 10})
 
     @classmethod
     def from_env(cls) -> "CloudConfig":
@@ -72,6 +76,8 @@ class CloudConfig:
         origins = [o.strip().rstrip("/") for o in (env("CITENSE_ALLOWED_ORIGINS") or "").split(",") if o.strip()]
         quotas = {"ask": int(env("CITENSE_QUOTA_ASK", "60")), "job": int(env("CITENSE_QUOTA_JOB", "12")),
                   "ingest": int(env("CITENSE_QUOTA_INGEST", "40"))}
+        ip_quotas = {k: int(env(f"CITENSE_IP_QUOTA_{k.upper()}", str(v)))
+                     for k, v in {"ask": 150, "job": 25, "ingest": 80, "seed": 20, "account": 10}.items()}
         return cls(
             supabase_url=env("SUPABASE_URL") or env("NEXT_PUBLIC_SUPABASE_URL") or "",
             supabase_key=env("SUPABASE_PUBLISHABLE_KEY") or env("SUPABASE_ANON_KEY")
@@ -80,7 +86,8 @@ class CloudConfig:
             or "",
             cf_account_id=env("CLOUDFLARE_ACCOUNT_ID") or "", cf_api_token=env("CLOUDFLARE_API_TOKEN") or "",
             s2_api_key=env("SEMANTIC_SCHOLAR_API_KEY") or "", allowed_origins=origins,
-            llm_judge=(env("CITENSE_LLM_JUDGE") or "1").lower() not in ("0", "false", "no"), quotas=quotas)
+            llm_judge=(env("CITENSE_LLM_JUDGE") or "1").lower() not in ("0", "false", "no"), quotas=quotas,
+            ip_quotas=ip_quotas)
 
 
 def _slim_answer(ans: GroundedAnswer) -> dict:
@@ -135,6 +142,11 @@ class CloudRuntime:
         s = self.settings
         self.llm_problem = llm_config_problem(s)
         providers = llm_providers(s)
+        # People's own papers go to the model. Gemini's free tier may use what it is sent to improve Google's
+        # products, so the hosted app leaves it out unless the operator opts in (CITENSE_ALLOW_GEMINI=1).
+        # Cloudflare Workers AI and Groq don't train on what they are sent.
+        if os.environ.get("CITENSE_ALLOW_GEMINI", "").lower() not in ("1", "true", "yes"):
+            providers = [p for p in providers if p[0] != "Google Gemini"]
         if self.llm_problem or not providers:
             return ExtractiveClient()
         return RouterClient([(label, OpenAICompatibleClient(model, url, key, s.request_timeout,
@@ -181,8 +193,49 @@ class CloudRuntime:
             self._users[digest] = (now, user)
         return user
 
-    def session(self, token: str, user: dict) -> "CloudCitense":
-        return CloudCitense(self, self.base.with_token(token), str(user["id"]))
+    def session(self, token: str, user: dict, client_ip: str = "") -> "CloudCitense":
+        svc = CloudCitense(self, self.base.with_token(token), str(user["id"]))
+        svc.ip_hash = self.hash_ip(client_ip)
+        svc.is_guest = bool(user.get("is_anonymous"))
+        return svc
+
+    def hash_ip(self, ip: str) -> str:
+        """Keyed SHA-256 of a network address: limits can be counted per address without ever storing one."""
+        if not ip:
+            return ""
+        key = (self.config.service_key or self.config.supabase_key or "citense").encode()
+        return hmac.new(key, ip.strip().encode(), hashlib.sha256).hexdigest()
+
+    def ip_quota(self, ip_hash: str, kind: str) -> None:
+        """Per-address hourly limit (needs the service key; refuses rather than allows if the check fails)."""
+        limit = self.config.ip_quotas.get(kind, 0)
+        if limit <= 0 or not ip_hash or self.admin is None:
+            return
+        try:
+            ok = self.admin.rpc("consume_ip_quota", {"p_ip_hash": ip_hash, "p_kind": kind, "p_limit": limit,
+                                                     "p_window_seconds": 3600})
+        except SupabaseError as e:
+            log.warning("IP limit check failed: %s", e)
+            raise ServiceError("Citense is busy right now. Please try again in a minute.", 503) from e
+        if ok is False:
+            raise ServiceError("Too many requests from your network this hour. Please try again later.", 429)
+
+    def purge_stale(self, days: int = 30, limit: int = 50) -> dict:
+        """Drop expired rate-limit records and delete guest accounts unused for `days` (files first)."""
+        if self.admin is None:
+            return {"skipped": "no service key"}
+        removed = 0
+        for uid in self.admin.rpc("stale_guest_accounts", {"p_days": days, "p_limit": limit}) or []:
+            uid = str(uid)
+            try:
+                files = self.admin.list_objects(BUCKET, uid)
+                if files:
+                    self.admin.remove(BUCKET, files)
+                self.admin.admin_delete_user(uid)
+                removed += 1
+            except SupabaseError as e:
+                log.warning("Could not remove stale guest %s: %s", uid[:8], e)
+        return {"guests_removed": removed}
 
     def health(self) -> dict:
         return {"ai": self.ai_connected, "llm": self.llm.name, "embeddings": bool(self.models and self.models.available),
@@ -201,6 +254,8 @@ class CloudCitense:
         self.sb = db
         self.user_id = user_id
         self.admin_mode = admin_mode  # demo seeding with the service role
+        self.ip_hash = ""
+        self.is_guest = False
         self.store = CloudStore(db, rt.admin)
         self.retriever = SupabaseRetriever(db, rt.models, self.store.documents_for)
         if rt.config.llm_judge and rt.ai_connected:
@@ -232,14 +287,15 @@ class CloudCitense:
     def quota(self, kind: str) -> None:
         if self.admin_mode:
             return
+        self.rt.ip_quota(self.ip_hash, kind)
         limit = self.rt.config.quotas.get(kind, 0)
         if limit <= 0:
             return
         try:
             ok = self.sb.rpc("consume_quota", {"p_kind": kind, "p_limit": limit, "p_window_seconds": 3600})
-        except SupabaseError as e:
-            log.warning("Quota check failed (allowing): %s", e)
-            return
+        except SupabaseError as e:  # never let work through unmetered
+            log.warning("Quota check failed: %s", e)
+            raise ServiceError("Citense is busy right now. Please try again in a minute.", 503) from e
         if ok is False:
             what = {"ask": "questions", "job": "reports, comparisons and reviews", "ingest": "paper imports"}[kind]
             raise ServiceError(f"You've reached the hourly limit for {what} ({limit}/hour). Please try again later.",
@@ -493,6 +549,30 @@ class CloudCitense:
                 log.warning("Could not remove %s: %s", row["pdf_path"], e)
         self.sb.delete("papers", [("id", "eq", paper_id)])
 
+    def delete_account(self) -> None:
+        """Delete this person's account: their uploaded files, then the account, which removes every row they own."""
+        if self.admin_mode or not self.user_id:
+            raise ServiceError("Not signed in.", 401)
+        if self.rt.admin is None:
+            raise ServiceError("Account deletion is unavailable right now. Please try again later.", 503)
+        self.rt.ip_quota(self.ip_hash, "account")
+        try:
+            files = self.sb.list_objects(BUCKET, self.user_id)
+            if files:
+                self.sb.remove(BUCKET, files)
+        except SupabaseError as e:  # fall back to the service key for the person's own folder only
+            log.warning("Removing files with the user token failed (%s); using the service key", e)
+            files = self.rt.admin.list_objects(BUCKET, self.user_id)
+            if files:
+                self.rt.admin.remove(BUCKET, [f for f in files if f.startswith(f"{self.user_id}/")])
+        try:
+            self.rt.admin.admin_delete_user(self.user_id)
+        except SupabaseError as e:
+            log.warning("Account deletion failed: %s", e)
+            raise ServiceError("Your account couldn't be deleted. Please try again.", 502) from e
+        with self.rt._lock:
+            self.rt._users.clear()  # forget cached sessions so the old token stops working here at once
+
     # ==================================================================== questions
     def _history(self, conversation_id: str, turns: int = 3) -> list[tuple[str, str]]:
         rows = self.sb.select("messages", "role,content", [("conversation_id", "eq", conversation_id)],
@@ -589,6 +669,8 @@ class CloudCitense:
         row = self.require_paper(paper_id)
         if row.get("status") != "ready":
             raise ServiceError("This paper is still being processed.", 409)
+        if row.get("is_public") and not self.admin_mode:
+            refresh = False  # the demo library's reports are shared by everyone: visitors can't overwrite them
         if not refresh and (cached := self.cached_report(paper_id)) is not None:
             return cached
         with self.rt.flight(("report", paper_id, self.user_id if not row.get("is_public") else "")):
@@ -634,6 +716,8 @@ class CloudCitense:
         rows = self.require_papers(ids)
         key = self._comparison_key(ids)
         shared = all(r.get("is_public") for r in rows.values())
+        if shared and not self.admin_mode:
+            refresh = False  # shared demo comparisons are read-only too
 
         def cached() -> Optional[PaperComparison]:
             for r in sorted(self.sb.select("comparisons", "owner,data", [("cache_key", "eq", key)], limit=3),

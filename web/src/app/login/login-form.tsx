@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeNextPath } from "@/lib/safe";
 import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 import { MailCheck } from "lucide-react";
@@ -9,8 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { Button, ErrorNote, Field, Logo, inputClass } from "@/components/ui";
 
 function nextPath(): string {
-  const next = new URLSearchParams(window.location.search).get("next") ?? "/library";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/library";
+  return safeNextPath(new URLSearchParams(window.location.search).get("next"));
 }
 
 export function LoginForm() {
@@ -99,6 +100,12 @@ export function LoginForm() {
               </Button>
               <p className="mt-3 text-sm text-ink-3">
                 Guests can try everything. Add an email later in Account to keep your work.
+              </p>
+              <p className="mt-6 text-sm text-ink-3">
+                Your data stays private to you.{" "}
+                <Link href="/privacy" className="font-medium text-pen hover:underline">
+                  How Citense handles it
+                </Link>
               </p>
               <div className="mt-6">
                 <ErrorNote error={error} />

@@ -224,7 +224,8 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
       </div>
     );
   }
-  return <ReportView report={shown} onOpen={onOpen} onRefresh={() => write(true)} refreshing={job.running} />;
+  // demo-library reports are shared by everyone, so only your own papers offer a rewrite
+  return <ReportView report={shown} onOpen={onOpen} onRefresh={paper.is_public ? undefined : () => write(true)} refreshing={job.running} />;
 }
 
 function RelatedTab({ paper }: { paper: Paper }) {
@@ -287,9 +288,9 @@ function RelatedTab({ paper }: { paper: Paper }) {
 
 function AboutTab({ paper }: { paper: Paper }) {
   const links = [
-    paper.arxiv_id && { href: `https://arxiv.org/abs/${paper.arxiv_id}`, label: `arXiv ${paper.arxiv_id}` },
-    paper.doi && { href: `https://doi.org/${paper.doi}`, label: `DOI ${paper.doi}` },
-    paper.s2_id && { href: `https://www.semanticscholar.org/paper/${paper.s2_id}`, label: "Semantic Scholar" },
+    paper.arxiv_id && { href: `https://arxiv.org/abs/${encodeURIComponent(paper.arxiv_id)}`, label: `arXiv ${paper.arxiv_id}` },
+    paper.doi && { href: `https://doi.org/${encodeURIComponent(paper.doi).replace(/%2F/g, "/")}`, label: `DOI ${paper.doi}` },
+    paper.s2_id && { href: `https://www.semanticscholar.org/paper/${encodeURIComponent(paper.s2_id)}`, label: "Semantic Scholar" },
   ].filter(Boolean) as { href: string; label: string }[];
   return (
     <div className="space-y-6">

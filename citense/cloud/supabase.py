@@ -60,9 +60,6 @@ class Supabase:
         if extra:
             h.update(extra)
         return h
-        if extra:
-            h.update(extra)
-        return h
 
     def _request(self, method: str, path: str, *, params=None, json_body=None, data=None, headers=None,
                  retries: int = 2) -> requests.Response:
@@ -152,6 +149,13 @@ class Supabase:
         if paths:
             self._request("DELETE", f"/storage/v1/object/{bucket}", json_body={"prefixes": paths})
 
+    def list_objects(self, bucket: str, prefix: str, limit: int = 1000) -> list[str]:
+        """Names of the files directly inside ``prefix`` (a folder), as full paths."""
+        r = self._request("POST", f"/storage/v1/object/list/{bucket}",
+                          json_body={"prefix": prefix, "limit": limit, "offset": 0})
+        folder = prefix.rstrip("/")
+        return [f"{folder}/{o['name']}" for o in (r.json() or []) if o.get("name") and o.get("id")]
+
     def signed_url(self, bucket: str, path: str, expires_in: int = 3600) -> str:
         r = self._request("POST", f"/storage/v1/object/sign/{bucket}/{quote(path)}",
                           json_body={"expiresIn": int(expires_in)})
@@ -164,6 +168,12 @@ class Supabase:
         if not self.token:
             raise SupabaseError(401, "not signed in")
         return self._request("GET", "/auth/v1/user", retries=1).json()
+
+    def admin_delete_user(self, user_id: str) -> None:
+        """Delete an account (service key only). Every row the person owns goes with it through the foreign keys."""
+        if self.token:
+            raise SupabaseError(403, "account deletion needs the service key")
+        self._request("DELETE", f"/auth/v1/admin/users/{quote(str(user_id))}", retries=1)
 
 
 def vector_literal(vec: Sequence[float]) -> str:

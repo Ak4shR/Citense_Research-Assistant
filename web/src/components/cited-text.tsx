@@ -17,31 +17,83 @@ export function expandMarkers(group: string): number[] {
   return out;
 }
 
+type Part = { kind: "text"; text: string } | { kind: "cite"; ns: number[] };
+
+function citeButtons(ns: number[], key: string, active: number | null, onCite?: (n: number) => void): ReactNode[] {
+  return ns.map((n, i) => (
+    <button
+      key={`${key}-${i}`}
+      type="button"
+      className="cite"
+      aria-pressed={active === n}
+      aria-label={`Show source ${n}`}
+      onClick={() => onCite?.(n)}
+    >
+      {n}
+    </button>
+  ));
+}
+
+/**
+ * Text with pressable citation markers. Each group of markers is kept on one line with the word before it and the
+ * punctuation after it ("pairs¹ ²."), so a marker never wraps onto a line of its own.
+ */
 function inline(text: string, active: number | null, onCite?: (n: number) => void, known?: Set<number>): ReactNode[] {
-  const nodes: ReactNode[] = [];
+  // 1. split into text and marker groups; consecutive groups ("[1] [2]") merge into one
+  const parts: Part[] = [];
   let last = 0;
-  let key = 0;
   for (const m of text.matchAll(MARKER)) {
     const start = m.index ?? 0;
-    if (start > last) nodes.push(...bold(text.slice(last, start), key++));
-    for (const n of expandMarkers(m[1])) {
-      if (known && !known.has(n)) continue;
-      nodes.push(
-        <button
-          key={`c${key++}`}
-          type="button"
-          className="cite"
-          aria-pressed={active === n}
-          aria-label={`Show source ${n}`}
-          onClick={() => onCite?.(n)}
-        >
-          {n}
-        </button>,
-      );
+    const between = text.slice(last, start);
+    const ns = expandMarkers(m[1]).filter((n) => !known || known.has(n));
+    const prev = parts[parts.length - 1];
+    if (prev?.kind === "cite" && !between.trim()) prev.ns.push(...ns);
+    else {
+      const after = text.slice(start + m[0].length, start + m[0].length + 1);
+      // a dropped marker right before punctuation mustn't leave a stray space ("one ." -> "one.")
+      const keep = !ns.length && /[.,;:!?)]/.test(after) ? between.replace(/\s+$/, "") : between;
+      if (keep) parts.push({ kind: "text", text: keep });
+      if (ns.length) parts.push({ kind: "cite", ns });
     }
     last = start + m[0].length;
   }
-  if (last < text.length) nodes.push(...bold(text.slice(last), key++));
+  if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
+
+  // 2. render, gluing each marker group to its neighbours
+  const nodes: ReactNode[] = [];
+  let key = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part.kind === "text") {
+      // text right before a marker group is rendered with the group, so its last word can be glued to it
+      if (parts[i + 1]?.kind !== "cite") nodes.push(...bold(part.text, key++));
+      continue;
+    }
+    let word = "";
+    const prev = parts[i - 1];
+    if (prev?.kind === "text") {
+      const trimmed = prev.text.replace(/\s+$/, "");
+      word = trimmed.match(/\S+$/)?.[0] ?? "";
+      nodes.push(...bold(trimmed.slice(0, trimmed.length - word.length), key++));
+    }
+    // and the punctuation off the text that follows
+    let punct = "";
+    const next = parts[i + 1];
+    if (next?.kind === "text") {
+      const m = next.text.match(/^\s*([.,;:!?)\]]+)/);
+      if (m) {
+        punct = m[1];
+        next.text = next.text.slice(m[0].length);
+      }
+    }
+    nodes.push(
+      <span key={`g${key++}`} className="whitespace-nowrap">
+        {word && bold(word, key++)}
+        {citeButtons(part.ns, `c${key++}`, active, onCite)}
+        {punct}
+      </span>,
+    );
+  }
   return nodes;
 }
 

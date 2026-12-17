@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeNextPath } from "@/lib/safe";
 import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 import { supabase } from "@/lib/supabase";
@@ -15,8 +16,7 @@ export function Callback() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const next = params.get("next") ?? "/library";
-    const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/library";
+    const safeNext = safeNextPath(params.get("next"));
     const code = params.get("code");
     const failure = params.get("error_description");
     (async () => {

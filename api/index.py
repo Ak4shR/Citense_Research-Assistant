@@ -15,11 +15,11 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Iterator, Literal, Optional
+from typing import Annotated, Any, Callable, Iterator, Literal, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # the `citense` package lives at the repo root
 
-from fastapi import Depends, FastAPI, Header, Request  # noqa: E402
+from fastapi import Depends, FastAPI, Header, Query, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
@@ -29,7 +29,36 @@ from citense.cloud.service import CloudCitense, CloudRuntime, ServiceError, seed
 logging.basicConfig(level=os.environ.get("CITENSE_LOG_LEVEL", "INFO"))
 log = logging.getLogger("citense.api")
 
-app = FastAPI(title="Citense API", version="2.0.0", docs_url="/docs", redoc_url=None)
+# the interactive API docs are off in production (no need to publish a map of the API); set CITENSE_ENABLE_DOCS=1
+_docs = os.environ.get("CITENSE_ENABLE_DOCS", "").lower() in ("1", "true", "yes")
+app = FastAPI(title="Citense API", version="2.1.0", docs_url="/docs" if _docs else None, redoc_url=None,
+              openapi_url="/openapi.json" if _docs else None)
+
+MAX_BODY_BYTES = 2_000_000  # the largest legitimate request (pasted text) is well under this
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    "Cross-Origin-Resource-Policy": "same-site",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+}
+
+
+@app.middleware("http")
+async def _guard(request: Request, call_next):
+    """Refuse oversized bodies before reading them, and send security headers with every response."""
+    length = request.headers.get("content-length")
+    if length and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
+        return JSONResponse({"detail": "Request too large."}, status_code=413, headers=SECURITY_HEADERS)
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    if request.url.path.startswith("/v1/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 _origins = [o.strip().rstrip("/") for o in os.environ.get("CITENSE_ALLOWED_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
@@ -73,11 +102,17 @@ def _unexpected(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500)
 
 
-def session(authorization: str = Header(default="")) -> CloudCitense:
+def client_ip(request: Request) -> str:
+    """The caller's address. Vercel sets x-real-ip / x-forwarded-for itself and overwrites client-sent values."""
+    ip = request.headers.get("x-real-ip") or (request.headers.get("x-forwarded-for") or "").split(",")[0]
+    return (ip or (request.client.host if request.client else "")).strip()[:64]
+
+
+def session(request: Request, authorization: str = Header(default="")) -> CloudCitense:
     token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
     rt = runtime()
     user = rt.authenticate(token)
-    return rt.session(token, user)
+    return rt.session(token, user, client_ip(request))
 
 
 # ---------------------------------------------------------------------------- streaming helpers
@@ -139,33 +174,35 @@ def _agent_hooks(emit: Callable[[str, Any], None]):
 
 
 # ---------------------------------------------------------------------------- models
+UUID_RE = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+Id = Annotated[str, Field(pattern=UUID_RE, max_length=36)]
 class UploadIn(BaseModel):
-    project_id: str
-    pdf_path: str = Field(..., max_length=400)
+    project_id: Id
+    pdf_path: str = Field(..., max_length=400, pattern=r"^[0-9a-fA-F-]{36}/[A-Za-z0-9._-]+\.pdf$")
     filename: str = Field("", max_length=300)
 
 
 class TextIn(BaseModel):
-    project_id: str
+    project_id: Id
     text: str = Field(..., max_length=400_000)
     title: str = Field("", max_length=300)
 
 
 class ArxivIn(BaseModel):
-    project_id: str
+    project_id: Id
     text: str = Field(..., max_length=5000)
 
 
 class ScholarIn(BaseModel):
-    project_id: str
-    s2_id: str = Field(..., max_length=100)
+    project_id: Id
+    s2_id: str = Field(..., max_length=100, pattern=r"^[A-Za-z0-9:._/-]+$")
 
 
 class AskIn(BaseModel):
     question: str = Field(..., max_length=2000)
-    project_id: Optional[str] = None
-    paper_ids: Optional[list[str]] = Field(None, max_length=50)
-    conversation_id: Optional[str] = None
+    project_id: Optional[Id] = None
+    paper_ids: Optional[list[Id]] = Field(None, max_length=50)
+    conversation_id: Optional[Id] = None
 
 
 class ReportIn(BaseModel):
@@ -173,19 +210,19 @@ class ReportIn(BaseModel):
 
 
 class CompareIn(BaseModel):
-    paper_ids: list[str] = Field(..., min_length=2, max_length=6)
+    paper_ids: list[Id] = Field(..., min_length=2, max_length=6)
     refresh: bool = False
 
 
 class ReviewIn(BaseModel):
     topic: str = Field(..., max_length=300)
-    project_id: Optional[str] = None
-    paper_ids: Optional[list[str]] = Field(None, max_length=50)
+    project_id: Optional[Id] = None
+    paper_ids: Optional[list[Id]] = Field(None, max_length=50)
     sections: int = Field(4, ge=2, le=6)
 
 
 class CiteIn(BaseModel):
-    paper_ids: list[str] = Field(..., min_length=1, max_length=200)
+    paper_ids: list[Id] = Field(..., min_length=1, max_length=200)
     style: Literal["bibtex", "ris", "apa", "mla", "ieee"] = "bibtex"
 
 
@@ -205,14 +242,38 @@ def health(db: bool = False) -> dict:
         try:
             rt.base.select("projects", "id", [("is_public", "is", True)], limit=1)
             out["database"] = "ok"
-        except Exception as e:  # report, don't fail the health check (messages never contain keys)
-            out["database"] = f"error: {getattr(e, 'status', '')} {str(e)[:200]}".strip()
+        except Exception as e:  # logged for the owner; the public response only says it failed
+            log.warning("Health database check failed: %s", e)
+            out["database"] = "error"
+        _housekeeping(rt)
     return out
+
+
+_last_housekeeping = 0.0
+
+
+def _housekeeping(rt: CloudRuntime) -> None:
+    """At most every six hours: drop expired rate-limit records and delete guest accounts unused for 30 days."""
+    global _last_housekeeping
+    if time.time() - _last_housekeeping < 6 * 3600:
+        return
+    _last_housekeeping = time.time()
+    try:
+        log.info("Housekeeping: %s", rt.purge_stale())
+    except Exception:
+        log.exception("Housekeeping failed")
 
 
 @app.get("/v1/me")
 def me(svc: CloudCitense = Depends(session)) -> dict:
     return {"id": svc.user_id, "quotas": svc.rt.config.quotas, "ai": svc.rt.ai_connected}
+
+
+@app.delete("/v1/me")
+def delete_me(svc: CloudCitense = Depends(session)) -> dict:
+    """Delete the signed-in account and everything in it: projects, papers, files, chats, reports."""
+    svc.delete_account()
+    return {"ok": True}
 
 
 @app.post("/v1/papers/upload")
@@ -239,7 +300,7 @@ def add_scholar(body: ScholarIn, svc: CloudCitense = Depends(session)) -> Stream
 
 
 @app.delete("/v1/papers/{paper_id}")
-def delete_paper(paper_id: str, svc: CloudCitense = Depends(session)) -> dict:
+def delete_paper(paper_id: Id, svc: CloudCitense = Depends(session)) -> dict:
     svc.delete_paper(paper_id)
     return {"ok": True}
 
@@ -256,7 +317,7 @@ def ask(body: AskIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
 
 
 @app.get("/v1/papers/{paper_id}/report")
-def get_report(paper_id: str, svc: CloudCitense = Depends(session)) -> Optional[dict]:
+def get_report(paper_id: Id, svc: CloudCitense = Depends(session)) -> Optional[dict]:
     """The saved report, or null when none has been written yet."""
     svc.require_paper(paper_id)
     rep = svc.cached_report(paper_id)
@@ -264,7 +325,7 @@ def get_report(paper_id: str, svc: CloudCitense = Depends(session)) -> Optional[
 
 
 @app.post("/v1/papers/{paper_id}/report")
-def make_report(paper_id: str, body: ReportIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+def make_report(paper_id: Id, body: ReportIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
     def work(emit):
         on_event, progress = _agent_hooks(emit)
         return svc.paper_report(paper_id, refresh=body.refresh, on_event=on_event,
@@ -294,13 +355,15 @@ def review(body: ReviewIn, svc: CloudCitense = Depends(session)) -> StreamingRes
 
 
 @app.get("/v1/papers/{paper_id}/discover")
-def discover(paper_id: str, kind: Literal["related", "citations", "references"] = "related", limit: int = 12,
+def discover(paper_id: Id, kind: Literal["related", "citations", "references"] = "related", limit: int = 12,
              svc: CloudCitense = Depends(session)) -> dict:
     return {"papers": svc.discover(paper_id, kind, max(1, min(limit, 30)))}
 
 
 @app.get("/v1/search")
-def search(q: str, year: Optional[str] = None, open_access: bool = False, limit: int = 12,
+def search(q: Annotated[str, Query(min_length=1, max_length=300)],
+           year: Annotated[Optional[str], Query(max_length=9, pattern=r"^[0-9-]*$")] = None,
+           open_access: bool = False, limit: int = 12,
            svc: CloudCitense = Depends(session)) -> dict:
     return {"papers": svc.search_scholar(q, max(1, min(limit, 25)), year, open_access)}
 
@@ -315,4 +378,5 @@ def cite(body: CiteIn, svc: CloudCitense = Depends(session)) -> PlainTextRespons
 @app.post("/v1/demo/seed")
 def demo_seed(svc: CloudCitense = Depends(session)) -> dict:
     """Builds the public demo library the first time anyone signs in (idempotent; needs the service key)."""
+    svc.rt.ip_quota(svc.ip_hash, "seed")
     return seed_demo(svc.rt)

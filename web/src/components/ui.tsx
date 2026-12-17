@@ -21,11 +21,13 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 /* ------------------------------------------------------------------ brand */
 export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
   return (
-    <Link href={href} className={cx("inline-flex items-baseline font-semibold tracking-tight text-ink", size === "lg" ? "text-2xl" : "text-lg")}>
+    <Link href={href} className={cx("inline-flex items-center gap-2 font-semibold tracking-tight text-ink", size === "lg" ? "text-2xl" : "text-lg")}>
+      <svg aria-hidden viewBox="0 0 64 64" className={size === "lg" ? "size-7" : "size-6"}>
+        <rect width="64" height="64" rx="14" fill="#2f45c8" />
+        <path d="M40.5 22.6a12 12 0 1 0 0 18.8" fill="none" stroke="#fff" strokeWidth="6.5" strokeLinecap="round" />
+        <rect x="42" y="12" width="12" height="12" rx="3" fill="#ffe35a" />
+      </svg>
       Citense
-      <span aria-hidden className="cite" style={{ fontSize: "0.5em", cursor: "inherit" }}>
-        1
-      </span>
     </Link>
   );
 }
@@ -252,10 +254,11 @@ export function percent(x: number): string {
 }
 
 export function timeAgo(iso: string): string {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
   if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)} d ago`;
-  return new Date(iso).toLocaleDateString();
+  if (s < 3600) return ago(Math.floor(s / 60), "minute");
+  if (s < 86400) return ago(Math.floor(s / 3600), "hour");
+  if (s < 86400 * 30) return ago(Math.floor(s / 86400), "day");
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }

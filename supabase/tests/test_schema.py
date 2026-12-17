@@ -181,3 +181,147 @@ def test_paper_similarity_respects_privacy(data, admin):
         rows = con.execute("select a from paper_similarity(%s::uuid[])",
                            ([data["alice_paper"], data["demo_paper"]],)).fetchall()
         assert {str(r[0]) for r in rows} == {str(data["demo_paper"])}
+
+
+# ---------------------------------------------------------------------------- security hardening (Dec 2026 audit)
+def test_nobody_can_read_or_touch_another_persons_private_data(data):
+    with as_user(ALICE) as con:
+        conv = con.execute("insert into conversations (project_id, title) values (%s, 'private chat') returning id",
+                           (data["alice_project"],)).fetchone()[0]
+        con.execute("insert into messages (conversation_id, role, content) values (%s, 'user', 'my secret question')",
+                    (conv,))
+    with as_user(BOB) as con:
+        for table in ("projects", "conversations", "messages", "reviews", "usage_events", "extractions", "reports"):
+            rows = con.execute(f"select owner from {table} where owner = %s", (ALICE,)).fetchall()
+            assert rows == [], f"Bob can read Alice's {table}"
+        assert con.execute("update messages set content = 'x' where conversation_id = %s", (conv,)).rowcount == 0
+        assert con.execute("delete from conversations where id = %s", (conv,)).rowcount == 0
+    for table in ("conversations", "messages", "reviews", "usage_events"):  # signed out: no private table at all
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with as_user(None) as con:
+                con.execute(f"select 1 from {table} limit 1")
+
+
+def test_truncate_and_ddl_are_impossible_from_the_browser_roles(data):
+    for uid in (BOB, None):
+        for table in ("papers", "chunks", "projects", "messages"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                with as_user(uid) as con:
+                    con.execute(f"truncate {table} cascade")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with as_user(uid) as con:
+                con.execute("drop table papers")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with as_user(uid) as con:
+                con.execute("select * from private.owner_usage")
+
+
+def test_signed_out_visitors_cannot_write_or_run_search(data):
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with as_user(None) as con:
+            con.execute("insert into projects (name) values ('anon')")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with as_user(None) as con:
+            con.execute("select * from match_chunks(null, 'x', %s, 5)", ([data["demo_paper"]],))
+
+
+def test_search_text_is_never_executed_as_sql(data):
+    hostile = ["'; drop table papers; --", "x') or 1=1 --", "\\'; select pg_sleep(5); --", "<script>alert(1)</script>",
+               "a & | ! ( ) : * ' \" \\"]
+    with as_user(ALICE) as con:
+        for q in hostile:
+            con.execute("select id from match_chunks(null, %s, %s, 5)", (q, [data["alice_paper"]])).fetchall()
+        assert con.execute("select count(*) from papers").fetchone()[0] >= 1
+
+
+def test_rows_cannot_be_moved_into_someone_elses_project_or_paper(data):
+    with as_user(BOB) as con:
+        bp = con.execute("insert into projects (name) values ('Bob research') returning id").fetchone()[0]
+        bpaper = con.execute("insert into papers (project_id, title) values (%s, 'Bob paper') returning id",
+                             (bp,)).fetchone()[0]
+        con.execute("insert into chunks (id, paper_id, owner, idx, text) values (%s, %s, %s, 0, 'bob text')",
+                    (f"{bpaper}:0", bpaper, BOB))
+    moves = [("update papers set project_id = %s where id = %s", (data["alice_project"], bpaper)),
+             ("update papers set project_id = %s where id = %s", (data["demo_project"], bpaper)),
+             ("update chunks set paper_id = %s where id = %s", (data["alice_paper"], f"{bpaper}:0")),
+             ("insert into conversations (project_id, title) values (%s, 'x')", (data["alice_project"],)),
+             ("insert into reviews (project_id, topic, data) values (%s, 'x', '{}')", (data["alice_project"],)),
+             ("insert into comparisons (project_id, paper_ids, cache_key, data) values (%s, '{}', 'k', '{}')",
+              (data["alice_project"],)),
+             ("update papers set owner = %s where id = %s", (ALICE, bpaper))]
+    for sql, args in moves:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with as_user(BOB) as con:
+                con.execute(sql, args)
+
+
+def test_per_account_limits_stop_anyone_filling_the_database(admin, data):
+    eve = str(uuid.uuid4())
+    admin.execute("insert into auth.users (id, email) values (%s, 'eve@example.com')", (eve,))
+    try:
+        with as_user(eve) as con:
+            for i in range(50):
+                con.execute("insert into projects (name) values (%s)", (f"p{i}",))
+        with pytest.raises(psycopg.errors.RaiseException, match="Account limit"):
+            with as_user(eve) as con:
+                con.execute("insert into projects (name) values ('one too many')")
+        with as_user(eve) as con:  # deleting frees the allowance again
+            con.execute("delete from projects where name = 'p0'")
+            con.execute("insert into projects (name) values ('fits again')")
+        # the shared demo library (no owner) is never limited
+        admin.execute("insert into projects (owner, name, is_public) values (null, 'Demo extra', true)")
+        admin.execute("delete from projects where owner is null and name = 'Demo extra'")
+    finally:
+        admin.execute("delete from auth.users where id = %s", (eve,))
+    assert admin.execute("select count(*) from projects where owner = %s", (eve,)).fetchone()[0] == 0
+
+
+def test_oversized_text_and_script_links_are_rejected(data):
+    bad = [("insert into projects (name) values (%s)", ("x" * 201,)),
+           ("update papers set url = 'javascript:alert(1)' where id = %s", (data["alice_paper"],)),
+           ("insert into chunks (id, paper_id, owner, idx, text) values ('big', %s, %s, 9, %s)",
+            (data["alice_paper"], ALICE, "y" * 20001))]
+    for sql, args in bad:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with as_user(ALICE) as con:
+                con.execute(sql, args)
+
+
+@contextmanager
+def as_service():
+    con = psycopg.connect(DSN)
+    try:
+        con.execute("set role service_role")
+        yield con
+        con.commit()
+    finally:
+        con.close()
+
+
+def test_ip_limits_count_per_address_and_only_the_api_can_use_them(data):
+    h1, h2 = uuid.uuid4().hex * 2, uuid.uuid4().hex * 2  # fresh 64-char hashes each run
+    with as_service() as con:
+        got = [con.execute("select consume_ip_quota(%s, 'ask', 2, 3600)", (h1,)).fetchone()[0] for _ in range(3)]
+        assert got == [True, True, False]
+        assert con.execute("select consume_ip_quota(%s, 'ask', 2, 3600)", (h2,)).fetchone()[0] is True
+        assert con.execute("select consume_ip_quota('not-a-hash', 'ask', 2, 3600)").fetchone()[0] is False
+    for uid in (BOB, None):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with as_user(uid) as con:
+                con.execute("select consume_ip_quota(%s, 'ask', 1000, 3600)", (h1,))
+
+
+def test_stale_guest_accounts_are_found_and_real_accounts_are_kept(admin, data):
+    old_guest, new_guest, old_member = (str(uuid.uuid4()) for _ in range(3))
+    admin.execute("insert into auth.users (id, is_anonymous, created_at) values "
+                  "(%s, true, now() - interval '90 days'), (%s, true, now()), (%s, false, now() - interval '90 days')",
+                  (old_guest, new_guest, old_member))
+    try:
+        with as_service() as con:
+            ids = {str(r[0]) for r in con.execute("select stale_guest_accounts(30, 50)")}
+        assert old_guest in ids and new_guest not in ids and old_member not in ids
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with as_user(BOB) as con:
+                con.execute("select stale_guest_accounts(30, 50)")
+    finally:
+        admin.execute("delete from auth.users where id in (%s, %s, %s)", (old_guest, new_guest, old_member))
