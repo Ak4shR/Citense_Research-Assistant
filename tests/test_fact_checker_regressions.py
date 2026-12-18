@@ -110,3 +110,15 @@ def test_quote_mode_reports_use_the_papers_own_sections(tmp_path):
     rep = app.cached_report(chunking.doc_id)
     assert "We test four strategies" in rep.section("Method & architecture").text
     assert "QASPER contains only NLP papers" in rep.section("Limitations & future work").text
+
+
+def test_a_hedge_next_to_a_cited_answer_does_not_throw_the_answer_away():
+    """Regression: the model answered the limitations with citations, then added that the sources "do not contain
+    enough information to answer this question fully", and the whole answer was replaced by a refusal."""
+    text = ("Annotation covered only 300 answers [6]. The provided sources do not contain enough information to "
+            "answer this question fully.")
+    rep = check(text)
+    assert rep.status != "insufficient_evidence" and "300 answers" in rep.answer
+    assert "enough information" not in rep.answer
+    assert check("The provided sources do not contain enough information to answer this question.").status == \
+        "insufficient_evidence"

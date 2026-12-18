@@ -20,6 +20,8 @@ from typing import Optional
 from ..ingest.text_utils import content_overlap, split_sentences, tokenize, truncate
 from ..schemas import Citation, RetrievedChunk, SentenceSupport
 from .prompts import INSUFFICIENT
+
+REFUSAL_START = "do not contain enough information"
 from .verification import LexicalNLI, NLIScorer, best_evidence, unsupported_numbers, verify_quotes
 
 
@@ -201,8 +203,13 @@ def check_answer(
     if not contexts:
         return GuardrailReport(text or INSUFFICIENT, [], [], 0.0, 0.0, "insufficient_evidence",
                                warnings + ["No relevant sources were retrieved."], raw_answer=raw)
-    if INSUFFICIENT.lower()[:45] in text.lower():
-        return GuardrailReport(INSUFFICIENT, [], [], 1.0, 1.0, "insufficient_evidence", warnings, raw_answer=raw)
+    if REFUSAL_START in text.lower():
+        # A refusal sentence next to cited claims ("...; the sources do not contain enough information to answer this
+        # fully") is a hedge: drop it and check the rest. Only an answer with nothing cited is a refusal.
+        kept = [s for s in split_sentences(text) if REFUSAL_START not in s.lower()]
+        if not any(re.search(r"\[\d+\]", s) for s in kept):
+            return GuardrailReport(INSUFFICIENT, [], [], 1.0, 1.0, "insufficient_evidence", warnings, raw_answer=raw)
+        text = " ".join(kept)
 
     bad_quotes = verify_quotes(text, [rc.chunk.text for rc in contexts])
     if bad_quotes:
