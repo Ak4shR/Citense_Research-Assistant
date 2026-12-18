@@ -40,7 +40,7 @@ from .supabase import Supabase, SupabaseError, vector_literal
 
 log = logging.getLogger(__name__)
 
-RESULTS_VERSION = "cloud-2"  # bump when report/comparison logic changes: saved copies are rebuilt once
+RESULTS_VERSION = "cloud-3"  # bump when report/comparison logic changes: saved copies are rebuilt once
 BUCKET = "papers"
 MAX_PAGES = 120
 MAX_CHUNKS = 900

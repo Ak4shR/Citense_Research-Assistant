@@ -221,7 +221,7 @@ SECTION_HOMES: dict[str, tuple[str, ...]] = {
     "Data & experimental setup": ("experiment", "setup", "setting", "dataset", "data", "task", "evaluation",
                                   "implementation", "benchmark", "baseline"),
     "Key results": ("result", "evaluation", "experiment", "analysis", "comparison", "performance"),
-    "Limitations & future work": ("limitation", "conclusion", "discussion", "future", "analysis", "broader"),
+    "Limitations & future work": ("limitation", "conclusion", "discussion", "future", "broader"),
 }
 OTHER_PEOPLES_WORK = ("related work", "background", "prior work", "previous work", "literature", "reference",
                       "bibliography", "acknowledg")
@@ -241,7 +241,11 @@ def focus_passages(title: str, contexts: list[RetrievedChunk], k: int) -> list[R
 
     own = [rc for rc in contexts if kind(rc) < 3]
     pool = own if len(own) >= min(2, len(contexts)) else contexts
-    return sorted(pool, key=kind)[:k]  # stable: keeps the reranker's order within each group
+    # The reranker's two best passages always stay (it may know better, e.g. limitations kept in an appendix);
+    # the rest of the room goes to the part of the paper that usually answers this section.
+    keep = pool[:2]
+    rest = sorted(pool[2:], key=kind)  # stable: keeps the reranker's order within each group
+    return (keep + rest)[:k]
 
 
 def _step(steps: list[AgentStep], agent: str, action: str, detail: str, t0: float) -> list[AgentStep]:
