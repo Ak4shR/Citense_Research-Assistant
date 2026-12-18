@@ -535,8 +535,17 @@ def test_short_questions_about_one_paper_are_answered_not_refused(world):
                                                              "paper_ids": [paper["id"]]})
     ans = next(d for e, d in sse(r) if e == "answer")
     assert len(ans["contexts"]) > 0, ans.get("warnings")  # passages reach the model instead of being thrown away
-    assert paper["title"] in ans["search_queries"][0]  # searched with the paper's title, answered as asked
+    assert "future work" in ans["search_queries"][0]  # searched for what limitations sound like
     # across a whole project an unrelated question is still refused
     r = world.client.post("/v1/ask", headers=world.h(), json={"question": "Who won the 1998 football world cup?",
                                                              "project_id": world.project})
     assert next(d for e, d in sse(r) if e == "answer")["status"] == "insufficient_evidence"
+
+
+def test_short_questions_search_for_what_they_mean():
+    from citense.cloud.service import question_hint
+    assert "future work" in question_hint("What are the limitations?")
+    assert "we propose" in question_hint("What is the main contribution?")
+    assert "baseline" in question_hint("How was the method evaluated?")
+    assert question_hint("What learning rate and batch size did the authors pick for the critic model training?") == ""
+    assert question_hint("Who wrote it?") == ""

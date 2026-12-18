@@ -47,6 +47,31 @@ MAX_CHUNKS = 900
 EventSink = Optional[Callable[[dict], None]]
 
 
+
+# What a short, subject-less question is really asking for, in the words papers use for it.
+QUESTION_HINTS: list[tuple[tuple[str, ...], str]] = [
+    (("limitation", "weakness", "drawback", "shortcoming", "future work", "downside"),
+     "limitation future work leave drawback however fails conclusion"),
+    (("contribution", "novel", "new about", "propose", "main idea"),
+     "we propose we introduce we present contribution novel"),
+    (("evaluat", "experiment", "tested", "benchmark", "baseline"),
+     "experiments evaluation dataset baseline metric setup"),
+    (("result", "perform", "accuracy", "finding", "how well", "outperform"),
+     "results outperforms improves accuracy achieves table"),
+    (("dataset", "data used", "training data", "corpus"), "dataset data training corpus benchmark"),
+    (("method", "approach", "architecture", "how does it work", "how it works", "model work"),
+     "method approach architecture model framework"),
+    (("problem", "motivation", "why"), "problem challenge motivation introduction"),
+]
+
+
+def question_hint(question: str) -> str:
+    q = question.lower()
+    if len(q.split()) > 12:  # a detailed question already says what it is looking for
+        return ""
+    return " ".join(words for keys, words in QUESTION_HINTS if any(k in q for k in keys))[:200]
+
+
 class ServiceError(RuntimeError):
     """An error that is safe to show to the person, with an HTTP status."""
 
@@ -632,11 +657,10 @@ class CloudCitense:
         yield {"event": "meta", "data": {"conversation_id": conversation_id, "papers": len(scope)}}
         self.sb.insert("messages", {"conversation_id": conversation_id, "role": "user", "content": question},
                        returning=False)
-        if len(scope) == 1:
-            # The person chose this paper, so a short question ("What are the limitations?") is about it:
-            # search with its title too, and never refuse for low relevance - the answer can only come from it.
-            title = (self.store.paper(scope[0]) or {}).get("title") or ""
-            overrides.setdefault("search_hint", title[:200])
+        hint = question_hint(question)
+        if hint:  # short questions name what they want, not where it is: add the words papers use for it
+            overrides.setdefault("search_hint", hint)
+        if len(scope) == 1:  # the person chose this paper: the answer can only come from it, so never refuse early
             overrides.setdefault("min_rerank_score", 0.0)
         yield {"event": "status", "data": {"stage": "searching"}}
         final: Optional[GroundedAnswer] = None
