@@ -166,6 +166,7 @@ class LiteratureReviewAgents:
                 overrides.update(use_query_rewriting=False, use_hyde=False, min_rerank_score=0.0)
             elif s.attempts:
                 overrides["use_query_rewriting"] = True
+            overrides.update(self.section_overrides(s))
             q = f"{state['topic']}: {s.question}" if s.attempts else s.question
             return i, self.pipeline.prepare(q, doc_ids=state.get("doc_ids"), year_range=state.get("year_range"),
                                             **overrides)
@@ -177,6 +178,9 @@ class LiteratureReviewAgents:
         detail = f"round {rnd}: {len(todo)} section(s), {found} passages"
         return {"sections": sections, "prepared": prepared, "round": rnd,
                 "steps": self._step(state, "Retriever", "search", detail, t0)}
+
+    def section_overrides(self, section: ReviewSection) -> dict:
+        return {}
 
     def writer(self, state: ReviewState) -> dict:
         t0 = time.perf_counter()

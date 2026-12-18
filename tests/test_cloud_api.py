@@ -524,3 +524,19 @@ def test_saved_reports_survive_a_change_of_model_providers(world, monkeypatch):
         r["generator"] = r["generator"].replace(world.rt.llm.name, "cloudflare/x → groq/y → gemini/z")
     got = world.client.get(f"/v1/papers/{p1['id']}/report", headers=world.h())
     assert got.json() is not None and got.json()["latency_ms"] == first["latency_ms"]
+
+
+def test_short_questions_about_one_paper_are_answered_not_refused(world):
+    """Regression: "What are the limitations?" on a paper retrieved nothing because the reranker scored every passage
+    of a subject-less question below the relevance cut-off."""
+    paper = world.upload(PDFS[0])
+    world.rt.settings.min_rerank_score = 0.999  # nothing clears this
+    r = world.client.post("/v1/ask", headers=world.h(), json={"question": "What are the limitations?",
+                                                             "paper_ids": [paper["id"]]})
+    ans = next(d for e, d in sse(r) if e == "answer")
+    assert len(ans["contexts"]) > 0, ans.get("warnings")  # passages reach the model instead of being thrown away
+    assert paper["title"] in ans["search_queries"][0]  # searched with the paper's title, answered as asked
+    # across a whole project an unrelated question is still refused
+    r = world.client.post("/v1/ask", headers=world.h(), json={"question": "Who won the 1998 football world cup?",
+                                                             "project_id": world.project})
+    assert next(d for e, d in sse(r) if e == "answer")["status"] == "insufficient_evidence"

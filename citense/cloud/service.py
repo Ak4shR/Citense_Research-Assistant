@@ -632,6 +632,12 @@ class CloudCitense:
         yield {"event": "meta", "data": {"conversation_id": conversation_id, "papers": len(scope)}}
         self.sb.insert("messages", {"conversation_id": conversation_id, "role": "user", "content": question},
                        returning=False)
+        if len(scope) == 1:
+            # The person chose this paper, so a short question ("What are the limitations?") is about it:
+            # search with its title too, and never refuse for low relevance - the answer can only come from it.
+            title = (self.store.paper(scope[0]) or {}).get("title") or ""
+            overrides.setdefault("search_hint", title[:200])
+            overrides.setdefault("min_rerank_score", 0.0)
         yield {"event": "status", "data": {"stage": "searching"}}
         final: Optional[GroundedAnswer] = None
         started = False

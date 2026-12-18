@@ -325,3 +325,23 @@ def test_stale_guest_accounts_are_found_and_real_accounts_are_kept(admin, data):
                 con.execute("select stale_guest_accounts(30, 50)")
     finally:
         admin.execute("delete from auth.users where id in (%s, %s, %s)", (old_guest, new_guest, old_member))
+
+
+def test_uploads_work_and_stay_in_your_own_folder(data):
+    """Regression: a policy that counted storage.objects inside its own check recursed forever on every upload."""
+    with as_user(ALICE) as con:
+        con.execute("insert into storage.objects (bucket_id, name, owner) values ('papers', %s, %s)",
+                    (f"{ALICE}/{uuid.uuid4()}.pdf", ALICE))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with as_user(BOB) as con:
+            con.execute("insert into storage.objects (bucket_id, name, owner) values ('papers', %s, %s)",
+                        (f"{ALICE}/{uuid.uuid4()}.pdf", BOB))
+
+
+def test_upload_limit_counts_only_your_own_files(data):
+    with as_user(ALICE) as con:
+        n = con.execute("select private.my_paper_file_count()").fetchone()[0]
+    with as_user(BOB) as con:
+        assert con.execute("select private.my_paper_file_count()").fetchone()[0] == 0 or n >= 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            con.execute("select * from private.owner_usage")

@@ -210,6 +210,40 @@ def _merge_contexts(groups: list[list[RetrievedChunk]], limit: int = 10) -> list
     return out
 
 
+# Where in a paper each report section is answered. Related work and reference lists describe *other* papers, so
+# they are only used when nothing else was found; appendices come after the main text.
+SECTION_HOMES: dict[str, tuple[str, ...]] = {
+    "Summary": ("abstract", "introduction", "conclusion"),
+    "Research problem": ("abstract", "introduction", "motivation", "problem"),
+    "Key contributions": ("abstract", "introduction", "conclusion", "contribution"),
+    "Method & architecture": ("method", "approach", "model", "architecture", "framework", "overview",
+                              "formali", "training", "inference", "design", "system"),
+    "Data & experimental setup": ("experiment", "setup", "setting", "dataset", "data", "task", "evaluation",
+                                  "implementation", "benchmark", "baseline"),
+    "Key results": ("result", "evaluation", "experiment", "analysis", "comparison", "performance"),
+    "Limitations & future work": ("limitation", "conclusion", "discussion", "future", "analysis", "broader"),
+}
+OTHER_PEOPLES_WORK = ("related work", "background", "prior work", "previous work", "literature", "reference",
+                      "bibliography", "acknowledg")
+
+
+def focus_passages(title: str, contexts: list[RetrievedChunk], k: int) -> list[RetrievedChunk]:
+    """Keep the passages from the part of the paper that answers this report section, best first."""
+    homes = SECTION_HOMES.get(title, ())
+
+    def kind(rc: RetrievedChunk) -> int:
+        sec = (rc.chunk.section or "").lower()
+        if any(w in sec for w in OTHER_PEOPLES_WORK):
+            return 3
+        if any(w in sec for w in homes):
+            return 0
+        return 2 if "appendi" in sec or "supplement" in sec else 1  # main text before appendices
+
+    own = [rc for rc in contexts if kind(rc) < 3]
+    pool = own if len(own) >= min(2, len(contexts)) else contexts
+    return sorted(pool, key=kind)[:k]  # stable: keeps the reranker's order within each group
+
+
 def _step(steps: list[AgentStep], agent: str, action: str, detail: str, t0: float) -> list[AgentStep]:
     return list(steps) + [AgentStep(agent=agent, action=action, detail=detail[:400],
                                     ms=round((time.perf_counter() - t0) * 1000, 1))]
@@ -250,6 +284,21 @@ class PaperReportAgents(LiteratureReviewAgents):
         return graph.compile()
 
     VOICE = " Write in the third person ('The paper proposes', 'The authors show'), never as the authors ('we')."
+
+    def retriever(self, state: ReportState) -> dict:
+        """Search wider than needed, then keep the passages from the right part of the paper."""
+        out = super().retriever(state)
+        k = self.pipeline.settings.top_k
+        for i, prep in list(out["prepared"].items()):
+            title = out["sections"][i].title
+            picked = focus_passages(title, prep.contexts, k)
+            if picked != prep.contexts:
+                prep.contexts = picked
+                prep.context_text = format_context(picked)
+        return out
+
+    def section_overrides(self, section: ReviewSection) -> dict:
+        return {"top_k": min(3 * self.pipeline.settings.top_k, 24)}
 
     def writer_instruction(self, section: ReviewSection) -> str:
         if section.title == "Summary":

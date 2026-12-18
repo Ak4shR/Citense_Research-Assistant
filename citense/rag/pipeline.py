@@ -109,6 +109,11 @@ class RAGPipeline:
             timings["condense"] = (time.perf_counter() - t) * 1000
         use_rw = retrieval_overrides.pop("use_query_rewriting", None)
         use_hyde = retrieval_overrides.pop("use_hyde", None)
+        # words added to the search (never to the question the model answers), e.g. the paper's title when a
+        # question is asked about one paper: "What are the limitations?" -> "... Self-RAG: Learning to ..."
+        hint = (retrieval_overrides.pop("search_hint", None) or "").strip()
+        if hint and hint.lower() not in search_q.lower():
+            search_q = f"{search_q} {hint}"
         min_rel = retrieval_overrides.pop("min_rerank_score", None)
         min_rel = self.settings.min_rerank_score if min_rel is None else float(min_rel)
         use_rw = self.settings.use_query_rewriting if use_rw is None else use_rw
