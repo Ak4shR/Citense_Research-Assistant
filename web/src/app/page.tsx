@@ -1,119 +1,118 @@
-import { Appearance } from "@/components/appearance";
+import Image from "next/image";
 import Link from "next/link";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
+import { Appearance } from "@/components/appearance";
 import { Specimen } from "@/components/landing/specimen";
 import { TryButton } from "@/components/landing/try-button";
 import { Logo } from "@/components/ui";
+import "./home.css";
 
-const CAN_DO = [
-  {
-    title: "Ask across your papers",
-    text: "Questions are answered only from the papers in a project. Press a citation to see the exact passage, highlighted on its page in the PDF.",
-  },
-  {
-    title: "A report for every paper",
-    text: "Summary, method, findings and limitations, plus the datasets and numbers the paper reports. Each number is checked against the text.",
-  },
-  {
-    title: "Compare side by side",
-    text: "Two to six papers in one table, with reported results lined up by dataset and links to the passages behind them.",
-  },
-  {
-    title: "Find what to read next",
-    text: "Similar papers, citing papers and references from Semantic Scholar. Add one in a click; arXiv and open-access PDFs come in full.",
-  },
-  {
-    title: "Write a literature review",
-    text: "Planned, drafted and fact-checked section by section from your project's papers, with numbered citations you can follow.",
-  },
-  {
-    title: "Cite in any style",
-    text: "BibTeX, APA, MLA, IEEE or RIS for one paper or a whole selection, ready to paste into your reference manager.",
-  },
-];
-
-const STEPS = [
-  ["Find the passages", "Your question is matched against every passage by meaning and by keyword, then the best ones are re-ranked."],
-  ["Write from them alone", "The model answers using only those passages and cites one for every sentence."],
-  ["Check every sentence", "Each claim is tested against the passage it cites. Numbers must appear in the source; quotes must match."],
-  ["Remove what fails", "Unsupported sentences are taken out before you see the answer, and the checks stay open for you to read."],
-];
+const features = [
+  [
+    "matrix",
+    "Compare the evidence, row by row.",
+    "Read methods, datasets and limitations side by side. Follow any cited finding back to the paper. Results share a chart only when the dataset and metric match.",
+    "RAG and Self-RAG comparison with inline citations",
+  ],
+  [
+    "network",
+    "See who cites whom.",
+    "Follow a connection to the bibliography entry behind it. Larger circles identify papers cited more often within your project.",
+    "Citation graph of five research papers with arrows to cited papers",
+  ],
+  [
+    "report",
+    "Read the findings first.",
+    "Start with a paper’s contribution. Follow the citations through its methods, results and limitations. Values without a supporting passage stay out of the results table.",
+    "Self-RAG report with source markers for each section",
+  ],
+] as const;
 
 export default function Home() {
   return (
-    <div className="min-h-screen">
+    <div className="home">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-3 py-5 sm:px-6">
         <Logo />
-        <nav className="flex items-center gap-1 sm:gap-2">
+        <nav className="flex items-center gap-1 sm:gap-3">
           <Appearance />
-          <Link href="/login" className="rounded px-1 sm:px-3 py-2 text-[15px] font-medium text-ink-2 hover:text-ink">
+          <Link href="/login" className="rounded px-2 py-2 text-sm font-medium">
             Sign in
           </Link>
           <TryButton>Try it free</TryButton>
         </nav>
       </header>
-
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-14 px-6 pb-20 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
+        <div className="hero">
+          <h1>
+            Answers you can <em>trace</em> to the page.
+          </h1>
+          <p>Ask across your research papers. Follow each claim to the sentence that supports it.</p>
+          <div className="key-action">
+            <TryButton>
+              Explore five papers <ArrowUpRight size={18} />
+            </TryButton>
+          </div>
+          <p className="fine">Free to try · No account required</p>
+        </div>
+        <Specimen />
+        <p className="mt-5 px-6 text-center text-sm text-ink-2">Choose citation 1 or 2 to follow the evidence.</p>
+        <section className="checks">
           <div>
-            <h1 className="display max-w-[15ch] text-[2.9rem] sm:text-[4.6rem]">
-              Answers you can <em className="text-pen">trace</em> to the page.
-            </h1>
-            <p className="mt-6 max-w-[52ch] text-lg leading-relaxed text-ink-2">
-              Citense reads the research papers you give it and answers from them alone. Every sentence points to the passage it came from, and
-              anything the papers don&apos;t support is removed before you read it.
+            <h2>What gets checked?</h2>
+            <p>
+              Citense searches the papers you select, drafts an answer, then checks each sentence against its citations.
+              Claims that fail the checks are removed. Use the highlighted passage to judge the interpretation yourself.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <TryButton>Try it with example papers</TryButton>
-              <Link href="/login" className="inline-flex h-10 items-center rounded-[var(--radius-control)] border border-rule-2 bg-sheet px-4 font-medium hover:border-ink-3">
-                Sign in with email
+          </div>
+        </section>
+        <div className="tour">
+          {features.map(([id, title, body, alt]) => (
+            <section key={id}>
+              <div>
+                <h2>{title}</h2>
+                <p>{body}</p>
+              </div>
+              <div className={"product-shot " + id}>
+                {(["light", "dark"] as const).map((theme) => (
+                  <Image
+                    key={theme}
+                    src={"/screens/" + id + "-" + theme + ".png"}
+                    alt={alt}
+                    width={id === "network" ? 400 : id === "matrix" ? 1070 : 532}
+                    height={id === "network" ? 400 : id === "matrix" ? 800 : 980}
+                    unoptimized
+                    className={theme}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          <section>
+            <div>
+              <ShieldCheck size={32} className="mb-4 text-pen" />
+              <h2>Your library stays private.</h2>
+            </div>
+            <div>
+              <p>
+                Access controls separate accounts. Citense sends selected passages to configured AI services for
+                processing. You can delete your papers or your account in the workspace.
+              </p>
+              <Link href="/privacy" className="mt-4 inline-block text-pen underline underline-offset-4">
+                How your data is handled
               </Link>
             </div>
-            <p className="mt-4 text-sm text-ink-3">Free. No account needed to try it.</p>
-          </div>
-          <Specimen />
-        </section>
-
-        <section className="border-t border-rule bg-sheet">
-          <div className="mx-auto max-w-6xl px-6 py-16">
-            <h2 className="max-w-[28ch] display text-4xl">Everything you do with a stack of papers, in one place</h2>
-            <dl className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {CAN_DO.map((f) => (
-                <div key={f.title} className="folio">
-                  <dt className="font-semibold">{f.title}</dt>
-                  <dd className="mt-1.5 text-ink-2">{f.text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="display text-4xl">How an answer is checked</h2>
-          <ol className="mt-8 grid gap-8 md:grid-cols-4">
-            {STEPS.map(([title, text], i) => (
-              <li key={title} className="border-t-2 border-ink pt-4">
-                <span className="text-sm font-semibold text-pen">Step {i + 1}</span>
-                <h3 className="mt-1 font-semibold">{title}</h3>
-                <p className="mt-1.5 text-ink-2">{text}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-14 flex flex-wrap items-center gap-4 rounded-[var(--radius-panel)] bg-ink px-6 py-6 text-white sm:px-8">
-            <p className="mr-auto max-w-[48ch] text-lg">Start with five landmark papers on retrieval and RAG, or bring your own.</p>
-            <TryButton variant="secondary">Open the demo library</TryButton>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-rule">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-ink-3">
-          <span>Citense</span>
-          <span className="flex gap-5">
-            <Link href="/privacy" className="hover:text-ink">
-              Privacy
-            </Link>
-          </span>
+          </section>
         </div>
+        <div className="closing key-action">
+          <h2>Start with a paper.</h2>
+          <TryButton>
+            Open the demo library <ArrowUpRight size={18} />
+          </TryButton>
+        </div>
+      </main>
+      <footer className="mx-auto flex max-w-6xl items-center justify-between px-6 py-7 text-sm">
+        <Logo />
+        <Link href="/privacy">Privacy</Link>
       </footer>
     </div>
   );

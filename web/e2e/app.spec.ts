@@ -220,6 +220,9 @@ test("main layouts and both palettes @mobile", async ({ page }) => {
   };
   await page.goto("/");
   await capture("home");
+  await page.getByRole("combobox", { name: "Appearance" }).selectOption("dark");
+  await capture("home-dark");
+  await page.getByRole("combobox", { name: "Appearance" }).selectOption("light");
   await startAsGuest(page);
   await capture("library");
   await openDemo(page);
@@ -235,4 +238,23 @@ test("main layouts and both palettes @mobile", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Account and usage" })).toBeVisible();
   await capture("settings-dark");
+});
+
+test("a checked section appears before a paused worker resumes", async ({ page }) => {
+  await startAsGuest(page);
+  await openDemo(page);
+  await page.getByRole("link", {name: /^HyRAG/}).click();
+  const write = page.getByRole("button", {name:"Write the report"});
+  await write.waitFor();
+  let polls = 0;
+  await page.route("**/v1/papers/*/report", route => {
+    if (route.request().method() !== "POST" || polls++ > 0) return route.continue();
+    const pending = {pending:true,parts:[{title:"Checked section",text:"First claim [1].",status:"verified",
+      citations:[{marker:1,title:"Sample evidence",page:1}]}]};
+    return route.fulfill({contentType:"text/event-stream",body:"event: result\ndata: "+JSON.stringify(pending)+"\n\n"});
+  });
+  await write.click();
+  await expect(page.getByRole("heading",{name:"Checked section"})).toBeVisible();
+  await expect(page.getByText(/sections verified/)).toBeVisible();
+  expect(polls).toBe(2);
 });
