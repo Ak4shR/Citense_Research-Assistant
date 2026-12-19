@@ -18,6 +18,7 @@ function evidenceFor(a: Answer, n: number): string | undefined {
 }
 
 const STAGE: Record<string, string> = {
+  understanding: "Understanding your question…",
   searching: "Searching the papers…",
   writing: "Writing the answer…",
   checked: "Checking every sentence against its source…",
@@ -94,9 +95,9 @@ export function Chat({
 
   async function ask(question: string) {
     question = question.trim();
-    if (question.length < 3 || busy) return;
+    if (!question || busy) return;
     const id = crypto.randomUUID();
-    setTurns((t) => [...t, { id, question, text: "", answer: null, stage: "searching" }]);
+    setTurns((t) => [...t, { id, question, text: "", answer: null, stage: "understanding" }]);
     setQ("");
     setBusy(true);
     const ctrl = new AbortController();
@@ -207,6 +208,16 @@ export function Chat({
                       {w}
                     </p>
                   ))}
+                {t.answer.route === "general" && !t.question.startsWith("General explanation: ") && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={busy} onClick={() => ask("General explanation: " + t.question)}>
+                      General explanation
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => ask("According to my papers, " + t.question)}>
+                      Search my papers
+                    </Button>
+                  </div>
+                )}
                 <AnswerChecks sentences={t.answer.sentences} faithfulness={t.answer.faithfulness} removed={t.answer.removed_sentences} status={t.answer.status} />
                 {t.answer.citations.length > 0 && (
                   <div>
@@ -260,7 +271,7 @@ export function Chat({
             <Square className="size-3.5" />
           </button>
         ) : (
-          <button type="submit" aria-label="Ask" disabled={q.trim().length < 3} className="absolute bottom-3.5 right-2 rounded-full bg-pen p-1.5 text-white disabled:bg-rule-2">
+          <button type="submit" aria-label="Ask" disabled={!q.trim()} className="absolute bottom-3.5 right-2 rounded-full bg-pen p-1.5 text-white disabled:bg-rule-2">
             <ArrowUp className="size-4" />
           </button>
         )}

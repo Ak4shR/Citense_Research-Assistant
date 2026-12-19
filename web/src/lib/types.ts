@@ -73,6 +73,7 @@ export type AnswerContext = {
 };
 
 export type Answer = {
+  route?: "paper" | "help" | "library" | "small_talk" | "general" | "unclear";
   question: string;
   answer: string;
   citations: Citation[];

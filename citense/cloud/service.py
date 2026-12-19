@@ -32,6 +32,7 @@ from ..rag.verification import LexicalNLI
 from ..schemas import Document, GroundedAnswer, PaperComparison, PaperExtraction, PaperReport
 from .cite import format_references
 from .discovery import DiscoveryError, ScholarPaper, SemanticScholar, download_open_pdf, paper_ref
+from .routing import classify, reply
 from .judge import JudgedNLI, JudgedPipeline
 from .models import CloudflareModels, ModelError
 from .retriever import SupabaseRetriever
@@ -610,7 +611,7 @@ class CloudCitense:
 
     # ==================================================================== questions
     def _history(self, conversation_id: str, turns: int = 3) -> list[tuple[str, str]]:
-        rows = self.sb.select("messages", "role,content", [("conversation_id", "eq", conversation_id)],
+        rows = self.sb.select("messages", "role,content,answer", [("conversation_id", "eq", conversation_id)],
                               order="created_at.desc", limit=turns * 2)
         rows.reverse()
         out, q = [], None
@@ -618,7 +619,8 @@ class CloudCitense:
             if r["role"] == "user":
                 q = r["content"]
             elif q is not None:
-                out.append((q, r["content"]))
+                if (r.get("answer") or {}).get("route", "paper") == "paper":
+                    out.append((q, r["content"]))
                 q = None
         return out
 
@@ -626,8 +628,6 @@ class CloudCitense:
                    conversation_id: Optional[str] = None, **overrides) -> Iterator[dict]:
         """Yields events: meta (conversation id), status, token (answer text), answer (final, checked), error."""
         question = " ".join((question or "").split())
-        if len(question) < 3:
-            raise ServiceError("Please ask a longer question.", 422)
         if len(question) > 1000:
             raise ServiceError("Please keep questions under 1000 characters.", 422)
         if paper_ids:
@@ -640,8 +640,6 @@ class CloudCitense:
             scope = self.project_paper_ids(project_id)
         else:
             raise ServiceError("Choose a project or papers to ask about.", 422)
-        if not scope:
-            raise ServiceError("This project has no papers ready yet - add one first.", 409)
         self.quota("ask")
         history: list[tuple[str, str]] = []
         if conversation_id:
@@ -649,35 +647,51 @@ class CloudCitense:
             if conv is None:
                 raise ServiceError("Unknown conversation.", 404)
             history = self._history(conversation_id)
-        else:
+        start = time.perf_counter()
+        route = classify(question, self.rt.llm, bool(history))
+        route_ms = round((time.perf_counter() - start) * 1000, 2)
+        log.info("Ask route=%s duration_ms=%s", route, route_ms)
+        if not scope and route == "paper":
+            raise ServiceError("This project has no papers ready yet - add one first.", 409)
+        if not question:
+            yield {"event": "answer", "data": dict(_slim_answer(GroundedAnswer(
+                question="?", answer=reply(route, question, [], self.rt.llm), status="ok")), route=route)}
+            return
+        if not conversation_id:
             conv = self.sb.insert("conversations", {
                 "project_id": project_id, "paper_id": scope[0] if len(scope) == 1 and paper_ids else None,
                 "title": question[:120]})[0]
             conversation_id = str(conv["id"])
-        yield {"event": "meta", "data": {"conversation_id": conversation_id, "papers": len(scope)}}
+        yield {"event": "meta", "data": {"conversation_id": conversation_id, "papers": len(scope), "route": route}}
         self.sb.insert("messages", {"conversation_id": conversation_id, "role": "user", "content": question},
                        returning=False)
-        hint = question_hint(question)
-        if hint:  # short questions name what they want, not where it is: add the words papers use for it
-            overrides.setdefault("search_hint", hint)
-        if len(scope) == 1:  # the person chose this paper: the answer can only come from it, so never refuse early
-            overrides.setdefault("min_rerank_score", 0.0)
-        yield {"event": "status", "data": {"stage": "searching"}}
-        final: Optional[GroundedAnswer] = None
-        started = False
-        for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history, **overrides):
-            if isinstance(item, GroundedAnswer):
-                final = item
-            else:
-                if not started:
-                    started = True
-                    yield {"event": "status", "data": {"stage": "writing"}}
-                yield {"event": "token", "data": item}
-        if final is None:  # pragma: no cover - the pipeline always ends with an answer
-            raise ServiceError("No answer was produced.", 500)
-        if final.status != "error":
-            yield {"event": "status", "data": {"stage": "checked"}}
+        if route != "paper":
+            docs = list(self.store.documents_for(scope).values()) if route == "library" and scope else []
+            final = GroundedAnswer(question=question, answer=reply(route, question, docs, self.rt.llm), status="ok")
+        else:
+            hint = question_hint(question)
+            if hint:  # short questions name what they want, not where it is: add the words papers use for it
+                overrides.setdefault("search_hint", hint)
+            if len(scope) == 1:  # the person chose this paper: the answer can only come from it, so never refuse early
+                overrides.setdefault("min_rerank_score", 0.0)
+            yield {"event": "status", "data": {"stage": "searching"}}
+            final: Optional[GroundedAnswer] = None
+            started = False
+            for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history, **overrides):
+                if isinstance(item, GroundedAnswer):
+                    final = item
+                else:
+                    if not started:
+                        started = True
+                        yield {"event": "status", "data": {"stage": "writing"}}
+                    yield {"event": "token", "data": item}
+            if final is None:  # pragma: no cover - the pipeline always ends with an answer
+                raise ServiceError("No answer was produced.", 500)
+            if final.status != "error":
+                yield {"event": "status", "data": {"stage": "checked"}}
         slim = _slim_answer(final)
+        slim["route"] = route
+        slim["latency_ms"]["route"] = route_ms
         try:
             self.sb.insert("messages", {"conversation_id": conversation_id, "role": "assistant",
                                         "content": final.answer, "answer": slim}, returning=False)
