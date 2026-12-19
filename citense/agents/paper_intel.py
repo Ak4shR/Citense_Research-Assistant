@@ -30,6 +30,8 @@ from __future__ import annotations
 
 import logging
 import re
+
+from ..extraction.extractor import located_results
 import time
 from typing import Any, Callable, Optional, TypedDict
 
@@ -351,14 +353,16 @@ class PaperReportAgents(LiteratureReviewAgents):
         verified = [s for s in sections if s.status == "verified"]
         overall = sum(s.faithfulness for s in verified) / len(verified) if verified else 0.0
         ex: Optional[PaperExtraction] = state.get("extraction")
+        if ex and ex.results:
+            ex = located_results(ex, self.citense.db.list_chunks(doc.doc_id))
         md = [f"# {doc.title}", "", f"_{', '.join(doc.authors[:6]) or 'Unknown authors'} · {doc.year or 'n.d.'}_", ""]
         if state.get("keywords"):
             md += ["**Keywords:** " + ", ".join(state["keywords"]), ""]
         for s in sections:
             md += [f"## {s.title}", "", s.text or "_Not enough evidence in the paper for this section._", ""]
-        if ex and ex.results:
+        if ex and any(r.verified for r in ex.results):
             md += ["## Reported results", "", "| Method | Dataset | Metric | Value |", "|---|---|---|---|"]
-            md += [f"| {r.method} | {r.dataset} | {r.metric} | {r.value:g} |" for r in ex.results]
+            md += [f"| {r.method} | {r.dataset} | {r.metric} | {r.value:g} (p. {r.page}) |" for r in ex.results if r.verified]
             md.append("")
         if references:
             md += ["## References", ""] + [f"[{r.marker}] p.{r.page}" + (f", {r.section}" if r.section else "")
@@ -549,7 +553,7 @@ class PaperComparisonAgents:
                 raw = state["drafts"].get(d, {}).get(aspect, INSUFFICIENT)
                 ans = self.pipeline.finalize(prep, raw, strict=True)
                 text = _clean_section_text(ans.answer)
-                ok = (ans.status != "insufficient_evidence" and ans.citations and
+                ok = (ans.status == "ok" and ans.citations and
                       len(tokenize(re.sub(r"\[\d+\]", "", text))) >= 3)
                 new.append(ComparisonCell(doc_id=d, aspect=aspect, text=text if ok else NOT_REPORTED,
                                           citations=ans.citations if ok else [],
@@ -658,10 +662,12 @@ class PaperComparisonAgents:
         exs = state.get("extractions") or {}
         results = []
         for d, e in exs.items():
-            for r in (e.results if e else []):
+            if not e or not e.results:
+                continue
+            for r in located_results(e, self.citense.db.list_chunks(d)).results:
                 results.append({"paper": names[d], "doc_id": d, "method": r.method, "dataset": r.dataset,
                                 "metric": r.metric, "value": r.value, "higher_is_better": r.higher_is_better,
-                                "page": r.page, "evidence": r.evidence[:300]})
+                                "page": r.page, "verified": r.verified, "evidence": r.evidence})
         syn = state["synthesis"]
         verified = [c for c in state["cells"] if c.status == "verified"]
         overall = sum(c.faithfulness for c in verified) / len(verified) if verified else 0.0
@@ -670,16 +676,14 @@ class PaperComparisonAgents:
         md = ["# Paper comparison", "", "| Aspect | " + " | ".join(names[d] for d in state["doc_ids"]) + " |",
               "|---|" + "---|" * len(state["doc_ids"])]
         for aspect in self.aspects:
-            row = [re.sub(r"\s*\[\d+\]", "", c.text).replace("|", "/").replace("\n", " ")
-                   for d in state["doc_ids"] for c in cells if c.doc_id == d and c.aspect == aspect]
+            row = [c.text.replace("|", "/").replace("\n", " ") for d in state["doc_ids"]
+                   for c in cells if c.doc_id == d and c.aspect == aspect]
             md.append(f"| **{aspect}** | " + " | ".join(row) + " |")
-        md += ["", "## Summary", "", syn["summary"], ""]
-        if syn["similarities"]:
-            md += ["## Similarities", ""] + [f"- {s}" for s in syn["similarities"]] + [""]
-        if syn["differences"]:
-            md += ["## Differences", ""] + [f"- {s}" for s in syn["differences"]] + [""]
-        if syn["best_for"]:
-            md += ["## Best for", ""] + [f"- **{b['paper']}**: {b['use_when']}" for b in syn["best_for"]] + [""]
+        md += ["", "## Evidence by cell", ""]
+        for cell in verified:
+            md.extend(f"- {names[cell.doc_id]}, {cell.aspect} [{ref.marker}], p. {ref.page}: {ref.snippet}"
+                      for ref in cell.citations)
+        md.append("")
         md += ["## Papers", ""] + [f"- **{names[d]}**: {docs[d].title} ({docs[d].year or 'n.d.'})" for d in state["doc_ids"]]
         steps = _step(state["steps"], "Composer", "assemble",
                       f"{len(verified)}/{len(cells)} verified cells, {len(results)} results", t0)
