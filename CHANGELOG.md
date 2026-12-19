@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 4 — Research workspace
+
+- Stream progress before checked answers. Redact operational details and reject malformed quota responses.
+- Add project activity, explicit notes, a reference map, appearance controls and a keyboard command menu.
+- Connect result rows to passages and withhold unverified values. See [screenshots and measurements](docs/quality/README.md).
+
 ## Phase 3 — Verification and retrieval
 
 - Added [metered Workers AI evaluations and paired results](evals/PHASE3.md) on public demo papers.
