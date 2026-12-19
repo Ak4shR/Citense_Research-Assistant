@@ -257,8 +257,10 @@ class CloudRuntime:
             ok = self.admin.rpc("consume_ip_quota", {"p_ip_hash": ip_hash, "p_kind": kind, "p_limit": limit,
                                                      "p_window_seconds": 3600})
         except SupabaseError as e:
-            log.warning("IP limit check failed: %s", e)
+            log.warning("IP limit check failed")
             raise ServiceError("Citense is busy right now. Please try again in a minute.", 503) from e
+        if not isinstance(ok, bool):
+            raise ServiceError("Usage checks are temporarily unavailable. Please try again later.", 503)
         if ok is False:
             raise ServiceError("Too many requests from your network this hour. Please try again later.", 429)
 
@@ -276,7 +278,7 @@ class CloudRuntime:
                 self.admin.admin_delete_user(uid)
                 removed += 1
             except SupabaseError as e:
-                log.warning("Could not remove stale guest %s: %s", uid[:8], e)
+                log.warning("Could not remove stale guest")
         return {"guests_removed": removed}
 
     def health(self) -> dict:
@@ -336,8 +338,10 @@ class CloudCitense:
         try:
             ok = self.sb.rpc("consume_quota", {"p_kind": kind, "p_limit": limit, "p_window_seconds": 3600})
         except SupabaseError as e:  # never let work through unmetered
-            log.warning("Quota check failed: %s", e)
+            log.warning("Quota check failed")
             raise ServiceError("Citense is busy right now. Please try again in a minute.", 503) from e
+        if not isinstance(ok, bool):
+            raise ServiceError("Usage checks are temporarily unavailable. Please try again later.", 503)
         if ok is False:
             what = {"ask": "questions", "job": "reports, comparisons and reviews", "ingest": "paper imports"}[kind]
             raise ServiceError(f"You've reached the hourly limit for {what} ({limit}/hour). Please try again later.",
@@ -422,7 +426,7 @@ class CloudCitense:
                 try:
                     vectors = list(self.rt.models.embed([f"{c.section}\n{c.text}".strip() for c in chunks]))
                 except ModelError as e:
-                    log.warning("Embedding failed for %s (keyword search only): %s", pid, e)
+                    log.warning("Embedding failed")
             rows = [{"id": f"{pid}:{c.index}", "paper_id": pid, "owner": self._owner(), "idx": c.index,
                      "page": c.page, "section": c.section[:200], "text": c.text,
                      "embedding": vector_literal(v) if v is not None else None} for c, v in zip(chunks, vectors)]
@@ -436,9 +440,9 @@ class CloudCitense:
             self.store.remember(row)
             return row
         except Exception as e:
-            msg = str(e) if isinstance(e, (LoaderError, ServiceError)) else f"Processing failed ({type(e).__name__})."
+            msg = str(e) if isinstance(e, (LoaderError, ServiceError)) else "Processing failed. Try uploading this file again."
             if not isinstance(e, (LoaderError, ServiceError)):
-                log.exception("Indexing failed for %s", pid)
+                log.warning("Indexing failed")
             try:
                 db.update("papers", {"status": "failed", "error": msg[:300]}, [("id", "eq", pid)], returning=False)
             except SupabaseError:
@@ -455,18 +459,50 @@ class CloudCitense:
             data = self._db_for_write().download(BUCKET, pdf_path)
         except SupabaseError as e:
             raise ServiceError("The uploaded file could not be read - please upload it again.", 404) from e
-        if not data.lstrip()[:5].startswith(b"%PDF"):
+        if len(data) > 25 * 1024 * 1024:
+            raise ServiceError("This PDF exceeds the 25 MB upload limit.", 413)
+        if not data.lstrip().startswith(b"%PDF-"):
             raise ServiceError("This file isn't a PDF.", 415)
+        # Primary-key uniqueness also serializes concurrent requests across serverless workers.
+        digest = hashlib.sha256(uuid.UUID(project_id).bytes + data).digest()
+        pid = str(uuid.UUID(bytes=digest[:16], version=4))
+        with self.rt.flight(("pdf", pid)):
+            return self._upload_once(pid, project_id, data, filename, pdf_path, progress)
+
+    def _upload_once(self, pid, project_id, data, filename, pdf_path, progress):
+        db = self._db_for_write()
+        filters = [("project_id", "eq", project_id), ("id", "eq", pid)]
+        existing = db.select_one("papers", "*", filters)
+        if existing and existing["status"] == "ready":
+            return existing
+        if existing and existing["status"] != "failed":
+            raise ServiceError("This PDF is being processed. Refresh the project.", 409)
         try:
             parsed = load_pdf(data, name=filename or pdf_path.rsplit("/", 1)[-1])
         except LoaderError as e:
             raise ServiceError(str(e), 422) from e
         except Exception as e:
             raise ServiceError("This PDF could not be read (it may be encrypted or damaged).", 422) from e
-        paper = self._insert_paper(project_id, {
+        metadata = {
             "title": (parsed.title or filename or "Untitled paper")[:500], "authors": parsed.authors[:50],
             "year": parsed.year if parsed.year and 1600 <= parsed.year <= 2200 else None,
-            "abstract": (parsed.abstract or "")[:5000] or None, "source": "upload", "pdf_path": pdf_path})
+            "abstract": (parsed.abstract or "")[:5000] or None, "source": "upload", "pdf_path": pdf_path}
+        if existing:
+            # Only one worker can claim a failed upload.
+            claimed = db.update("papers", {**metadata, "status": "processing", "error": None},
+                                [*filters, ("status", "eq", "failed")])
+            if not claimed:
+                raise ServiceError("This PDF is being processed. Refresh the project.", 409)
+            paper = claimed[0]
+        else:
+            try:
+                paper = self._insert_paper(project_id, {"id": pid, **metadata})
+            except ServiceError as exc:
+                if exc.status == 409:
+                    winner = db.select_one("papers", "*", filters)
+                    if winner and winner["status"] == "ready":
+                        return winner
+                raise
         return self._index(paper, parsed, progress)
 
     def ingest_text(self, project_id: str, text: str, title: str = "", progress: EventSink = None) -> dict:
@@ -485,7 +521,7 @@ class CloudCitense:
             self._db_for_write().upload(BUCKET, path, data)
             return path
         except SupabaseError as e:
-            log.warning("Could not store the PDF for %s: %s", paper_id, e)
+            log.warning("Could not store the PDF")
             return None
 
     def _ingest_pdf_bytes(self, project_id: str, data: bytes, meta: dict, progress: EventSink = None) -> dict:
@@ -540,7 +576,7 @@ class CloudCitense:
                     raise
                 rows.append({"ref": ref, "status": "failed", "title": paper.title, "error": str(e)})
             except Exception as e:
-                log.exception("arXiv import failed for %s", ref)
+                log.warning("arXiv import failed")
                 rows.append({"ref": ref, "status": "failed", "title": paper.title,
                              "error": f"Download failed ({type(e).__name__})"})
         return rows
@@ -571,7 +607,7 @@ class CloudCitense:
                 data = download_open_pdf(sp.pdf_url)
                 return {"status": "added", "paper": self._ingest_pdf_bytes(project_id, data, meta, progress)}
             except (DiscoveryError, ServiceError) as e:
-                log.info("Open-access PDF unavailable for %s (%s); using the abstract", sp.s2_id, e)
+                log.warning("Open-access PDF unavailable")
         if not sp.abstract and not sp.tldr:
             raise ServiceError("No full text or abstract is openly available for this paper.", 422)
         text = f"{sp.title}\n\nAbstract\n{sp.abstract or sp.tldr}"
@@ -588,7 +624,7 @@ class CloudCitense:
             try:
                 self.sb.remove(BUCKET, [row["pdf_path"]])
             except SupabaseError as e:
-                log.warning("Could not remove %s: %s", row["pdf_path"], e)
+                log.warning("Could not remove stored PDF")
         self.sb.delete("papers", [("id", "eq", paper_id)])
 
     def delete_account(self) -> None:
@@ -603,14 +639,14 @@ class CloudCitense:
             if files:
                 self.sb.remove(BUCKET, files)
         except SupabaseError as e:  # fall back to the service key for the person's own folder only
-            log.warning("Removing files with the user token failed (%s); using the service key", e)
+            log.warning("Removing files with the user token failed")
             files = self.rt.admin.list_objects(BUCKET, self.user_id)
             if files:
                 self.rt.admin.remove(BUCKET, [f for f in files if f.startswith(f"{self.user_id}/")])
         try:
             self.rt.admin.admin_delete_user(self.user_id)
         except SupabaseError as e:
-            log.warning("Account deletion failed: %s", e)
+            log.warning("Account deletion failed")
             raise ServiceError("Your account couldn't be deleted. Please try again.", 502) from e
         with self.rt._lock:
             self.rt._users.clear()  # forget cached sessions so the old token stops working here at once
@@ -709,7 +745,7 @@ class CloudCitense:
             self.sb.update("conversations", {"updated_at": datetime.now(timezone.utc).isoformat()},
                            [("id", "eq", conversation_id)], returning=False)
         except SupabaseError as e:
-            log.warning("Could not save the answer: %s", e)
+            log.warning("Could not save the answer")
         yield {"event": "answer", "data": slim}
 
     # ==================================================================== agents
@@ -811,7 +847,7 @@ class CloudCitense:
                 if report.keywords and str(row.get("owner")) == self.user_id:
                     self.sb.update("papers", {"keywords": report.keywords[:8]}, [("id", "eq", pid)], returning=False)
         except SupabaseError as e:
-            log.warning("Could not save the report for %s: %s", pid, e)
+            log.warning("Could not save the report")
 
     def _comparison_key(self, ids: list[str]) -> str:
         return hashlib.sha1(("|".join(sorted(ids)) + "|" + self.rt.result_kind).encode()).hexdigest()[:24]
@@ -859,7 +895,7 @@ class CloudCitense:
                                                    "paper_ids": ids, "cache_key": key, "data": data}, upsert=True,
                                    on_conflict="cache_key,owner", returning=False)
             except SupabaseError as e:
-                log.warning("Could not save the comparison: %s", e)
+                log.warning("Could not save the comparison")
         return comp
 
     def literature_review(self, topic: str, project_id: Optional[str] = None, paper_ids: Optional[list[str]] = None,
@@ -894,7 +930,7 @@ class CloudCitense:
                                                "data": data})
             saved_id = str(saved[0]["id"]) if saved else None
         except SupabaseError as e:
-            log.warning("Could not save the review: %s", e)
+            log.warning("Could not save the review")
         return {"id": saved_id, "review": data}
 
     # ==================================================================== discovery & citations
@@ -953,7 +989,7 @@ class CloudComparisonAgents(PaperComparisonAgents):
         try:
             rows = self.citense.sb.rpc("paper_similarity", {"paper_ids": doc_ids}) or []
         except SupabaseError as e:
-            log.info("Similarity unavailable: %s", e)
+            log.warning("Similarity unavailable")
             return []
         sims = {(str(r["a"]), str(r["b"])): float(r["similarity"]) for r in rows}
         if any((d, d) not in sims for d in doc_ids):

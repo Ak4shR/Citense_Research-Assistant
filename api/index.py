@@ -98,7 +98,7 @@ def _service_error(_: Request, exc: ServiceError) -> JSONResponse:
 
 @app.exception_handler(Exception)
 def _unexpected(_: Request, exc: Exception) -> JSONResponse:
-    log.exception("Unhandled error")
+    log.error("Unhandled error")
     return JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500)
 
 
@@ -139,7 +139,7 @@ def _job(work: Callable[[Callable[[str, Any], None]], Any], result_event: str = 
         except ServiceError as e:
             q.put(("error", {"message": str(e), "status": e.status}))
         except Exception:
-            log.exception("Job failed")
+            log.error("Job failed")
             q.put(("error", {"message": "Something went wrong on our side. Please try again.", "status": 500}))
         finally:
             q.put(("__end__", None))
@@ -235,16 +235,18 @@ def health(db: bool = False) -> dict:
     Supabase project, which pauses after a week without activity, stays awake."""
     try:
         rt = runtime()
-        info = rt.health()
-    except RuntimeError as e:
-        return {"ok": False, "problem": str(e)}
+        state = rt.health()
+        info = {key: state[key] for key in ("ai", "embeddings", "fact_check")}
+    except RuntimeError:
+        return {"ok": False}
     out = {"ok": True, **info, "time": time.time()}
     if db:
         try:
             rt.base.select("projects", "id", [("is_public", "is", True)], limit=1)
             out["database"] = "ok"
         except Exception as e:  # logged for the owner; the public response only says it failed
-            log.warning("Health database check failed: %s", e)
+            log.warning("Health database check failed")
+            out["ok"] = False
             out["database"] = "error"
         _housekeeping(rt)
     return out
@@ -262,7 +264,7 @@ def _housekeeping(rt: CloudRuntime) -> None:
     try:
         log.info("Housekeeping: %s", rt.purge_stale())
     except Exception:
-        log.exception("Housekeeping failed")
+        log.error("Housekeeping failed")
 
 
 @app.get("/v1/me")

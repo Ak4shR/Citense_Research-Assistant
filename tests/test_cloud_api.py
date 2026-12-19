@@ -356,7 +356,8 @@ def test_seed_demo_needs_the_service_key(tmp_path):
     try:
         with pytest.raises(cloud_service.ServiceError):
             seed_demo(w.rt)
-        assert w.client.get("/health").json()["demo_admin"] is False
+        assert w.rt.health()["demo_admin"] is False
+        assert "demo_admin" not in w.client.get("/health").json()
     finally:
         cloud_service_api.set_runtime(None)
 
@@ -611,3 +612,29 @@ def test_research_notes_use_two_fixed_sections(world):
     }))
     assert [s["title"] for s in res["review"]["sections"]] == ["Shared themes", "Open problems"]
     assert len(res["review"]["scope"]) == 2
+
+
+def test_duplicate_upload_across_storage_paths(world):
+    first = world.upload(PDFS[0])
+    second = world.upload(PDFS[0])
+    assert second["id"] == first["id"]
+    path = f"{world.uid}/another.pdf"
+    world.db.storage[path] = PDFS[0].read_bytes()
+    r = world.client.post("/v1/papers/upload", headers=world.h(), json={"project_id": world.project, "pdf_path": path})
+    assert result(r)["paper"]["id"] == first["id"]
+    assert len(world.me.select("papers")) == 1
+
+
+@pytest.mark.parametrize("kind", ["consume_quota", "consume_ip_quota"])
+def test_malformed_quota_refuses_work(world, monkeypatch, kind):
+    original = FakeSupabase.rpc
+    monkeypatch.setattr(FakeSupabase, "rpc", lambda self, fn, args: None if fn == kind else original(self, fn, args))
+    svc = world.rt.session(world.token, {"id": world.uid})
+    svc.ip_hash = "a" * 64
+    with pytest.raises(cloud_service.ServiceError) as caught:
+        svc.quota("ask")
+    assert caught.value.status == 503
+
+
+def test_public_health_hides_provider_configuration(world):
+    assert not {"problem", "demo_admin", "llm", "version"}.intersection(world.client.get("/health").json())
