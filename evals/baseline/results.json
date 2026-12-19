@@ -1,0 +1,4669 @@
+{
+  "core": {
+    "A1": {
+      "kind": "easy",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "A1"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.274,
+      "rewrite_ms": 0.012
+    },
+    "A2": {
+      "kind": "easy",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "A2"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 14.477,
+      "rewrite_ms": 0.006
+    },
+    "A3": {
+      "kind": "hard",
+      "ranks": [
+        5
+      ],
+      "status": "ok",
+      "hits": [
+        "A3"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.2,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 13.324,
+      "rewrite_ms": 0.005
+    },
+    "A4": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 14.582,
+      "rewrite_ms": 0.004
+    },
+    "A5": {
+      "kind": "hard",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 14.035,
+      "rewrite_ms": 0.005
+    },
+    "A6": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 14.071,
+      "rewrite_ms": 0.006
+    },
+    "A7": {
+      "kind": "hard",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 13.644,
+      "rewrite_ms": 0.004
+    },
+    "A8": {
+      "kind": "vague",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        2,
+        2
+      ],
+      "claims": [
+        2,
+        2
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 12.267,
+      "rewrite_ms": 0.004
+    },
+    "R1": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.683,
+      "rewrite_ms": 0.004
+    },
+    "R2": {
+      "kind": "hard",
+      "ranks": [
+        2
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.5,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.915,
+      "rewrite_ms": 0.005
+    },
+    "R3": {
+      "kind": "hard",
+      "ranks": [
+        2
+      ],
+      "status": "ok",
+      "hits": [
+        "R3"
+      ],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.5,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.512,
+      "rewrite_ms": 0.004
+    },
+    "R4": {
+      "kind": "easy",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "R4"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.219,
+      "rewrite_ms": 0.004
+    },
+    "R5": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.52,
+      "rewrite_ms": 0.006
+    },
+    "R6": {
+      "kind": "hard",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.948,
+      "rewrite_ms": 0.005
+    },
+    "R7": {
+      "kind": "hard",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "R7"
+      ],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 14.853,
+      "rewrite_ms": 0.004
+    },
+    "R8": {
+      "kind": "vague",
+      "ranks": [
+        6
+      ],
+      "status": "ok",
+      "hits": [
+        "R8"
+      ],
+      "citations": [
+        2,
+        4
+      ],
+      "claims": [
+        2,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 1.0,
+      "mrr": 0.16666666666666666,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.244,
+      "rewrite_ms": 0.007
+    },
+    "D1": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [
+        "D1"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.045,
+      "rewrite_ms": 0.005
+    },
+    "D2": {
+      "kind": "easy",
+      "ranks": [
+        2
+      ],
+      "status": "ok",
+      "hits": [
+        "D2"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.5,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.117,
+      "rewrite_ms": 0.005
+    },
+    "D3": {
+      "kind": "hard",
+      "ranks": [
+        3
+      ],
+      "status": "ok",
+      "hits": [
+        "D3"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.3333333333333333,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.822,
+      "rewrite_ms": 0.005
+    },
+    "D4": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 19.571,
+      "rewrite_ms": 0.004
+    },
+    "D5": {
+      "kind": "hard",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [
+        "D5"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 22.023,
+      "rewrite_ms": 0.007
+    },
+    "D6": {
+      "kind": "hard",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "D6"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 19.758,
+      "rewrite_ms": 0.005
+    },
+    "D7": {
+      "kind": "vague",
+      "ranks": [
+        null
+      ],
+      "status": "insufficient_evidence",
+      "hits": [],
+      "citations": [
+        0,
+        0
+      ],
+      "claims": [
+        0,
+        0
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 1,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 17.692,
+      "rewrite_ms": 0.006
+    },
+    "D8": {
+      "kind": "hard",
+      "ranks": [
+        5
+      ],
+      "status": "ok",
+      "hits": [
+        "D8"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.2,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.964,
+      "rewrite_ms": 0.004
+    },
+    "C1": {
+      "kind": "easy",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "C1"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.523,
+      "rewrite_ms": 0.005
+    },
+    "C2": {
+      "kind": "hard",
+      "ranks": [
+        2
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.5,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.115,
+      "rewrite_ms": 0.006
+    },
+    "C3": {
+      "kind": "hard",
+      "ranks": [
+        4
+      ],
+      "status": "ok",
+      "hits": [
+        "C3"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.25,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.817,
+      "rewrite_ms": 0.007
+    },
+    "C4": {
+      "kind": "hard",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.501,
+      "rewrite_ms": 0.005
+    },
+    "C5": {
+      "kind": "easy",
+      "ranks": [
+        6
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 1.0,
+      "mrr": 0.16666666666666666,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.725,
+      "rewrite_ms": 0.009
+    },
+    "C6": {
+      "kind": "hard",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.612,
+      "rewrite_ms": 0.006
+    },
+    "C7": {
+      "kind": "vague",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        1,
+        1
+      ],
+      "claims": [
+        1,
+        1
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 18.096,
+      "rewrite_ms": 0.006
+    },
+    "C8": {
+      "kind": "hard",
+      "ranks": [
+        5
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        2,
+        4
+      ],
+      "claims": [
+        2,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.2,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.529,
+      "rewrite_ms": 0.007
+    },
+    "S1": {
+      "kind": "easy",
+      "ranks": [
+        6
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 1.0,
+      "mrr": 0.16666666666666666,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 28.177,
+      "rewrite_ms": 0.005
+    },
+    "S2": {
+      "kind": "easy",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [
+        "S2"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 27.703,
+      "rewrite_ms": 0.006
+    },
+    "S3": {
+      "kind": "hard",
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 28.519,
+      "rewrite_ms": 0.007
+    },
+    "S4": {
+      "kind": "easy",
+      "ranks": [
+        4
+      ],
+      "status": "ok",
+      "hits": [
+        "S4"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.25,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 27.558,
+      "rewrite_ms": 0.006
+    },
+    "S5": {
+      "kind": "hard",
+      "ranks": [
+        2
+      ],
+      "status": "ok",
+      "hits": [
+        "S5"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.5,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 27.596,
+      "rewrite_ms": 0.007
+    },
+    "S6": {
+      "kind": "hard",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "S6"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 25.995,
+      "rewrite_ms": 0.006
+    },
+    "S7": {
+      "kind": "vague",
+      "ranks": [
+        null
+      ],
+      "status": "insufficient_evidence",
+      "hits": [],
+      "citations": [
+        0,
+        0
+      ],
+      "claims": [
+        0,
+        0
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 1,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 22.629,
+      "rewrite_ms": 0.006
+    },
+    "S8": {
+      "kind": "hard",
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 28.496,
+      "rewrite_ms": 0.005
+    },
+    "M1": {
+      "kind": "multi",
+      "ranks": [
+        null,
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 61.646,
+      "rewrite_ms": 0.005
+    },
+    "M2": {
+      "kind": "multi",
+      "ranks": [
+        null,
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        2,
+        4
+      ],
+      "claims": [
+        2,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 61.36,
+      "rewrite_ms": 0.007
+    },
+    "M3": {
+      "kind": "multi",
+      "ranks": [
+        5,
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.5,
+      "recall6": 0.5,
+      "mrr": 0.2,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 60.934,
+      "rewrite_ms": 0.006
+    },
+    "M4": {
+      "kind": "multi",
+      "ranks": [
+        null,
+        4
+      ],
+      "status": "ok",
+      "hits": [
+        "C1"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.5,
+      "recall6": 0.5,
+      "mrr": 0.25,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 60.603,
+      "rewrite_ms": 0.007
+    },
+    "M5": {
+      "kind": "multi",
+      "ranks": [
+        null,
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.834,
+      "rewrite_ms": 0.007
+    },
+    "U-attention-0": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.427,
+      "rewrite_ms": 0.006
+    },
+    "U-attention-1": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 14.669,
+      "rewrite_ms": 0.004
+    },
+    "U-dpr-0": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.92,
+      "rewrite_ms": 0.007
+    },
+    "U-dpr-1": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.983,
+      "rewrite_ms": 0.006
+    },
+    "U-colbert-0": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        1,
+        4
+      ],
+      "claims": [
+        1,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 21.508,
+      "rewrite_ms": 0.005
+    },
+    "U-colbert-1": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        2,
+        4
+      ],
+      "claims": [
+        2,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 20.439,
+      "rewrite_ms": 0.006
+    },
+    "U-rag-0": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 16.114,
+      "rewrite_ms": 0.006
+    },
+    "U-rag-1": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 15.497,
+      "rewrite_ms": 0.005
+    },
+    "U-selfrag-0": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 26.853,
+      "rewrite_ms": 0.005
+    },
+    "U-selfrag-1": {
+      "kind": "unanswerable",
+      "ranks": [],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "correct_refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 26.783,
+      "rewrite_ms": 0.006
+    }
+  },
+  "variants": {
+    "A2": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 14.318,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 14.1,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          2,
+          3
+        ],
+        "claims": [
+          2,
+          3
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 13.125,
+        "rewrite_ms": 0.005
+      }
+    ],
+    "A4": [
+      {
+        "ranks": [
+          4
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.25,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 13.732,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          1
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          3,
+          4
+        ],
+        "claims": [
+          3,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 1.0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 13.371,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          3,
+          4
+        ],
+        "claims": [
+          3,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 12.982,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "A6": [
+      {
+        "ranks": [
+          5
+        ],
+        "status": "ok",
+        "hits": [
+          "A6"
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "claims": [
+          3,
+          3
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.2,
+        "correct": 1,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 12.787,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 12.44,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          1,
+          2
+        ],
+        "claims": [
+          1,
+          2
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 12.38,
+        "rewrite_ms": 0.005
+      }
+    ],
+    "R1": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          2,
+          4
+        ],
+        "claims": [
+          2,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 15.481,
+        "rewrite_ms": 0.005
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 15.664,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 15.599,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "R4": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          0,
+          1
+        ],
+        "claims": [
+          0,
+          1
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 13.286,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          1
+        ],
+        "status": "ok",
+        "hits": [
+          "R4"
+        ],
+        "citations": [
+          3,
+          4
+        ],
+        "claims": [
+          3,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 1.0,
+        "correct": 1,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 14.023,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 12.368,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "R8": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 11.983,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          2
+        ],
+        "status": "ok",
+        "hits": [
+          "R8"
+        ],
+        "citations": [
+          2,
+          2
+        ],
+        "claims": [
+          2,
+          2
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.5,
+        "correct": 1,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 7.993,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          2,
+          2
+        ],
+        "claims": [
+          2,
+          2
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 12.434,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "D1": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 20.339,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          4
+        ],
+        "status": "ok",
+        "hits": [
+          "D1"
+        ],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.25,
+        "correct": 1,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 19.285,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 21.529,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "D7": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 8.897,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 34.079,
+        "rewrite_ms": 0.005
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 17.398,
+        "rewrite_ms": 0.005
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          1,
+          1
+        ],
+        "claims": [
+          1,
+          1
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 17.929,
+        "rewrite_ms": 0.005
+      }
+    ],
+    "D8": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 20.177,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          4
+        ],
+        "status": "ok",
+        "hits": [
+          "D8"
+        ],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.25,
+        "correct": 1,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 19.611,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 20.06,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "C1": [
+      {
+        "ranks": [
+          1
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 1.0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 18.836,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          3,
+          4
+        ],
+        "claims": [
+          3,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 20.159,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 20.014,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "C5": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          2,
+          3
+        ],
+        "claims": [
+          2,
+          3
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 18.955,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          3,
+          4
+        ],
+        "claims": [
+          3,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 19.654,
+        "rewrite_ms": 0.006
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          0,
+          1
+        ],
+        "claims": [
+          0,
+          1
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 17.445,
+        "rewrite_ms": 0.003
+      }
+    ],
+    "C7": [
+      {
+        "ranks": [
+          4
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          1,
+          1
+        ],
+        "claims": [
+          1,
+          1
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.25,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 17.181,
+        "rewrite_ms": 0.005
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 18.474,
+        "rewrite_ms": 0.005
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          1,
+          2
+        ],
+        "claims": [
+          1,
+          2
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 17.153,
+        "rewrite_ms": 0.004
+      }
+    ],
+    "S1": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 25.457,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 28.468,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 21.573,
+        "rewrite_ms": 0.005
+      }
+    ],
+    "S4": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 24.76,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [
+          "S4"
+        ],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 1,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 26.161,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          5
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          4,
+          4
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "recall5": 1.0,
+        "recall6": 1.0,
+        "mrr": 0.2,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 26.428,
+        "rewrite_ms": 0.005
+      }
+    ],
+    "S7": [
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 23.895,
+        "rewrite_ms": 0.006
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          1,
+          1
+        ],
+        "claims": [
+          1,
+          1
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 23.298,
+        "rewrite_ms": 0.004
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "insufficient_evidence",
+        "hits": [],
+        "citations": [
+          0,
+          0
+        ],
+        "claims": [
+          0,
+          0
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 1,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 21.433,
+        "rewrite_ms": 0.003
+      },
+      {
+        "ranks": [
+          null
+        ],
+        "status": "ok",
+        "hits": [],
+        "citations": [
+          1,
+          1
+        ],
+        "claims": [
+          1,
+          1
+        ],
+        "recall5": 0.0,
+        "recall6": 0.0,
+        "mrr": 0,
+        "correct": 0,
+        "refusal": 0,
+        "route": "paper",
+        "searches": 1,
+        "model_calls": 0,
+        "route_ms": null,
+        "rewrite_calls": 0,
+        "ms": 22.579,
+        "rewrite_ms": 0.004
+      }
+    ]
+  },
+  "groups": {
+    "A2": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "A4": {
+      "retrieval_consistency": 0.16666666666666666,
+      "answer_consistency": 0
+    },
+    "A6": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "R1": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "R4": {
+      "retrieval_consistency": 0.16666666666666666,
+      "answer_consistency": 0.16666666666666666
+    },
+    "R8": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0.16666666666666666
+    },
+    "D1": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0.16666666666666666
+    },
+    "D7": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "D8": {
+      "retrieval_consistency": 0.16666666666666666,
+      "answer_consistency": 0.16666666666666666
+    },
+    "C1": {
+      "retrieval_consistency": 0.16666666666666666,
+      "answer_consistency": 0
+    },
+    "C5": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "C7": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "S1": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    },
+    "S4": {
+      "retrieval_consistency": 0.16666666666666666,
+      "answer_consistency": 0.16666666666666666
+    },
+    "S7": {
+      "retrieval_consistency": 0,
+      "answer_consistency": 0
+    }
+  },
+  "turns": {
+    "T1": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.022,
+      "rewrite_ms": 0.004
+    },
+    "T2": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 58.771,
+      "rewrite_ms": 0.006
+    },
+    "T3": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.19,
+      "rewrite_ms": 0.005
+    },
+    "T4": {
+      "ranks": [
+        2
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 0.5,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.343,
+      "rewrite_ms": 0.005
+    },
+    "T5": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.866,
+      "rewrite_ms": 0.005
+    },
+    "T6": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 58.909,
+      "rewrite_ms": 0.005
+    },
+    "T7": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.648,
+      "rewrite_ms": 0.005
+    },
+    "T8": {
+      "ranks": [
+        null
+      ],
+      "status": "insufficient_evidence",
+      "hits": [],
+      "citations": [
+        0,
+        0
+      ],
+      "claims": [
+        0,
+        0
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 1,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.211,
+      "rewrite_ms": 0.005
+    },
+    "T9": {
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.666,
+      "rewrite_ms": 0.005
+    },
+    "T10": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 58.281,
+      "rewrite_ms": 0.006
+    },
+    "T11": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        1,
+        2
+      ],
+      "claims": [
+        1,
+        2
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.46,
+      "rewrite_ms": 0.004
+    },
+    "T12": {
+      "ranks": [
+        null
+      ],
+      "status": "insufficient_evidence",
+      "hits": [],
+      "citations": [
+        0,
+        0
+      ],
+      "claims": [
+        0,
+        0
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 1,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.753,
+      "rewrite_ms": 0.007
+    },
+    "T13": {
+      "ranks": [
+        1
+      ],
+      "status": "ok",
+      "hits": [
+        "S6"
+      ],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 1.0,
+      "recall6": 1.0,
+      "mrr": 1.0,
+      "correct": 1,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 53.222,
+      "rewrite_ms": 0.005
+    },
+    "T14": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        3,
+        4
+      ],
+      "claims": [
+        3,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 60.165,
+      "rewrite_ms": 0.007
+    },
+    "T15": {
+      "ranks": [
+        null
+      ],
+      "status": "ok",
+      "hits": [],
+      "citations": [
+        4,
+        4
+      ],
+      "claims": [
+        4,
+        4
+      ],
+      "recall5": 0.0,
+      "recall6": 0.0,
+      "mrr": 0,
+      "correct": 0,
+      "refusal": 0,
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.552,
+      "rewrite_ms": 0.005
+    }
+  },
+  "routes": [
+    {
+      "question": "hi",
+      "expected": "small_talk",
+      "route": "rejected",
+      "searches": 0,
+      "model_calls": 0
+    },
+    {
+      "question": "how's your day",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.356,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Thanks!",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 48.601,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "good morning",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 28.018,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "hello there",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 50.365,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "bye",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 25.413,
+      "rewrite_ms": 0.004
+    },
+    {
+      "question": "hola",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 24.87,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "thank you so much",
+      "expected": "small_talk",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.183,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "What can you do?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 30.445,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "How do I upload?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 51.98,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Can I export citations?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.621,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "How do I delete my account?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 51.201,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "How can I compare two papers in Citense?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.981,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "How do I add an arXiv paper?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.025,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "How do I open a citation?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 57.063,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "How do I start a project?",
+      "expected": "help",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 57.954,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Which papers do I have?",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 61.453,
+      "rewrite_ms": 0.007
+    },
+    {
+      "question": "Which paper is newest?",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.616,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "How many PDFs are in this project?",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 57.272,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "List the authors in my library",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 57.75,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "Which paper is oldest?",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.313,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "List my papers by year",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 57.309,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Do I have Self-RAG?",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.374,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Show the titles in this project",
+      "expected": "library",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.373,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "What are the limitations?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.91,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "Hi, how does DPR work?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.552,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "Compare RAG and Self-RAG",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.867,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "What datasets did ColBERT use?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.46,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "What is a transformer according to these papers?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 58.578,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "How did they test it?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.575,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "DPR demerits",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 28.386,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "¿Cómo funciona Self-RAG?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 57.037,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "What's new here?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.734,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Thanks, but which metric did they use?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.626,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "How does the second paper rank passages?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 59.069,
+      "rewrite_ms": 0.012
+    },
+    {
+      "question": "What did the authors find?",
+      "expected": "paper",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.893,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "What is a transformer?",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 58.507,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Explain gravity",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 27.679,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "What is the capital of France?",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.592,
+      "rewrite_ms": 0.004
+    },
+    {
+      "question": "How does photosynthesis work?",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.042,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Explain recursion in general terms",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 58.84,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "Why is the sky blue?",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 55.901,
+      "rewrite_ms": 0.006
+    },
+    {
+      "question": "What is a black hole?",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 53.974,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "What is calculus?",
+      "expected": "general",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 54.997,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "",
+      "expected": "unclear",
+      "route": "rejected",
+      "searches": 0,
+      "model_calls": 0
+    },
+    {
+      "question": "?",
+      "expected": "unclear",
+      "route": "rejected",
+      "searches": 0,
+      "model_calls": 0
+    },
+    {
+      "question": "do it",
+      "expected": "unclear",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 30.331,
+      "rewrite_ms": 0.004
+    },
+    {
+      "question": "that one",
+      "expected": "unclear",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 56.572,
+      "rewrite_ms": 0.004
+    },
+    {
+      "question": "can you elaborate",
+      "expected": "unclear",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 51.5,
+      "rewrite_ms": 0.004
+    },
+    {
+      "question": "what about",
+      "expected": "unclear",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 27.575,
+      "rewrite_ms": 0.005
+    },
+    {
+      "question": "hmm",
+      "expected": "unclear",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 24.445,
+      "rewrite_ms": 0.004
+    },
+    {
+      "question": "which?",
+      "expected": "unclear",
+      "route": "paper",
+      "searches": 1,
+      "model_calls": 0,
+      "route_ms": null,
+      "rewrite_calls": 0,
+      "ms": 29.95,
+      "rewrite_ms": 0.003
+    }
+  ],
+  "reports": [
+    {
+      "paper": "attention",
+      "section": "Summary",
+      "pages": [
+        1,
+        9,
+        2,
+        10
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Abstract",
+        "Model Variations",
+        "Introduction",
+        "Conclusion"
+      ]
+    },
+    {
+      "paper": "attention",
+      "section": "Research problem",
+      "pages": [
+        6,
+        2
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Why Self-Attention",
+        "Introduction"
+      ]
+    },
+    {
+      "paper": "attention",
+      "section": "Key contributions",
+      "pages": [
+        1,
+        10,
+        9,
+        6
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Abstract",
+        "Conclusion",
+        "Model Variations",
+        "Why Self-Attention"
+      ]
+    },
+    {
+      "paper": "attention",
+      "section": "Method & architecture",
+      "pages": [
+        2,
+        2,
+        6
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Introduction",
+        "Model Architecture",
+        "Positional Encoding"
+      ]
+    },
+    {
+      "paper": "attention",
+      "section": "Data & experimental setup",
+      "pages": [
+        1,
+        7,
+        9
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Abstract",
+        "Training Data and Batching",
+        "English Constituency Parsing"
+      ]
+    },
+    {
+      "paper": "attention",
+      "section": "Key results",
+      "pages": [
+        1,
+        9,
+        4
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Abstract",
+        "English Constituency Parsing",
+        "Scaled Dot-Product Attention"
+      ]
+    },
+    {
+      "paper": "attention",
+      "section": "Limitations & future work",
+      "pages": [
+        6,
+        2,
+        10,
+        5
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Why Self-Attention",
+        "Introduction",
+        "Conclusion",
+        "Multi-Head Attention"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Summary",
+      "pages": [
+        3,
+        7,
+        2,
+        1
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Training",
+        "Fact Verification",
+        "Introduction",
+        "Abstract"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Research problem",
+      "pages": [
+        1,
+        4,
+        2
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Introduction",
+        "Abstractive Question Answering",
+        "Introduction"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Key contributions",
+      "pages": [
+        7,
+        4,
+        1,
+        4
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Additional Results",
+        "Open-domain Question Answering",
+        "Abstract",
+        "Abstractive Question Answering"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Method & architecture",
+      "pages": [
+        7,
+        2,
+        3
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Fact Verification",
+        "Methods",
+        "Models"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Data & experimental setup",
+      "pages": [
+        4,
+        5,
+        2
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Experiments",
+        "Jeopardy Question Generation",
+        "Introduction"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Key results",
+      "pages": [
+        7,
+        2,
+        7,
+        7
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Additional Results",
+        "Introduction",
+        "Additional Results",
+        "Fact Verification"
+      ]
+    },
+    {
+      "paper": "rag",
+      "section": "Limitations & future work",
+      "pages": [
+        9,
+        4
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Discussion",
+        "Open-domain Question Answering"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Summary",
+      "pages": [
+        6,
+        5,
+        6
+      ],
+      "hits": 0,
+      "source_sections": [
+        "Ablation Study on Model Training",
+        "Ablation Study on Model Training",
+        "Ablation Study on Model Training"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Research problem",
+      "pages": [
+        1,
+        1,
+        2
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Introduction",
+        "Introduction",
+        "Introduction"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Key contributions",
+      "pages": [
+        4,
+        6,
+        1,
+        9
+      ],
+      "hits": 2,
+      "source_sections": [
+        "Question Answering Datasets",
+        "Ablation Study on Model Training",
+        "Abstract",
+        "Conclusion"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Method & architecture",
+      "pages": [
+        8,
+        1,
+        5,
+        6,
+        6
+      ],
+      "hits": 0,
+      "source_sections": [
+        "Results",
+        "Introduction",
+        "Ablation Study on Model Training",
+        "Ablation Study on Model Training",
+        "Ablation Study on Model Training"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Data & experimental setup",
+      "pages": [
+        4,
+        4,
+        4
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Question Answering Datasets",
+        "Question Answering Datasets",
+        "Experimental Setup"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Key results",
+      "pages": [
+        8,
+        8,
+        5
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Results",
+        "Results",
+        "Main Results"
+      ]
+    },
+    {
+      "paper": "dpr",
+      "section": "Limitations & future work",
+      "pages": [
+        9,
+        1,
+        3,
+        4
+      ],
+      "hits": 1,
+      "source_sections": [
+        "Conclusion",
+        "Abstract",
+        "Overview",
+        "Question Answering Datasets"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Summary",
+      "pages": [
+        9,
+        2,
+        9,
+        1
+      ],
+      "hits": 4,
+      "source_sections": [
+        "Ablation Studies",
+        "INTRODUCTION",
+        "CONCLUSIONS",
+        "ABSTRACT"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Research problem",
+      "pages": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "hits": 4,
+      "source_sections": [
+        "INTRODUCTION",
+        "INTRODUCTION",
+        "INTRODUCTION",
+        "INTRODUCTION"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Key contributions",
+      "pages": [
+        2,
+        9,
+        1
+      ],
+      "hits": 3,
+      "source_sections": [
+        "INTRODUCTION",
+        "CONCLUSIONS",
+        "ABSTRACT"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Method & architecture",
+      "pages": [
+        8,
+        6,
+        4,
+        4
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Methodology",
+        "Methodology",
+        "Architecture",
+        "Architecture"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Data & experimental setup",
+      "pages": [
+        6,
+        6,
+        6,
+        7,
+        8
+      ],
+      "hits": 4,
+      "source_sections": [
+        "Methodology",
+        "Methodology",
+        "EXPERIMENTAL EVALUATION",
+        "Methodology",
+        "End-to-end Top-k Retrieval"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Key results",
+      "pages": [
+        6,
+        6,
+        1,
+        1,
+        9
+      ],
+      "hits": 3,
+      "source_sections": [
+        "Methodology",
+        "Methodology",
+        "ABSTRACT",
+        "ABSTRACT",
+        "CONCLUSIONS"
+      ]
+    },
+    {
+      "paper": "colbert",
+      "section": "Limitations & future work",
+      "pages": [
+        2,
+        6,
+        1,
+        7,
+        6
+      ],
+      "hits": 0,
+      "source_sections": [
+        "INTRODUCTION",
+        "Methodology",
+        "INTRODUCTION",
+        "Methodology",
+        "Methodology"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Summary",
+      "pages": [
+        26,
+        18,
+        10
+      ],
+      "hits": 1,
+      "source_sections": [
+        "APPENDIX",
+        "APPENDIX",
+        "ANALYSIS"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Research problem",
+      "pages": [
+        26,
+        4
+      ],
+      "hits": 0,
+      "source_sections": [
+        "APPENDIX",
+        "PROBLEM FORMALIZATION AND OVERVIEW"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Key contributions",
+      "pages": [
+        17,
+        7,
+        7,
+        9
+      ],
+      "hits": 0,
+      "source_sections": [
+        "APPENDIX",
+        "EXPERIMENTAL SETTINGS",
+        "BASELINES",
+        "ANALYSIS"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Method & architecture",
+      "pages": [
+        10,
+        4
+      ],
+      "hits": 1,
+      "source_sections": [
+        "CONCLUSION",
+        "PROBLEM FORMALIZATION AND OVERVIEW"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Data & experimental setup",
+      "pages": [
+        6,
+        7,
+        7,
+        7
+      ],
+      "hits": 4,
+      "source_sections": [
+        "TASKS AND DATASETS",
+        "BASELINES",
+        "BASELINES",
+        "EXPERIMENTAL SETTINGS"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Key results",
+      "pages": [
+        9,
+        8
+      ],
+      "hits": 2,
+      "source_sections": [
+        "MAIN RESULTS",
+        "MAIN RESULTS"
+      ]
+    },
+    {
+      "paper": "selfrag",
+      "section": "Limitations & future work",
+      "pages": [
+        7,
+        20,
+        10,
+        6
+      ],
+      "hits": 1,
+      "source_sections": [
+        "EXPERIMENTAL SETTINGS",
+        "APPENDIX",
+        "CONCLUSION",
+        "TASKS AND DATASETS"
+      ]
+    }
+  ],
+  "blockers": {
+    "C1": false,
+    "C2": false,
+    "C3": false,
+    "H1": false,
+    "H2": false,
+    "H3": false
+  },
+  "summary": {
+    "metrics": {
+      "Recall@5": {
+        "value": 0.5111111111111111,
+        "low": 0.37777777777777777,
+        "high": 0.6555555555555556,
+        "n": 45,
+        "clusters": 45
+      },
+      "Recall@6": {
+        "value": 0.5777777777777777,
+        "low": 0.43333333333333335,
+        "high": 0.7222222222222222,
+        "n": 45,
+        "clusters": 45
+      },
+      "MRR@6": {
+        "value": 0.35296296296296287,
+        "low": 0.23962037037037037,
+        "high": 0.4700092592592593,
+        "n": 45,
+        "clusters": 45
+      },
+      "Answer correctness": {
+        "value": 0.4222222222222222,
+        "low": 0.2896848798168781,
+        "high": 0.566994672040555,
+        "n": 45,
+        "clusters": 45
+      },
+      "Over-refusal": {
+        "value": 0.044444444444444446,
+        "low": 0.012273869040444307,
+        "high": 0.14827779183880616,
+        "n": 45,
+        "clusters": 45
+      },
+      "Correct refusal": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.2775401687666166,
+        "n": 10,
+        "clusters": 10
+      },
+      "Citation precision": {
+        "value": 0.9033816425120773,
+        "low": 0.8516746411483254,
+        "high": 0.947655709769831,
+        "n": 207,
+        "clusters": 55
+      },
+      "Faithfulness": {
+        "value": 0.9033816425120773,
+        "low": 0.8507392941832892,
+        "high": 0.9497734980320321,
+        "n": 207,
+        "clusters": 55
+      },
+      "Retrieval consistency": {
+        "value": 0.05555555555555555,
+        "low": 0.02222222222222222,
+        "high": 0.1,
+        "n": 15,
+        "clusters": 15
+      },
+      "Answer consistency": {
+        "value": 0.05555555555555555,
+        "low": 0.02222222222222222,
+        "high": 0.1,
+        "n": 15,
+        "clusters": 15
+      },
+      "Follow-up recall@5": {
+        "value": 0.2,
+        "low": 0.07047420643610411,
+        "high": 0.4518593533465045,
+        "n": 15,
+        "clusters": 15
+      },
+      "Follow-up correctness": {
+        "value": 0.06666666666666667,
+        "low": 0.011866588606194856,
+        "high": 0.2981707755242399,
+        "n": 15,
+        "clusters": 15
+      },
+      "Report citation relevance": {
+        "value": 0.5409836065573771,
+        "low": 0.4594594594594595,
+        "high": 0.6343283582089553,
+        "n": 122,
+        "clusters": 5
+      },
+      "Router accuracy": {
+        "value": 0.23076923076923078,
+        "low": 0.1372412734187161,
+        "high": 0.3613404291112974,
+        "n": 52,
+        "clusters": 52
+      },
+      "Paper questions sent away": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.2425007574992425,
+        "n": 12,
+        "clusters": 12
+      }
+    },
+    "confusion": {
+      "general": {
+        "paper": 8
+      },
+      "help": {
+        "paper": 8
+      },
+      "library": {
+        "paper": 8
+      },
+      "paper": {
+        "paper": 12
+      },
+      "small_talk": {
+        "rejected": 1,
+        "paper": 7
+      },
+      "unclear": {
+        "rejected": 2,
+        "paper": 6
+      }
+    },
+    "sections": {
+      "Summary": [
+        10,
+        18
+      ],
+      "Research problem": [
+        10,
+        14
+      ],
+      "Key contributions": [
+        8,
+        19
+      ],
+      "Method & architecture": [
+        7,
+        17
+      ],
+      "Data & experimental setup": [
+        14,
+        18
+      ],
+      "Key results": [
+        13,
+        17
+      ],
+      "Limitations & future work": [
+        4,
+        19
+      ]
+    },
+    "by_kind": {
+      "easy": {
+        "n": 15,
+        "recall5": 0.4,
+        "correct": 0.5333333333333333
+      },
+      "hard": {
+        "n": 20,
+        "recall5": 0.75,
+        "correct": 0.5
+      },
+      "multi": {
+        "n": 5,
+        "recall5": 0.2,
+        "correct": 0
+      },
+      "vague": {
+        "n": 5,
+        "recall5": 0.2,
+        "correct": 0.2
+      }
+    },
+    "sections_with_citations": 35,
+    "latency": {
+      "ms": [
+        20.725,
+        60.702
+      ],
+      "rewrite_ms": [
+        0.006,
+        0.007
+      ]
+    },
+    "rewrite_calls": 0,
+    "model_calls": 0,
+    "environment": {
+      "python": "3.12.4",
+      "numpy": "2.5.5",
+      "pypdf": "7.4.1",
+      "pydantic": "2.14.4"
+    }
+  },
+  "revision": "a3a173740aa8c725c821230ae5f66abd616e6f9f",
+  "papers": {
+    "attention": {
+      "id": "1706.03762v7",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697"
+    },
+    "rag": {
+      "id": "2005.11401v4",
+      "sha256": "23e3249e9a1e75418d82efecab0ea8c4d033b89c93742f63208d47ce01f21233"
+    },
+    "dpr": {
+      "id": "2004.04906v3",
+      "sha256": "3e67fc1a9977715acf722d85f0b7d124b03715e975f6310a4d6c12094190912f"
+    },
+    "colbert": {
+      "id": "2004.12832v2",
+      "sha256": "2e487d9b96e3c2e5e286d843e98a066adc0442faa3a6e8ddbd1771221bf9ae14"
+    },
+    "selfrag": {
+      "id": "2310.11511v1",
+      "sha256": "d9eaa1398abac0df67a9d0933a5bf8b6d9d83d2e72da2a486073cd842dd52978"
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+ "A1": [
+  "28 4",
+  "bleu"
+ ],
+ "A2": [
+  "6|six",
+  "layers"
+ ],
+ "A3": [
+  "8|eight",
+  "heads|attention layers"
+ ],
+ "A4": [
+  "sine",
+  "cosine"
+ ],
+ "A5": [
+  "4000|4 000",
+  "warmup_steps|warmup"
+ ],
+ "A6": [
+  "8|eight",
+  "p100"
+ ],
+ "A7": [
+  "hurts perplexity",
+  "improves accuracy",
+  "bleu"
+ ],
+ "A8": [
+  "modalities other than text|non text"
+ ],
+ "R1": [
+  "bart large"
+ ],
+ "R2": [
+  "different latent document|different document",
+  "each target token|per token"
+ ],
+ "R3": [
+  "same retrieved document|one document",
+  "sequence"
+ ],
+ "R4": [
+  "december 2018"
+ ],
+ "R5": [
+  "21m|21 million",
+  "documents"
+ ],
+ "R6": [
+  "44 5",
+  "rag seq|rag sequence"
+ ],
+ "R7": [
+  "hallucinate less|less hallucination",
+  "bart"
+ ],
+ "R8": [
+  "jointly pre trained|joint pretraining",
+  "scratch"
+ ],
+ "D1": [
+  "dot product"
+ ],
+ "D2": [
+  "two independent bert|two bert"
+ ],
+ "D3": [
+  "768"
+ ],
+ "D4": [
+  "21 015 324|21015324"
+ ],
+ "D5": [
+  "78 4",
+  "dpr"
+ ],
+ "D6": [
+  "8 8 hours",
+  "8 gpus"
+ ],
+ "D7": [
+  "resource intensive|index for dense vectors is much longer"
+ ],
+ "D8": [
+  "hnsw",
+  "cpu"
+ ],
+ "C1": [
+  "maximum similarity|maxsim",
+  "summation|sum"
+ ],
+ "C2": [
+  "mask",
+  "pad|padding|padded"
+ ],
+ "C3": [
+  "squared l2"
+ ],
+ "C4": [
+  "ivfpq"
+ ],
+ "C5": [
+  "ms marco",
+  "trec car"
+ ],
+ "C6": [
+  "34 9 34 9"
+ ],
+ "C7": [
+  "contextualized late interaction"
+ ],
+ "C8": [
+  "1000|1 000",
+  "bm25"
+ ],
+ "S1": [
+  "on demand|adaptively retrieves"
+ ],
+ "S2": [
+  "four types|4 types",
+  "reflection tokens"
+ ],
+ "S3": [
+  "fully supported",
+  "partially supported",
+  "no support"
+ ],
+ "S4": [
+  "gpt 4",
+  "reflection tokens"
+ ],
+ "S5": [
+  "pubhealth"
+ ],
+ "S6": [
+  "mauve",
+  "fluency"
+ ],
+ "S7": [
+  "not fully supported|unsupported outputs"
+ ],
+ "S8": [
+  "7b",
+  "13b",
+  "outperform",
+  "cove"
+ ]
+}

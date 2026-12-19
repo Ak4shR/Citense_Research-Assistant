@@ -1,0 +1,41 @@
+id|kind|paper|page|section|snippet|answer|question
+A1|easy|attention|1|Abstract|28.4 BLEU|28.4 BLEU|What BLEU score does the Transformer abstract report for English to German?
+A2|easy|attention|3|3.1|6 identical layers|6 identical layers|How many identical layers make up the Transformer encoder stack?
+A3|hard|attention|5|3.2.2|8 parallel attention layers|8 parallel attention layers|How many parallel attention heads are used?
+A4|easy|attention|6|3.5|sine and cosine|Sine and cosine functions|How are Transformer positions encoded?
+A5|hard|attention|7|5.3|warmup_steps = 4000|4000 steps|How long was the learning rate warmup?
+A6|easy|attention|7|5.2|8 NVIDIA P100 GPUs|8 NVIDIA P100 GPUs|What hardware did the Transformer authors train on?
+A7|hard|attention|8|5.4|hurts perplexity|Hurts perplexity but improves accuracy and BLEU|What tradeoff does label smoothing produce?
+A8|vague|attention|10|Conclusion|modalities other than text|Explore non-text input and output|What future directions are mentioned?
+R1|easy|rag|3|2.3|BART-large|BART-large|Which generator does RAG use?
+R2|hard|rag|3|2.1|different latent document|Different document per target token|How can RAG-Token vary the latent document when generating an answer?
+R3|hard|rag|3|2.1|same retrieved document|One document for the whole sequence|How does RAG-Sequence condition its output?
+R4|easy|rag|4|Experiments|December 2018|December 2018|Which Wikipedia dump did RAG use?
+R5|easy|rag|4|Experiments|21M documents|21 million documents|How many documents result from splitting Wikipedia for RAG?
+R6|hard|rag|6|Table 1|RAG-Seq. 44.5|44.5 exact match|What was the RAG-Sequence Natural Questions test score?
+R7|hard|rag|6|4.2|hallucinate less|Less hallucination than BART|How did hallucination compare with BART qualitatively?
+R8|vague|rag|9|Discussion|jointly pre-trained from scratch|Joint pretraining from scratch|What do they propose for future work?
+D1|easy|dpr|3|Dense passage retrieval|dot product|Dot product of vectors|What similarity function scores questions and passages in DPR?
+D2|easy|dpr|3|Encoders|two independent BERT|Two independent BERT networks|Which networks encode the question and passage?
+D3|hard|dpr|3|Encoders|d = 768|768 dimensions|How many dimensions are in the DPR representation at CLS?
+D4|easy|dpr|4|Passage collection|21,015,324 passages|21,015,324 passages|How many Wikipedia passages are indexed by DPR?
+D5|hard|dpr|5|Table 1|Single DPR 78.4|78.4 percent|What is single-dataset DPR top-20 retrieval accuracy on NQ?
+D6|hard|dpr|7|Efficiency|8.8 hours on 8 GPUs|8.8 hours on 8 GPUs|How long did computing dense embeddings take and on what hardware?
+D7|vague|dpr|7|Efficiency|resource intensive|Embedding the corpus is resource intensive|What are the limitations?
+D8|hard|dpr|7|Footnote 10|HNSW index|HNSW on CPU|Which FAISS index type was used for DPR?
+C1|easy|colbert|4|Late interaction|maximum similarity|Sum maximum similarities|How does ColBERT aggregate token similarity scores?
+C2|hard|colbert|4|Query encoder|[mask] tokens|BERT mask tokens|How does ColBERT pad short queries?
+C3|hard|colbert|4|Late interaction|squared L2 distance|Squared L2 distance|Which alternative to cosine similarity did ColBERT evaluate?
+C4|hard|colbert|6|End-to-end retrieval|IVFPQ index|IVFPQ index|What faiss index does ColBERT use?
+C5|easy|colbert|3|Contributions|MS MARCO and TREC CAR|MS MARCO and TREC CAR|Which datasets did they evaluate ColBERT on?
+C6|hard|colbert|7|Table 1|34.9 34.9|34.9 dev and 34.9 eval|What MRR@10 scores did ColBERT achieve reranking MS MARCO?
+C7|vague|colbert|9|Conclusions|contextualized late interaction|Contextualized late interaction|What's new here?
+C8|hard|colbert|7|Table 1|top-1000 results|Top 1000 BM25 results|How many BM25 results are reranked in Table 1?
+S1|easy|selfrag|1|Abstract|on-demand|Adaptive retrieval on demand|When does Self-RAG retrieve passages?
+S2|easy|selfrag|4|Table 1|Four types of reflection tokens|Four reflection token types|How many types of reflection tokens are there?
+S3|hard|selfrag|4|Table 1|partially supported|Fully supported, partially supported or no support|What are the possible ISSUP token ratings?
+S4|easy|selfrag|5|Critic training|GPT-4|GPT-4|Which teacher was prompted to produce reflection tokens?
+S5|hard|selfrag|6|Evaluation tasks|PubHealth|PubHealth|What fact verification dataset concerns public health?
+S6|hard|selfrag|7|Evaluation metrics|MAUVE|MAUVE|What metric measures fluency on ASQA?
+S7|vague|selfrag|11|Ethical concerns|not fully supported|Outputs can lack full citation support|What limitations do they mention?
+S8|hard|selfrag|8|Results|outperform the concurrent CoVE|Both 7B and 13B outperform CoVE|How do the Self-RAG models compare to CoVE on biography generation?

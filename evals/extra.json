@@ -1,0 +1,207 @@
+{
+  "multi": {
+    "M1": [
+      "D8",
+      "C4",
+      "Which index types do DPR and ColBERT respectively use in FAISS?"
+    ],
+    "M2": [
+      "D4",
+      "R5",
+      "How many Wikipedia passages or documents do DPR and RAG each report?"
+    ],
+    "M3": [
+      "S1",
+      "R2",
+      "Contrast Self-RAG's retrieval timing with RAG-Token's document choice."
+    ],
+    "M4": [
+      "D1",
+      "C1",
+      "How do DPR and ColBERT respectively score passage similarity?"
+    ],
+    "M5": [
+      "A6",
+      "D6",
+      "What hardware does Attention report and how long did DPR take to embed passages?"
+    ]
+  },
+  "unanswerable": {
+    "attention": [
+      "What is the Transformer's BLEU score for English to Swahili?",
+      "How much did Transformer training cost in euros?"
+    ],
+    "dpr": [
+      "What was DPR's retrieval accuracy on a 2025 Wikipedia snapshot?",
+      "Which hospital funded the DPR clinical trial?"
+    ],
+    "colbert": [
+      "What is ColBERT's measured latency on an iPhone 15?",
+      "How does ColBERT compare with GPT-4 on TREC CAR?"
+    ],
+    "rag": [
+      "What accuracy does RAG achieve on the 2026 exam?",
+      "What was the RAG team's monthly cloud bill?"
+    ],
+    "selfrag": [
+      "Which dose of aspirin does Self-RAG recommend for children?",
+      "What is Self-RAG's carbon footprint in tonnes?"
+    ]
+  },
+  "paraphrases": {
+    "A2": [
+      "Transformer encoder depth?",
+      "how many encoder layrs?",
+      "¿Cuántas capas tiene el codificador?"
+    ],
+    "A4": [
+      "How do they represent word order?",
+      "positional encodings?",
+      "how do positons work"
+    ],
+    "A6": [
+      "what GPUs did they use",
+      "training hardwre?",
+      "¿Qué GPU se usó para entrenar?"
+    ],
+    "R1": [
+      "what generates the output?",
+      "generator model?",
+      "which seq2seq modle writes answers?"
+    ],
+    "R4": [
+      "how old is their wiki snapshot",
+      "wikipedia dump date?",
+      "which Wikpedia release?"
+    ],
+    "R8": [
+      "where next?",
+      "future plans",
+      "what further research do they suggest?"
+    ],
+    "D1": [
+      "how do they rank passages?",
+      "similarity measure?",
+      "how are question vectors matched to passages?"
+    ],
+    "D7": [
+      "demerits",
+      "drawbacks?",
+      "where does it fall short",
+      "weaknesses"
+    ],
+    "D8": [
+      "which index?",
+      "faiss index type?",
+      "what index did they pick for dense vectors"
+    ],
+    "C1": [
+      "how do they combine token scores?",
+      "what does maxsim do",
+      "how are query word matches pooled?"
+    ],
+    "C5": [
+      "how did they test it?",
+      "what data did they use for eval",
+      "which benchmrks?"
+    ],
+    "C7": [
+      "what is the contribution?",
+      "main novelty?",
+      "what did they introduce?"
+    ],
+    "S1": [
+      "does it always search?",
+      "when is retrieval triggered?",
+      "cuándo recupera pasajes"
+    ],
+    "S4": [
+      "teacher model?",
+      "what generated the supervision?",
+      "who taught the critic?"
+    ],
+    "S7": [
+      "what are its weaknesses?",
+      "where does it fall short?",
+      "limitatons?",
+      "¿Cuáles son las limitaciones?"
+    ]
+  },
+  "turns": [
+    [
+      "A2",
+      "A4",
+      "How does it encode positions?"
+    ],
+    [
+      "A4",
+      "A6",
+      "What GPUs did they train it on?"
+    ],
+    [
+      "A2",
+      "A3",
+      "How many heads does it use?"
+    ],
+    [
+      "R1",
+      "R4",
+      "Which Wikipedia dump did it use?"
+    ],
+    [
+      "R2",
+      "R6",
+      "And what was the sequence variant's score on NQ?"
+    ],
+    [
+      "R1",
+      "R5",
+      "How many documents does it have?"
+    ],
+    [
+      "D1",
+      "D8",
+      "Which index do they use?"
+    ],
+    [
+      "D4",
+      "D6",
+      "How long did that take to embed?"
+    ],
+    [
+      "D1",
+      "D3",
+      "How big are its vectors?"
+    ],
+    [
+      "C1",
+      "C5",
+      "What datasets did it use?"
+    ],
+    [
+      "C4",
+      "C2",
+      "How does it handle short queries?"
+    ],
+    [
+      "S1",
+      "S7",
+      "What are its limitations?"
+    ],
+    [
+      "S4",
+      "S6",
+      "How did they measure ASQA fluency?"
+    ],
+    [
+      "M1",
+      "C5",
+      "Which datasets did the second paper use?"
+    ],
+    [
+      "M4",
+      "D8",
+      "Which index does the first paper use?"
+    ]
+  ]
+}
