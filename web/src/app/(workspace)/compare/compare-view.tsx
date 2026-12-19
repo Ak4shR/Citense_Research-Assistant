@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CircleAlert, Download, RefreshCw } from "lucide-react";
 import { getPapers } from "@/lib/data";
 import { useAsync } from "@/lib/hooks";
+import { PartialEvidence } from "@/components/partial-evidence";
 import { useAgentJob } from "@/lib/job";
 import type { Citation, Comparison, Paper } from "@/lib/types";
 import { AgentFlow } from "@/components/agent-flow";
@@ -102,13 +103,14 @@ export function CompareView() {
         <div className="mt-6 space-y-3">
           <AgentFlow kind="compare" state={job.flow} message={job.message} />
           <p className="text-sm text-ink-3">
-            Comparisons of the demo papers are shared and appear instantly; new ones take one to three minutes.
+            Each paper is saved after checking. Reopen this comparison to resume.
           </p>
         </div>
       )}
       <div className="mt-4">
         <ErrorNote error={job.error} onRetry={() => run()} />
       </div>
+      <PartialEvidence parts={job.parts} open={setSource} />
       {comp && <Dashboard comp={comp} papers={byId} onOpen={setSource} />}
       <SourceDrawer citation={source} onClose={() => setSource(null)} />
     </div>

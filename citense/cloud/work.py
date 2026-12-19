@@ -22,6 +22,7 @@ class JobModel:
 
     def __init__(self, router, admin):
         self.name, self.router, self.admin = router.name, router, admin
+        self.deadline = time.monotonic() + 55
 
     def generate(self, messages, **options):
         limited = False
@@ -29,6 +30,8 @@ class JobModel:
             if self.router._until.get(provider.name, 0) > time.time():
                 limited = True
                 continue
+            if time.monotonic() >= self.deadline:
+                raise ServiceError("This step took too long. Retry to resume.", 503)
             client = copy(provider)
             client.timeout, client.max_retries = 12, 0
             if label == "Groq":
@@ -73,13 +76,13 @@ def _compare(svc, ids, data, project):
         from ..schemas import RetrievedChunk
         chunks = {c.chunk_id: c for c in svc.db.list_chunks(doc)}
         ctx = [RetrievedChunk(chunk=chunks[r.chunk_id], score=1.0) for r in report.references
-               if r.chunk_id in chunks][:8]
+               if r.chunk_id in chunks][:6]
     else:
         ctx = []
     if len(ctx) < 4:
-        ctx = agent.retriever(state)["contexts"][doc][:8]
+        ctx = agent.retriever(state)["contexts"][doc][:6]
     # Writer and judge see identical excerpts, with stable chunk IDs.
-    ctx = [r.model_copy(update={"chunk": r.chunk.model_copy(update={"text": r.chunk.text[:850]})}) for r in ctx]
+    ctx = [r.model_copy(update={"chunk": r.chunk.model_copy(update={"text": r.chunk.text[:640]})}) for r in ctx]
     state.update(contexts={doc: ctx}, drafts={doc: agent._analyse_paper(doc, ctx)})
     checked = agent.fact_checker(state)["cells"]
     data["parts"].extend(c.model_dump(mode="json") for c in checked)
@@ -106,8 +109,9 @@ def _write(svc, ids, data, project, kind, topic, count, notes):
     state["sections"] = [ReviewSection.model_validate(data["outline"][len(data["parts"])])]
     state.update(agent.retriever(state))
     prep = state["prepared"][0]
-    prep.contexts = prep.contexts[:5]
-    prep.context_text = format_context(prep.contexts, 1000)
+    prep.contexts = [r.model_copy(update={"chunk": r.chunk.model_copy(update={"text": r.chunk.text[:850]})})
+                     for r in prep.contexts[:4]]
+    prep.context_text = format_context(prep.contexts)
     state.update(agent.writer(state))
     section = agent.fact_checker(state)["sections"][0]
     data["parts"].append(section.model_dump(mode="json"))
@@ -160,6 +164,8 @@ def poll(svc, kind, ids, *, topic="", project=None, notes=False, count=4, refres
     row = db.select_one("work_items", "*", where)
     data = row["state"] if row else {"parts": []}
     if data.get("result"):
+        if refresh or kind == "review":
+            db.delete("work_items", where + [("lease", "eq", row["lease"])])
         return data["result"], None
     now = int(time.time())
     snapshot = {"pending": True, "parts": data["parts"]}

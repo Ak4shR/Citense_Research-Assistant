@@ -3,6 +3,7 @@ import { ArrowUpRight, LibraryBig, Network, NotebookPen } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { useAsync } from "@/lib/hooks";
 import { listReviews } from "@/lib/data";
+import { PartialEvidence } from "@/components/partial-evidence";
 import { useAgentJob } from "@/lib/job";
 import { method, type Activity } from "@/lib/library";
 import type { Citation, Paper, ReviewSection, LiteratureReview, Project } from "@/lib/types";
@@ -42,7 +43,7 @@ export function Overview({
   const saved = past.data?.find(
     (r) => r.data.notes && r.data.scope?.length === ready.length && ready.every((p) => r.data.scope?.includes(p.id)),
   )?.data;
-  const notes = current ?? saved;
+  const notes = stats.data?.notes ?? current ?? saved;
   const sections: ReviewSection[] = multi
     ? (notes?.sections ?? [])
     : (reports[ready[0]?.id]?.filter((s) => s.title !== "Method & architecture") ?? []);
@@ -247,10 +248,10 @@ export function Overview({
                 : "A checked summary and limitations will appear here when available in the paper report."}
             </p>
           )}
-          {multi && (
+          {multi && !stats.data?.notes && (
             <>
               <p className="text-sm text-ink-3">
-                Estimated 12 model calls for this project, up to 24 with a second pass. One review job.
+                Estimated 12 model calls for this project, including retrieval and checks. One review job.
               </p>
               <Button variant="secondary" onClick={() => setDialog("Research notes")}>
                 {notes ? "Refresh" : "Generate"} research notes
@@ -283,8 +284,7 @@ export function Overview({
           <div className="space-y-4">
             {dialog === "Research notes" ? (
               <p>
-                Check shared themes and open problems across {ready.length} ready {ready.length === 1 ? "paper" : "papers"}. Estimate 12 model calls, up to
-                24 over two passes.
+                Check shared themes and open problems across {ready.length} ready {ready.length === 1 ? "paper" : "papers"}. Estimate 12 model calls including search and verification.
               </p>
             ) : (
               <>
@@ -302,11 +302,11 @@ export function Overview({
                   </label>
                 ))}
                 <p>
-                  {queue.length} jobs, one at a time. Estimated {29 * queue.length} calls, up to {57 * queue.length}{" "}
-                  over two passes. Stops at the first error or quota limit.
+                  {queue.length} jobs, one at a time. Estimated {28 * queue.length} calls including retrieval. Stops at the first error or quota limit.
                 </p>
               </>
             )}
+            <PartialEvidence parts={job.parts} open={open} />
             <ErrorNote error={job.error} />
             {job.running && <p role="status">{job.message}</p>}
             <Button onClick={generate} disabled={dialog === "Generate reports" && !queue.length} busy={job.running}>

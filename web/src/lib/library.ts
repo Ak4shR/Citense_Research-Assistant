@@ -1,6 +1,7 @@
 import type { Citation, Paper, ReviewSection } from "./types";
 
 export type Activity = {
+  notes?: import("./types").LiteratureReview;
   reports: Record<string, ReviewSection[]>;
   questions: { question: string; paper: string | null; conversation: string }[];
 };

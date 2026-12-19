@@ -9,6 +9,7 @@ import { apiDelete, apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { deleteProject, getProject, listPapers, listReviews, renameProject } from "@/lib/data";
 import { useAsync, useInterval } from "@/lib/hooks";
+import { PartialEvidence } from "@/components/partial-evidence";
 import { useAgentJob } from "@/lib/job";
 import { useProjects } from "@/lib/projects";
 import type { Citation, LiteratureReview, Paper, ScholarPaper } from "@/lib/types";
@@ -406,6 +407,7 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
           </div>
         )}
         <div className="mt-4">
+          <PartialEvidence parts={job.parts} open={setSource} />
           <ErrorNote error={job.error} />
         </div>
         {review && (
