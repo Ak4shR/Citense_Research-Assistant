@@ -151,7 +151,7 @@ export function SettingsView() {
             try {
               await apiDelete("/v1/me");
               await signOut();
-              router.replace("/");
+              window.location.replace("/");
             } catch (err) {
               setDeleteError(err instanceof Error ? err.message : "Your account couldn't be deleted. Please try again.");
               setDeleteBusy(false);

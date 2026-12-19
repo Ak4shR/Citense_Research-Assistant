@@ -112,6 +112,8 @@ def build(seed: bool = True) -> FastAPI:
     @app.post("/sb/auth/v1/token")
     async def token(request: Request):
         body = await request.json()
+        if body.get("auth_code") == "local-confirmation" and body.get("code_verifier"):
+            return session_for(str(uuid.uuid4()), anonymous=False, email="reader@example.test")
         user = db.users.get(body.get("refresh_token", ""))
         if not user:
             return JSONResponse({"error": "invalid_grant", "error_description": "Invalid Refresh Token"}, 400)

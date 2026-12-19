@@ -86,7 +86,7 @@ function Frame({ children }: { children: ReactNode }) {
       </Dialog>
       <Dialog open={menu === "switch" || menu === "commands"} onClose={() => { if (menu !== "new") close(); }}
         title={menu === "commands" ? "Command menu" : "Switch projects"}>
-        <input autoFocus className={inputClass} type="search" aria-label="Search projects" placeholder="Search projects"
+        <input data-initial-focus className={inputClass} type="search" aria-label="Search projects" placeholder="Search projects"
           value={query} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) { close(); router.push(`/projects/${matches[0].id}`); } }} />
         {!query && <>
