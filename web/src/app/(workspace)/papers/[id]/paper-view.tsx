@@ -49,7 +49,7 @@ export function PaperView({ id }: { id: string }) {
   const p = paper.data;
   if (paper.loading && !p) {
     return (
-      <div className="space-y-4 px-6 py-10">
+      <div key="paper-loading" className="space-y-4 px-6 py-10">
         <Skeleton className="h-8 w-2/3" />
         <Skeleton className="h-64" />
       </div>
@@ -63,8 +63,8 @@ export function PaperView({ id }: { id: string }) {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col lg:h-dvh">
-      <header className="border-b border-rule bg-sheet px-6 py-4">
+    <div className="flex h-[calc(100dvh-65px)] flex-col">
+      <header className="max-h-[38dvh] shrink-0 overflow-auto border-b border-rule bg-sheet px-5 py-4 sm:px-6">
         <Link href={`/projects/${p.project_id}`} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-pen">
           <ArrowLeft className="size-3.5" /> Project
         </Link>
@@ -94,7 +94,7 @@ export function PaperView({ id }: { id: string }) {
         <section className={cx("flex min-h-0 min-w-0 flex-col", showReader && wide && "border-r border-rule")}>
           <div className="px-6">
             <Tabs
-              className="mt-2"
+              className="mt-2 project-tabs"
               value={tab}
               onChange={setTab}
               items={[
@@ -198,7 +198,7 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
 
   if (cached.loading && !shown) return <Skeleton className="h-64" />;
   if (cached.error) return <ErrorNote error={cached.error} onRetry={cached.reload} />;
-  if (job.running || (!shown && Object.keys(job.flow).length)) {
+  if (job.running) {
     return (
       <div className="space-y-4">
         <AgentFlow kind="report" state={job.flow} message={job.message} />
@@ -225,7 +225,7 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
     );
   }
   // demo-library reports are shared by everyone, so only your own papers offer a rewrite
-  return <ReportView report={shown} onOpen={onOpen} onRefresh={paper.is_public ? undefined : () => write(true)} refreshing={job.running} />;
+  return <><ErrorNote error={job.error}/><ReportView report={shown} onOpen={onOpen} onRefresh={paper.is_public ? undefined : () => write(true)} refreshing={job.running} /></>;
 }
 
 function RelatedTab({ paper }: { paper: Paper }) {

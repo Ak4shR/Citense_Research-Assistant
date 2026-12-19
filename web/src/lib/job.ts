@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import { reduceFlow, type FlowState } from "@/components/agent-flow";
 import { ApiError, apiStream } from "./api";
 import type { AgentEvent } from "./types";
@@ -13,7 +13,10 @@ export function useAgentJob<T>() {
   const [error, setError] = useState<string | null>(null);
   const ctrl = useRef<AbortController | null>(null);
 
+  useEffect(() => () => ctrl.current?.abort(), []);
+
   const run = useCallback(async (path: string, body: unknown): Promise<T | null> => {
+    if (ctrl.current) return null;
     setFlow({});
     setMessage("Starting…");
     setError(null);

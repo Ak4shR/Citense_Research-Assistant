@@ -98,7 +98,7 @@ export function CompareView() {
         ))}
       </ol>
 
-      {(job.running || (!comp && Object.keys(job.flow).length > 0)) && (
+      {job.running && (
         <div className="mt-6 space-y-3">
           <AgentFlow kind="compare" state={job.flow} message={job.message} />
           <p className="text-sm text-ink-3">

@@ -59,8 +59,8 @@ export function ProjectView({ id }: { id: string }) {
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-8 lg:px-10">
       <header className="flex flex-wrap items-start justify-between gap-4 lg:bg-[url(/book.svg)] lg:bg-size-[165px_auto] lg:bg-position-[right_145px_center] lg:bg-no-repeat lg:min-h-28">
         <div className="min-w-0 lg:max-w-[66%]">
-          <div className="flex items-center gap-2">
-            <h1 className="font-serif text-3xl sm:text-5xl tracking-tight">{p.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-3xl sm:text-[2.65rem] tracking-tight">{p.is_public?p.name.replace(/ \(demo\)$/i,""):p.name}</h1>
             {p.is_public && <StatusPill status="info">Demo, read-only</StatusPill>}
             {own && (
               <button onClick={() => setEditing(true)} aria-label="Edit project" className="rounded p-1 text-ink-3 hover:bg-pen-wash hover:text-ink">

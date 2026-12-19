@@ -131,14 +131,14 @@ export function Overview({
             </label>
             <div className="mt-3 flex gap-2">
               <input
-                className={inputClass}
+                className={inputClass+" min-w-0 flex-1"}
                 id="across"
                 value={draft}
                 maxLength={2000}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="What do these papers show?"
+                placeholder="Ask about your papers"
               />
-              <Button type="submit">
+              <Button type="submit" className="shrink-0 whitespace-nowrap">
                 Ask <ArrowUpRight size={16} />
               </Button>
             </div>
