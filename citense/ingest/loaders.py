@@ -86,7 +86,7 @@ def guess_authors(first_page: str, title: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------- loaders
-def load_pdf(source: Union[str, Path, bytes, BinaryIO], name: str = "") -> ParsedDocument:
+def load_pdf(source: Union[str, Path, bytes, BinaryIO], name: str = "", *, max_pages: Optional[int] = None) -> ParsedDocument:
     """Extract text page-by-page with pypdf."""
     try:
         from pypdf import PdfReader
@@ -100,19 +100,26 @@ def load_pdf(source: Union[str, Path, bytes, BinaryIO], name: str = "") -> Parse
     try:
         reader = PdfReader(stream)
     except Exception as e:
-        raise LoaderError(f"Could not open PDF {name or source!s}: {e}") from e
+        raise LoaderError("Could not open PDF. Check the file and export a new copy.") from e
     if reader.is_encrypted:
         try:
-            reader.decrypt("")
+            if not reader.decrypt(""):
+                raise LoaderError("PDF is encrypted")
         except Exception as e:
             raise LoaderError("PDF is encrypted") from e
 
+    if max_pages and len(reader.pages) > max_pages:
+        raise LoaderError(f"This document exceeds the {max_pages} page limit. Split it and try again.")
     pages: list[str] = []
+    total = 0
     for page in reader.pages:
         try:
             pages.append(normalize_text(page.extract_text() or ""))
         except Exception:
             pages.append("")
+        total += len(pages[-1])
+        if max_pages and (len(pages[-1]) > 150_000 or total > 3_000_000):
+            raise LoaderError("Too much text to process safely. Split the PDF and try again.")
     if not any(p.strip() for p in pages):
         raise LoaderError("No extractable text found (the PDF may be scanned images; run OCR first).")
 

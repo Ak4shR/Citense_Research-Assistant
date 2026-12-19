@@ -478,7 +478,7 @@ class CloudCitense:
         if existing and existing["status"] != "failed":
             raise ServiceError("This PDF is being processed. Refresh the project.", 409)
         try:
-            parsed = load_pdf(data, name=filename or pdf_path.rsplit("/", 1)[-1])
+            parsed = load_pdf(data, max_pages=MAX_PAGES, name=filename or pdf_path.rsplit("/", 1)[-1])
         except LoaderError as e:
             raise ServiceError(str(e), 422) from e
         except Exception as e:
@@ -526,7 +526,7 @@ class CloudCitense:
 
     def _ingest_pdf_bytes(self, project_id: str, data: bytes, meta: dict, progress: EventSink = None) -> dict:
         try:
-            parsed = load_pdf(data, name=meta.get("title", "paper"))
+            parsed = load_pdf(data, max_pages=MAX_PAGES, name=meta.get("title", "paper"))
         except Exception as e:
             raise ServiceError("The paper's PDF could not be read.", 422) from e
         meta.setdefault("abstract", (parsed.abstract or "")[:5000] or None)
