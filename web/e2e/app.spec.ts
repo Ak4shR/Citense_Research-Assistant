@@ -242,8 +242,12 @@ test("main layouts and both palettes @mobile", async ({ page }) => {
 
 test("a checked section appears before a paused worker resumes", async ({ page }) => {
   await startAsGuest(page);
-  await openDemo(page);
-  await page.getByRole("link", {name: /^HyRAG/}).click();
+  await page.getByRole("link", { name: "My research" }).first().click();
+  await page.getByRole("button", { name: "Add papers" }).first().click();
+  await page.locator("input[type=file]").setInputFiles(SAMPLE_PDF);
+  await expect(page.getByRole("dialog").getByText(/^Ready/)).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: /^HyRAG/ }).click();
   const write = page.getByRole("button", {name:"Write the report"});
   await write.waitFor();
   let polls = 0;

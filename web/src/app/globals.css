@@ -192,7 +192,7 @@ main h1 {font-family:var(--font-read),serif;line-height:1.1;letter-spacing:-.04e
 .project-ask button[type=button] {color:#edf3ff;background:#ffffff13;border-radius:4px}
 .project-ask button[type=button]:hover {background:#ffffff24}
 .project-ask input {background:var(--color-sheet);color:var(--color-ink)}
-.project-ask button[type=submit],.key-action button {background:var(--marker);color:#071d3f;font-weight:650}
+.project-ask button[type=submit],.key-action button.bg-pen {background:var(--marker);color:#071d3f;font-weight:650}
 .project-ask button[type=submit]:hover,.key-action button:hover {background:#fff387;box-shadow:0 4px 18px #ffe75436}
 .project-ask :focus-visible {outline-color:var(--marker)}
 aside.folio {border-radius:0;border:0;border-top:3px solid var(--color-ink);box-shadow:var(--depth)}
