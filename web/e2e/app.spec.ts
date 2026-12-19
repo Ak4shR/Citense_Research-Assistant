@@ -26,7 +26,7 @@ test("landing page explains the product and its citation example works", async (
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Answers you can trace to the page.");
   await page.getByRole("button", { name: "Show source 2" }).click();
-  await expect(page.locator("mark.evidence")).toContainText("Varying the RRF constant");
+  await expect(page.locator("mark.evidence")).toContainText("sine and cosine functions");
   await noSeriousA11yIssues(page);
 });
 

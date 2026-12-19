@@ -164,3 +164,9 @@ label:has(select:focus-visible) { outline:3px solid var(--color-pen); outline-of
  .project-tabs {justify-content:space-between;}
  .project-tabs button {font-size:13px;padding-inline:1px;}
 }
+
+@media(min-width:1200px) {
+ main:has(aside[aria-label="Cited passage"]:not(.invisible)) {margin-right:28rem}
+}
+.cite {min-height:24px; min-width:24px}
+:where(h1,h2,h3,article,li) { overflow-wrap:anywhere }

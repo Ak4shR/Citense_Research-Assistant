@@ -15,7 +15,7 @@ const CAN_DO = [
   },
   {
     title: "Compare side by side",
-    text: "Two to six papers in one table, with reported results lined up by dataset and a note on when each approach is the better fit.",
+    text: "Two to six papers in one table, with reported results lined up by dataset and links to the passages behind them.",
   },
   {
     title: "Find what to read next",
@@ -55,10 +55,10 @@ export default function Home() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-14 px-6 pb-20 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
           <div>
-            <h1 className="max-w-[16ch] text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.025em] sm:text-[3.4rem]">
-              Answers you can trace to the page.
+            <h1 className="display max-w-[15ch] text-[2.9rem] sm:text-[4.6rem]">
+              Answers you can <em className="text-pen">trace</em> to the page.
             </h1>
-            <p className="mt-6 max-w-[52ch] font-serif text-lg leading-relaxed text-ink-2">
+            <p className="mt-6 max-w-[52ch] text-lg leading-relaxed text-ink-2">
               Citense reads the research papers you give it and answers from them alone. Every sentence points to the passage it came from, and
               anything the papers don&apos;t support is removed before you read it.
             </p>
@@ -75,10 +75,10 @@ export default function Home() {
 
         <section className="border-t border-rule bg-sheet">
           <div className="mx-auto max-w-6xl px-6 py-16">
-            <h2 className="max-w-[28ch] text-2xl font-semibold tracking-tight">Everything you do with a stack of papers, in one place</h2>
-            <dl className="mt-10 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+            <h2 className="max-w-[28ch] display text-4xl">Everything you do with a stack of papers, in one place</h2>
+            <dl className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {CAN_DO.map((f) => (
-                <div key={f.title}>
+                <div key={f.title} className="folio">
                   <dt className="font-semibold">{f.title}</dt>
                   <dd className="mt-1.5 text-ink-2">{f.text}</dd>
                 </div>
@@ -88,7 +88,7 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-2xl font-semibold tracking-tight">How an answer is checked</h2>
+          <h2 className="display text-4xl">How an answer is checked</h2>
           <ol className="mt-8 grid gap-8 md:grid-cols-4">
             {STEPS.map(([title, text], i) => (
               <li key={title} className="border-t-2 border-ink pt-4">

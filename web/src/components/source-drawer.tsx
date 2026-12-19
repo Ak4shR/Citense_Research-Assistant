@@ -1,5 +1,6 @@
 "use client";
 
+import {useEffect, useRef} from "react";
 import Link from "next/link";
 import { ArrowUpRight, X } from "lucide-react";
 import type { Citation } from "@/lib/types";
@@ -13,8 +14,15 @@ export function paperLink(c: { doc_id: string; page: number; snippet: string }, 
 
 /** A cited passage shown beside a project-level answer, with a way into the paper at that page. */
 export function SourceDrawer({ citation, evidence, onClose }: { citation: Citation | null; evidence?: string; onClose: () => void }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(!citation)return
+    const previous=document.activeElement
+    panel.current?.focus()
+    return ()=>{if(previous instanceof HTMLElement)previous.focus({preventScroll:true})}
+  },[citation])
   return (
-    <aside
+    <aside ref={panel} tabIndex={-1} onKeyDown={e=>{if(e.key==="Escape")onClose()}}
       aria-label="Cited passage"
       className={cx(
         "fixed inset-y-0 right-0 z-40 w-full max-w-md border-l border-rule bg-sheet shadow-[-12px_0_40px_-20px_rgb(24_32_58/0.3)] transition-transform",
@@ -46,8 +54,8 @@ export function SourceDrawer({ citation, evidence, onClose }: { citation: Citati
             </p>
           </div>
           <div className="border-t border-rule px-5 py-3">
-            <Link href={paperLink(citation, evidence)} className="inline-flex items-center gap-1 font-medium text-pen hover:underline">
-              Open the paper at page {citation.page} <ArrowUpRight className="size-4" />
+            <Link aria-label={"Open the paper at page "+citation.page+" · Open in PDF"} href={paperLink(citation, evidence)} className="inline-flex items-center gap-1 font-medium text-pen hover:underline">
+              Open in PDF · page {citation.page} <ArrowUpRight className="size-4" />
             </Link>
           </div>
         </div>
