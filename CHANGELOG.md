@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 6 — Release review
+
+- Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.
+- Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
+
 ## Phase 5 — Regression coverage
 
 - Add generated citation cases, PDF ingestion and quota tests, an Ask stream contract check, account flows, keyboard checks, axe and responsive screenshots.

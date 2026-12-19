@@ -19,3 +19,10 @@
 - Keep CI on pull requests, main and manual dispatch. Cancel superseded runs to avoid duplicate work. The 85% gate measures aggregate lines across both Python packages. Publish every module, including those below 85%.
 - Freeze the offline minimums in evals/regression.py with small tolerances for ranking variation. Zero paper diversions and all six blocker checks remain mandatory. These checks cannot establish hosted model quality.
 - Run browser tests against a local fake auth exchange and disposable users. Check the real web request and streamed response together. Use platform-specific Chromium snapshots with 2.5% pixel tolerance and size-specific baselines. Check serious and critical axe results with WCAG through 2.2 tags. Automated checks cover selected flows only.
+
+## Phase 6
+
+- Keep the release on hold. A successful build does not exercise protected previews, hosted inference or production configuration. Vercel authentication redirects and the connector's unavailable deployment blocked application-level smoke checks. Keep protection intact.
+- Require the 13 GitHub Actions contexts on main via the Citense release checks ruleset. It applies only to main. Merge the stack into its preceding branches before the final main review so the final PR includes the workflow definitions. No branch was merged by the assistant.
+- Maintain separate Linux visual baselines after CI showed platform rendering differences. Preserve the 2.5% tolerance, include direct keyboard access to the PDF scroller and rerun browser checks on both platforms.
+- Keep the 55-question hosted run manual. Use only the existing 17-case panel for the historical diagnosis. Four misses lacked visible gold passages and two had visible evidence but failed generation or grading.
