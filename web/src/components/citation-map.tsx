@@ -64,8 +64,9 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
   const nodes = papers
     .map((p, i) => ({ ...p, i, count: edges.filter((e) => e.to === p.id).length }))
     .sort((a, b) => b.count - a.count);
+  const pairs = new Set(edges.map((e) => e.from + "/" + e.to));
   const visible = edges.filter((e) => !selected || e.from === selected || e.to === selected);
-  const size = Math.max(340, nodes.length * 38);
+  const size = Math.max(300, nodes.length * 36);
   function node(id: string) {
     const i = nodes.findIndex((n) => n.id === id),
       theta = (i * 2 * Math.PI) / nodes.length - Math.PI / 2;
@@ -104,9 +105,25 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
             {visible.map((e) => {
               const a = node(e.from),
                 b = node(e.to),
-                angle = Math.atan2(b.y - a.y, b.x - a.x),
+                direction = Math.atan2(b.y - a.y, b.x - a.x),
+                curve = pairs.has(e.to + "/" + e.from) ? 38 : 0,
+                x = (a.x + b.x) / 2 - curve * Math.sin(direction),
+                y = (a.y + b.y) / 2 + curve * Math.cos(direction),
+                angle = Math.atan2(b.y - y, b.x - x),
                 r = 19 + Math.min(10, b.count * 3);
-              const d = "M" + a.x + " " + a.y + " L" + (b.x - r * Math.cos(angle)) + " " + (b.y - r * Math.sin(angle));
+              const d =
+                "M" +
+                a.x +
+                " " +
+                a.y +
+                " Q" +
+                x +
+                " " +
+                y +
+                " " +
+                (b.x - r * Math.cos(angle)) +
+                " " +
+                (b.y - r * Math.sin(angle));
               return (
                 <g
                   key={a.id + b.id}
@@ -130,12 +147,12 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
               const n = node(p.id);
               return (
                 <g key={n.id} transform={"translate(" + n.x + " " + n.y + ")"}>
-                  <circle
-                    r={17 + Math.min(10, n.count * 3)}
-                    fill={selected === p.id ? "var(--color-pen)" : "var(--color-pen-wash)"}
-                    stroke="var(--color-pen)"
-                  />
                   <a href={"/papers/" + p.id} aria-label={p.title}>
+                    <circle
+                      r={17 + Math.min(10, n.count * 3)}
+                      fill={selected === p.id ? "var(--color-pen)" : "var(--color-pen-wash)"}
+                      stroke="var(--color-pen)"
+                    />
                     <title>{p.title}</title>
                     <text
                       y="5"

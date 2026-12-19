@@ -46,9 +46,9 @@ export function Specimen() {
           </span>
         </div>
         <p key={active} className="mt-2 font-serif text-[15px] leading-relaxed text-ink-2">
-          
+
           <mark className={cx("evidence text-ink")}>{p.mark}</mark>
-          
+
         </p>
       </div>
     </div>

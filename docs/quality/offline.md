@@ -75,4 +75,3 @@ See [measurement definitions](../../evals/README.md) for limitations. Scores are
 
 Observed Ask model calls in measured cases were 0.
 Core rewrite model calls were 0. No hosted models were called.
-
