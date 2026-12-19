@@ -21,13 +21,14 @@ TITLES = {"attention": "Attention Is All You Need", "dpr": "DPR", "selfrag": "Se
 
 
 class Session:
-    def __init__(self):
+    def __init__(self, providers=None):
         self.db = FakeDB()
         user, token = self.db.add_user()
         runtime = CloudRuntime(CloudConfig(supabase_url="https://offline.invalid", supabase_key="fixture",
                                            quotas={}, ip_quotas={}),
                                settings=Settings(workspace=CORPUS, enable_tracing=False, use_langchain=False),
-                               llm=ExtractiveClient(), models=FakeModels(), scholar=FakeScholar(),
+                               llm=providers[0] if providers else ExtractiveClient(),
+                               models=providers[1] if providers else FakeModels(), scholar=FakeScholar(),
                                base=FakeSupabase(self.db), admin=FakeSupabase(self.db, service=True))
         self.service = runtime.session(token, {"id": user})
         self.project = self.service.sb.insert("projects", {"name": "Five papers"})[0]["id"]

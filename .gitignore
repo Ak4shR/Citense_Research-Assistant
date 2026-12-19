@@ -13,3 +13,5 @@ dist/
 /evals/corpus/
 /evals/results/
 .env.eval
+
+/evals/.meter/
