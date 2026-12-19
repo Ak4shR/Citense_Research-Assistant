@@ -9,6 +9,7 @@ const STACK = 8799;
 const chrome = process.env.PLAYWRIGHT_CHROME_PATH;
 
 export default defineConfig({
+  snapshotPathTemplate: "{testDir}/snapshots/{projectName}/{arg}{ext}",
   testDir: "./e2e",
   timeout: 90_000,
   expect: { timeout: 30_000 },
@@ -24,7 +25,7 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, grep: /@mobile/ },
+    { name: "mobile", use: { ...devices["Pixel 7"], viewport:{width:360,height:800} }, grep: /@mobile/ },
   ],
   webServer: [
     {

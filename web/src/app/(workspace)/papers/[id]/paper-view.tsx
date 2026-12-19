@@ -105,7 +105,7 @@ export function PaperView({ id }: { id: string }) {
               ]}
             />
           </div>
-          <div className={cx("min-h-0 flex-1 px-6 py-5", tab === "ask" ? "flex flex-col" : "overflow-y-auto")}>
+          <div role="region" aria-label="Paper details" tabIndex={0} className={cx("min-h-0 flex-1 px-6 py-5", tab === "ask" ? "flex flex-col" : "overflow-y-auto")}>
             <div className={cx("mx-auto w-full max-w-[72ch]", tab === "ask" && "flex min-h-0 flex-1 flex-col")}>
               {tab === "report" && <ReportTab paper={p} onOpen={open} />}
               {tab === "ask" && (

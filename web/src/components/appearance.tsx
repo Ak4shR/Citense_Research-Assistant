@@ -17,7 +17,11 @@ export function Appearance() {
       <select className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label="Appearance" value={mode}
         onChange={(e) => {
           const value = e.target.value;
-          document.documentElement.dataset.theme = value;
+          // Switch foreground and background atomically, including inherited link colors.
+          const root = document.documentElement;
+          root.classList.add("changing-theme");
+          root.dataset.theme = value;
+          requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("changing-theme")));
           try { localStorage.setItem("citense-theme", value); } catch { /* Private browsing */ }
           window.dispatchEvent(new Event("citense-theme"));
         }}>

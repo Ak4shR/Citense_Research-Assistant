@@ -69,12 +69,12 @@ function Frame({ children }: { children: ReactNode }) {
           </button>
           <span className="hidden min-w-0 truncate text-sm text-ink-3 md:block">{project?.name}</span>
           <div className="flex-1" />
-          <button onClick={() => setMenu("commands")} aria-label="Command menu" aria-keyshortcuts="Meta+k Control+k"
+          <button onClick={() => setMenu("commands")} aria-label="Command menu · ⌘ / Ctrl K" aria-keyshortcuts="Meta+k Control+k"
             className="flex min-h-9 min-w-8 items-center justify-center gap-2 rounded-lg text-ink-2 hover:text-pen sm:border sm:border-rule sm:px-3">
             <Search className="size-4" /><kbd className="hidden text-xs sm:inline">⌘ / Ctrl K</kbd>
           </button>
           <Appearance />
-          <button aria-label="Profile menu" onClick={() => setMenu("profile")} className="flex items-center gap-2 py-2 text-sm">
+          <button aria-label={isGuest ? "Guest profile menu" : "Profile menu"} onClick={() => setMenu("profile")} className="flex items-center gap-2 py-2 text-sm">
             <CircleUserRound className="size-6" /><span className="hidden sm:inline">{isGuest ? "Guest" : "Profile"}</span>
           </button>
         </div>

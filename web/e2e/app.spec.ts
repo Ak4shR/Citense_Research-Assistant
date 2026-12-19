@@ -17,7 +17,10 @@ async function openDemo(page: Page) {
 }
 
 async function noSeriousA11yIssues(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  await page.evaluate(async () => {
+    await Promise.allSettled(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished))
+  })
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
 }
@@ -42,7 +45,23 @@ test("asking the demo library streams a cited, checked answer", async ({ page })
   await openDemo(page);
   await page.getByRole("tab", { name: "Ask" }).click();
   await page.getByLabel("Your question").fill("How much does HyRAG improve over DPR on Natural Questions?");
+  const response = page.waitForResponse((r) => r.url().endsWith("/v1/ask") && r.request().method() === "POST");
   await page.keyboard.press("Enter");
+  const stream = await response;
+  expect(stream.request().postDataJSON()).toMatchObject({
+    question: expect.any(String),
+    project_id: expect.any(String),
+  });
+  const { parseSSEChunk } = await import("../src/lib/sse");
+  const { events } = parseSSEChunk(await stream.text());
+  expect(events.find((e) => e.event === "answer")?.data).toMatchObject({
+    route: "paper",
+    answer: expect.any(String),
+    sentences: expect.any(Array),
+    citations: expect.arrayContaining([
+      expect.objectContaining({ doc_id: expect.any(String), page: expect.any(Number), snippet: expect.any(String) }),
+    ]),
+  });
   await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
   await expect(page.getByText(/sentences supported/).first()).toBeVisible();
   await page.locator("article").getByRole("button", { name: "Show source 1" }).first().click();
@@ -84,10 +103,17 @@ test("uploading a PDF to your own project makes it searchable", async ({ page })
 test("comparing demo papers shows the side-by-side table and similarity", async ({ page }) => {
   await startAsGuest(page);
   await openDemo(page);
-  for (const name of [/^Select HyRAG/, /^Select Sparse Still Matters/]) await page.getByRole("checkbox", { name }).check();
+  for (const name of [/^Select HyRAG/, /^Select Sparse Still Matters/])
+    await page.getByRole("checkbox", { name }).check();
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.getByRole("heading", { name: "Side by side" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "How close the topics are" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Comparable results" })).toBeVisible();
+  await expect(page).toHaveScreenshot("compare.png", {
+    animations: "disabled",
+    scale: "css",
+    maxDiffPixelRatio: 0.025,
+  });
   await noSeriousA11yIssues(page);
 });
 
@@ -111,4 +137,102 @@ test("signed-out visitors are sent to sign in @mobile", async ({ page }) => {
   await page.getByLabel("Email").fill("someone@example.com");
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+});
+
+test("email confirmation, settings and deletion on the local auth fake", async ({ page }) => {
+  await page.goto("/login");
+  await page.locator("input[type=email]").fill("reader@example.test");
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await page.goto("/auth/callback?code=local-confirmation&next=/settings");
+  await expect(page.getByRole("heading", { name: "Account and usage" })).toBeVisible();
+  await noSeriousA11yIssues(page);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const confirm = page.getByRole("button", { name: "Delete everything" });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("dialog").getByRole("textbox").fill("delete");
+  await confirm.click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("project controls and opt-in notes @mobile", async ({ page }) => {
+  await startAsGuest(page);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await openDemo(page);
+  await page.getByRole("combobox", { name: "Appearance" }).selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await noSeriousA11yIssues(page);
+  const view = page.getByLabel("Paper view");
+  for (const mode of ["Timeline", "Methods", "Citation map"]) await view.selectOption(mode);
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.getByRole("button", { name: "Graph view" })).toBeVisible();
+  let calls = 0;
+  page.on("request", (req) => {
+    if (req.url().endsWith("/v1/review")) calls++;
+  });
+  await page.getByRole("button", { name: "Generate research notes" }).click();
+  await expect(page.getByRole("dialog")).toContainText("12 model calls");
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Start generation" }).click();
+  await expect(page.getByRole("heading", { name: "Shared themes" })).toBeVisible();
+  expect(calls).toBe(1);
+  await page.getByLabel("Ask across this project").fill("Which methods do the papers use?");
+  await page.getByLabel("Ask across this project").press("Enter");
+  await expect(page.getByLabel("Your question")).toHaveValue("Which methods do the papers use?");
+});
+
+test("a failed report can be retried after receiving progress", async ({ page }) => {
+  await startAsGuest(page);
+  await page.getByRole("link", { name: "My research" }).first().click();
+  await page.getByRole("button", { name: "Add papers" }).first().click();
+  await page.locator("input[type=file]").setInputFiles(SAMPLE_PDF);
+  await expect(page.getByRole("dialog").getByText(/^Ready/)).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: /^HyRAG/ }).click();
+  await page.route("**/v1/papers/*/report", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          contentType: "text/event-stream",
+          body: 'event: agent\ndata: {"node":"writer","status":"running"}\n\nevent: error\ndata: {"message":"Please retry","status":503}\n\n',
+        })
+      : route.continue(),
+  );
+  const write = page.getByRole("button", { name: "Write the report" });
+  await write.click();
+  await expect(page.getByText("Please retry")).toBeVisible();
+  await expect(write).toBeEnabled();
+});
+
+test("main layouts and both palettes @mobile", async ({ page }) => {
+  test.setTimeout(150000);
+  const capture = async (name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await noSeriousA11yIssues(page);
+    await expect(page).toHaveScreenshot(name + ".png", {
+      animations: "disabled",
+      scale: "css",
+      maxDiffPixelRatio: 0.025,
+    });
+  };
+  await page.goto("/");
+  await capture("home");
+  await startAsGuest(page);
+  await capture("library");
+  await openDemo(page);
+  await expect(page.getByLabel("Paper view")).toBeVisible();
+  await capture("project");
+  await page.getByRole("combobox", { name: "Appearance" }).selectOption("dark");
+  await capture("project-dark");
+  await page.getByRole("link", { name: /^HyRAG/ }).click();
+  await expect(page.getByRole("tab", { name: "About" })).toBeVisible();
+  await page.getByRole("tab", { name: "About" }).click();
+  await expect(page.getByRole("heading", { name: "Abstract" })).toBeVisible();
+  await capture("paper-dark");
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Account and usage" })).toBeVisible();
+  await capture("settings-dark");
 });
