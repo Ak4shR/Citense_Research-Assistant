@@ -25,7 +25,8 @@ def stream_cost(body):
 
 
 class Meter:
-    def __init__(self, directory=ROOT / ".meter", limit=7500):
+    def __init__(self, directory=ROOT / ".meter", limit=7500, replay=False):
+        self.replay = replay
         directory.mkdir(exist_ok=True, mode=0o700)
         self.db = sqlite3.connect(directory / "usage.sqlite", check_same_thread=False)
         self.db.execute("create table if not exists calls (day text, role text, cost real, ms real, digest text, body blob)")
@@ -57,6 +58,8 @@ class Meter:
             row = self.db.execute("select body,ms,cost from calls where digest=? and body is not null",
                                   (digest,)).fetchone()
             if not row:
+                if self.replay:
+                    raise Pause("Uncached " + role + " request")
                 if self.stopped or self.spent + 500 > self.limit:
                     raise Pause("Daily evaluation budget reached")
                 time.sleep(max(0, self.last + 1.1 - time.monotonic()))
@@ -69,7 +72,18 @@ class Meter:
                     kwargs.update(allow_redirects=False, stream=False)
                     res = self.send(session, request, **kwargs)
                     if res.status_code != 200:
-                        raise Pause(f"Provider paused at HTTP {res.status_code}")
+                        code = None
+                        if res.status_code == 429:
+                            try:
+                                errors = res.json().get("errors", [])
+                                if errors and type(errors[0].get("code")) is int:
+                                    code = errors[0]["code"]
+                            except (ValueError, AttributeError, TypeError):
+                                pass
+                            # Requests rejected before inference consume no model tokens.
+                            with self.db:
+                                self.db.execute("update calls set cost=0 where rowid=?", (key,))
+                        raise Pause(f"Provider paused at HTTP {res.status_code}, code {code}")
                     if "cf-ai-neurons" in res.headers:
                         cost = float(res.headers["cf-ai-neurons"])
                     elif payload.get("stream"):

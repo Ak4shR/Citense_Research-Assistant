@@ -76,10 +76,11 @@ def main():
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--regrade", action="store_true")
     parser.add_argument("--probe", choices=["routes","reports","search","turns"])
+    parser.add_argument("--replay", action="store_true", help="forbid network requests")
     args = parser.parse_args()
     sys.modules["dotenv"] = None
     logging.disable(logging.CRITICAL)
-    meter = Meter()
+    meter = Meter(replay=args.replay)
     def send(session, req, **kwargs):
         return meter.request(session, req, **kwargs)
     try:

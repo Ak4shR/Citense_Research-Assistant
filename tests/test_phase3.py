@@ -37,3 +37,21 @@ def test_semantic_support_without_shared_terms():
 def test_invalid_claim_shape_degrades_safely(items):
     judge = JudgedNLI(FakeLLM(replies=[json.dumps({"claims": items})]))
     assert not judge.judge("The system works reliably [1].", [passage("The system works reliably.")])
+
+
+def test_rewrite_consensus_keeps_cross_encoder_leaders():
+    from citense.cloud.retriever import blend_weak_ranking
+    ranking = [(str(i), v) for i, v in enumerate([.08, .04, .03, .025, .02, .01, .079])]
+    result = blend_weak_ranking(ranking, 6)
+    assert result[:3] == ranking[:3]
+    assert ranking[-1] in result[:5] and sorted(result) == sorted(ranking)
+
+
+def test_previous_paper_names_and_ordinals():
+    from citense.cloud.references import preferred
+    titles = {"a": "Dense Passage Retrieval for Open-Domain Question Answering",
+              "b": "ColBERT: Efficient Search", "c": "Self-RAG: Learning to Retrieve"}
+    history = [("Compare DPR and ColBERT.", "Both are retrieval methods.")]
+    assert preferred("Which datasets did the second paper use?", history, titles) == ["b"]
+    assert preferred("How did it work?", [("Explain Self-RAG.", "")], titles) == ["c"]
+    assert not preferred("What does ColBERT do?", history, titles)

@@ -28,6 +28,7 @@ def observed_route(session, q):
 
 def run_probes(session, folder, meter, stage):
     rows = []
+    scope_hits = []
     service = session.service
     cases, extra = dataset()
     start = len(meter.events)
@@ -66,8 +67,9 @@ def run_probes(session, folder, meter, stage):
                                             **({} if history else {"min_rerank_score": 0.0}))
             rank = next((i for i, r in enumerate(prep.contexts, 1)
                          if matches(t, session.chunks[r.chunk.chunk_id])), None)
+            scope_hits.append(sum(session.names[r.chunk.doc_id] == t["paper"] for r in prep.contexts))
             rows.append([key, q, rank])
-    data = dict(rows=rows, events=meter.events[start:])
+    data = dict(rows=rows, scope_hits=scope_hits, events=meter.events[start:])
     (folder / f"{stage}.json").write_text(json.dumps(data, indent=2) + "\n")
     print(stage, len(rows), "examples", len(data["events"]), "logical requests", round(meter.spent, 2), "UTC usage")
 

@@ -13,10 +13,20 @@ from typing import Callable, Iterable, Optional
 from ..retrieval.fusion import reciprocal_rank_fusion
 from ..retrieval.retriever import RetrievalConfig, RetrievalResult
 from ..schemas import Chunk, Document, RetrievedChunk
+from .references import preferred
 from .models import CloudflareModels, ModelError
 from .supabase import Supabase, vector_literal
 
 log = logging.getLogger(__name__)
+
+
+def blend_weak_ranking(candidates, k):
+    """Reserve two slots for consensus across rewrites while preserving the strongest direct hits."""
+    if k < 5:
+        return candidates
+    leaders = candidates[:3]
+    consensus = sorted(candidates, key=lambda item: -item[1])[:2]
+    return list(dict.fromkeys(leaders + consensus + candidates))
 
 
 class SupabaseRetriever:
@@ -92,6 +102,13 @@ class SupabaseRetriever:
             except ModelError as e:
                 log.warning("Reranking failed, keeping fused order: %s", e)
             timings["rerank"] = (time.perf_counter() - t) * 1000
+
+        if len(queries) > 1 and rerank and 0.02 <= max(rerank.values()) < 0.2:
+            candidates = blend_weak_ranking(candidates, cfg.top_k)
+        if cfg.conversation and len(ids) > 1:
+            prior = preferred(cfg.original_question, cfg.conversation, {d: doc.title for d, doc in docs.items()})
+            if prior:
+                candidates.sort(key=lambda item: str(rows[item[0]]["paper_id"]) not in prior)
 
         out: list[RetrievedChunk] = []
         for cid, fused_score in candidates[: cfg.top_k]:

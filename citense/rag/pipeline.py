@@ -119,6 +119,8 @@ class RAGPipeline:
         use_rw = self.settings.use_query_rewriting if use_rw is None else use_rw
         use_hyde = self.settings.use_hyde if use_hyde is None else use_hyde
         cfg = retrieval_config_from(self.settings, **retrieval_overrides)
+        cfg.conversation = history
+        cfg.original_question = q
         warnings: list[str] = []
         rewrites: list[str] = []
         hyde: list[str] = []
