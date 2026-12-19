@@ -73,3 +73,9 @@ def test_report_prefers_home_section_over_off_topic_leaders():
     for rc, title in zip(contexts, ["Results", "Setup", "Introduction"]):
         rc.chunk.section = title
     assert focus_passages("Key contributions", contexts, 2)[0] == contexts[2]
+
+
+def test_dropping_a_source_must_not_strand_a_named_benchmark():
+    text = "Two benchmarks were evaluated: ALPHA [1] and BETA [2]."
+    result = judged(text, [passage("We evaluated ALPHA."), passage("We evaluated BETA.", 2)], "supported", [2])
+    assert "ALPHA" not in result.answer

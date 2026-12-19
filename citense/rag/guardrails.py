@@ -239,6 +239,7 @@ def check_answer(
             if not claim or claim.endswith(":") or (not strict and len(tokenize(claim)) < 3):  # headings, intros, list labels
                 kept.append(s)
                 continue
+            original = markers
             if strict and len(markers) > 1:
                 markers = [mk for mk in markers if not _verify_claim(
                     claim, [contexts[mk - 1]], nli, semantic_nli, support_threshold, entailment_threshold
@@ -267,6 +268,14 @@ def check_answer(
                 v["reason"] = "no citation"
             elif has_bad_quote and v["reason"] in ("", "weakly supported by the cited source"):
                 v["reason"] = "quoted text not found in sources"
+            if strict and not v["reason"] and set(original) - set(markers):
+                # A judge can validate one clause while discarding another clause's only source.
+                for name in set(re.findall(r"\b[A-Z]{2,}\b", claim)):
+                    pattern = re.compile(rf"\b{name}\b", re.I)
+                    if (any(pattern.search(contexts[m - 1].chunk.text) for m in original)
+                            and not any(pattern.search(contexts[m - 1].chunk.text) for m in markers)):
+                        v["reason"] = "named term missing from retained citations"
+                        break
             reason = v["reason"]
             best, best_rc, evidence, ent, con, bad_nums = (v["overlap"], v["rc"], v["evidence"], v["ent"], v["con"],
                                                             v["bad_nums"])
