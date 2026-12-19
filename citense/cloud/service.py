@@ -871,6 +871,9 @@ class CloudCitense:
         key = self._comparison_key(ids)
         shared = all(r.get("is_public") for r in rows.values())
         if shared and not self.admin_mode:
+            from .library import prepared
+            if value := prepared(rows, "compare"):
+                return PaperComparison.model_validate(value)
             refresh = False  # shared demo comparisons are read-only too
 
         def cached() -> Optional[PaperComparison]:

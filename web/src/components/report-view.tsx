@@ -81,7 +81,7 @@ export function ReportView({
         </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="report-grid grid gap-4 xl:grid-cols-2">
         {report.sections.map((s) => (
           <section key={s.title} className={s.title === "Summary" ? "folio xl:col-span-2" : "folio"}>
             <h2 className="mb-2 flex items-center gap-2 font-serif text-xl">

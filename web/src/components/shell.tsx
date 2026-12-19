@@ -60,7 +60,7 @@ function Frame({ children }: { children: ReactNode }) {
   const item = "flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-pen-wash";
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-rule bg-sheet/90 backdrop-blur-xl">
+      <header className="workbar sticky top-0 z-30 border-b border-rule bg-sheet/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-8">
           <Logo href="/library" />
           <span className="h-5 border-l border-rule" />

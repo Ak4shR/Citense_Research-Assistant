@@ -129,7 +129,7 @@ function Dashboard({
   const letter = (id: string) => String.fromCharCode(65 + comp.doc_ids.indexOf(id));
   const name = (id: string) => shortName(comp.titles[id] ?? papers.get(id)?.title ?? id);
   return (
-    <div className="mt-8 space-y-12">
+    <div className="comparison mt-8 space-y-12">
       <section className="folio">
         <h2 className="font-serif text-2xl">Timeline of approaches</h2>
         <ol className="mt-4 grid gap-4 md:grid-cols-2">

@@ -121,7 +121,7 @@ export function Overview({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(290px,1fr)]">
         <div className="min-w-0 space-y-5">
           <form
-            className="folio space-y-3"
+            className="folio project-ask space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
               ask(draft);

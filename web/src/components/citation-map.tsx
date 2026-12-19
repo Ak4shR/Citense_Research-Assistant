@@ -66,14 +66,14 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
     .sort((a, b) => b.count - a.count);
   const pairs = new Set(edges.map((e) => e.from + "/" + e.to));
   const visible = edges.filter((e) => !selected || e.from === selected || e.to === selected);
-  const size = Math.max(300, nodes.length * 36);
+  const size = Math.max(400, nodes.length * 44);
   function node(id: string) {
     const i = nodes.findIndex((n) => n.id === id),
       theta = (i * 2 * Math.PI) / nodes.length - Math.PI / 2;
     return {
       ...nodes[i],
-      x: size / 2 + (size / 2 - 46) * Math.cos(theta),
-      y: size / 2 + (size / 2 - 46) * Math.sin(theta),
+      x: size / 2 + (size / 2 - 68) * Math.cos(theta),
+      y: size / 2 + (size / 2 - 68) * Math.sin(theta),
     };
   }
   return (
@@ -96,7 +96,7 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
       {!edges.length && <p>No matching references found.</p>}
       {!list && edges.length > 0 && (
         <div className="overflow-auto" tabIndex={0} role="region" aria-label="Citation network">
-          <svg className="mx-auto" width={size} height={size} viewBox={"0 0 " + size + " " + size}>
+          <svg className="mx-auto max-w-full h-auto" width={size} height={size} viewBox={"0 0 " + size + " " + size}>
             <defs>
               <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
                 <path d="M0 0 L6 3 L0 6Z" fill="var(--color-pen)" />
@@ -138,8 +138,8 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
                     }
                   }}
                 >
-                  <path d={d} stroke="transparent" strokeWidth="16" />
-                  <path d={d} stroke="var(--color-pen)" strokeWidth="2" markerEnd="url(#arrow)" />
+                  <path fill="none" d={d} stroke="transparent" strokeWidth="16" />
+                  <path fill="none" d={d} stroke="var(--color-pen)" strokeWidth="2" markerEnd="url(#arrow)" />
                 </g>
               );
             })}
@@ -147,6 +147,9 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
               const n = node(p.id);
               return (
                 <g key={n.id} transform={"translate(" + n.x + " " + n.y + ")"}>
+                  {n.count > 0 && n.count === nodes[0].count && (
+                    <circle r={33} fill="none" stroke="var(--marker)" strokeWidth="6" />
+                  )}
                   <a href={"/papers/" + p.id} aria-label={p.title}>
                     <circle
                       r={17 + Math.min(10, n.count * 3)}
@@ -154,6 +157,9 @@ export function CitationMap({ papers, open }: { papers: Paper[]; open: (c: Citat
                       stroke="var(--color-pen)"
                     />
                     <title>{p.title}</title>
+                    {nodes.length <= 8 && <text y={n.y < size / 2 ? -41 : 48} textAnchor="middle" fill="var(--color-ink)" fontSize={13} fontWeight={600}>
+                      {p.title.split(":")[0].slice(0, 15)}{p.title.split(":")[0].length > 15 ? "…" : ""}
+                    </text>}
                     <text
                       y="5"
                       textAnchor="middle"
