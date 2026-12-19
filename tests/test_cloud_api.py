@@ -739,3 +739,29 @@ def test_groq_reservation_denial_never_sleeps_or_calls_provider():
     with pytest.raises(cloud_service.ServiceError, match="00:00 UTC"):
         JobModel(RouterClient([("Groq", client)]), admin).generate([Message("user", "hello")])
     client.generate.assert_not_called()
+
+
+def test_five_papers_need_only_five_judge_batches(world):
+    from citense.agents.paper_intel import COMPARE_ASPECTS
+    from citense.llm.clients import RouterClient
+
+    ids = [world.upload(pdf)["id"] for pdf in PDFS[:5]]
+    assert len(ids) == 5
+
+    def reply(messages):
+        if "fact-checker" in messages[0].content:
+            return json.dumps({"claims": [{"claim": i, "verdict": "unsupported", "passages": []}
+                                          for i in range(1, 7)]})
+        return json.dumps({"aspects": {k: f"This paper reports evidence about {k} [1]." for k, _ in COMPARE_ASPECTS}})
+
+    model = FakeLLM(fn=reply)
+    world.rt.llm = RouterClient([("Cloudflare Workers AI", model)])
+    world.rt.config.llm_judge = True
+    for i in range(6):
+        out = result(world.client.post("/v1/compare", headers=world.h(), json={"paper_ids": ids}))
+        if i < 5:
+            assert len(out["parts"]) == i * 6
+    assert len(out["cells"]) == 30
+    assert all(c["status"] == "not_reported" for c in out["cells"])
+    assert len(model.calls) == 10
+    assert sum("fact-checker" in call[0].content for call in model.calls) == 5

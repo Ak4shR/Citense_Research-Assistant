@@ -249,3 +249,13 @@ def test_cell_batch_keeps_verdicts_local_and_separate():
         assert nli.verdict("A second statement", ctx[0].chunk.text) == "contradicted"
     assert len(llm.calls) == 1
     assert nli.verdict("A first statement", ctx[0].chunk.text) is None
+
+
+def test_worker_deadline_stops_database_retries():
+    from unittest.mock import Mock
+    http = Mock()
+    client = Supabase("http://localhost", "offline", session=http)
+    client.deadline = 0
+    with pytest.raises(SupabaseError, match="deadline"):
+        client.select("papers")
+    http.request.assert_not_called()

@@ -44,6 +44,7 @@ class Supabase:
         self.key = key
         self.token = token
         self.timeout = timeout
+        self.deadline = None
         self.http = session or requests.Session()
 
     def with_token(self, token: Optional[str]) -> "Supabase":
@@ -68,9 +69,15 @@ class Supabase:
         if method not in ("GET", "HEAD") and "resolution=merge-duplicates" not in (headers or {}).get("Prefer", ""):
             retries = 0
         for attempt in range(retries + 1):
+            timeout = self.timeout
+            if self.deadline is not None:
+                remaining = self.deadline - time.monotonic()
+                if remaining < 0.1:
+                    raise SupabaseError(503, "worker deadline reached")
+                timeout = min(timeout, remaining, 5)
             try:
                 r = self.http.request(method, url, params=params, json=json_body, data=data,
-                                      headers=self._headers(headers), timeout=self.timeout)
+                                      headers=self._headers(headers), timeout=timeout)
             except requests.RequestException as e:
                 if attempt < retries:
                     time.sleep(0.5 * (attempt + 1))

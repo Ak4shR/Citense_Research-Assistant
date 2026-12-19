@@ -5,7 +5,7 @@ import hashlib
 import json
 import time
 import uuid
-from copy import copy
+from copy import copy, deepcopy
 
 from ..agents.paper_intel import PaperReportAgents
 from ..agents.review import LiteratureReviewAgents, ResearchNotes
@@ -13,7 +13,7 @@ from ..llm.clients import LLMError, RouterClient
 from ..rag.prompts import format_context
 from ..schemas import ComparisonCell, ReviewSection, PaperComparison
 from .service import CloudComparisonAgents, ServiceError
-from .supabase import SupabaseError
+from .supabase import Supabase, SupabaseError
 
 
 class JobModel:
@@ -52,10 +52,10 @@ class JobModel:
         raise ServiceError("The writing service is unavailable. Retry to resume saved work.", 503)
 
 
-def _limit(svc):
+def _limit(svc, db):
     pipeline = svc.pipeline
     if isinstance(pipeline.llm, RouterClient):
-        pipeline.llm = JobModel(pipeline.llm, svc.rt.admin)
+        pipeline.llm = JobModel(pipeline.llm, db)
         pipeline.generator = None
         if hasattr(pipeline.nli, "llm"):
             pipeline.nli.llm = pipeline.llm
@@ -133,6 +133,10 @@ def _write(svc, ids, data, project, kind, topic, count, notes):
 
 def poll(svc, kind, ids, *, topic="", project=None, notes=False, count=4, refresh=False):
     """Return (snapshot, optional background task). All reads re-authorize the full scope."""
+    if isinstance(svc.sb, Supabase):
+        # Request-local clients only. Leave time to save a failed step before the lease runs out.
+        svc.sb = svc.store.db = svc.retriever.db = copy(svc.sb)
+        svc.sb.deadline = time.monotonic() + 72
     if project:
         svc.require_project(project, writable=False)
     ids = list(dict.fromkeys(ids or (svc.project_paper_ids(project) if project else [])))
@@ -158,6 +162,10 @@ def poll(svc, kind, ids, *, topic="", project=None, notes=False, count=4, refres
     db = svc.rt.admin
     if not db or not svc.user_id:
         raise ServiceError("Background work isn't configured. Contact the site operator.", 503)
+    if isinstance(db, Supabase):
+        db = copy(db)
+        db.deadline = time.monotonic() + 100
+        svc.store.admin = db
     identity = [svc.user_id, svc.rt.result_kind, kind, ids, project, topic, count, notes, refresh]
     key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
     where = [("id", "eq", key), ("owner", "eq", svc.user_id)]
@@ -189,10 +197,9 @@ def poll(svc, kind, ids, *, topic="", project=None, notes=False, count=4, refres
         raise ServiceError(*failure)
 
     def advance():
-        from copy import deepcopy
         updated = deepcopy(data)
         try:
-            _limit(svc)
+            _limit(svc, db)
             if kind == "compare":
                 result = _compare(svc, ids, updated, project)
             else:
