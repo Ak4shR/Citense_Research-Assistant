@@ -55,3 +55,13 @@ def test_previous_paper_names_and_ordinals():
     assert preferred("Which datasets did the second paper use?", history, titles) == ["b"]
     assert preferred("How did it work?", [("Explain Self-RAG.", "")], titles) == ["c"]
     assert not preferred("What does ColBERT do?", history, titles)
+
+
+def test_complete_refusal_does_not_require_a_judge_call():
+    from citense.rag.prompts import INSUFFICIENT
+    llm = FakeLLM()
+    judge = JudgedNLI(llm)
+    assert not judge.judge(INSUFFICIENT, [passage("Research question")])
+    assert not llm.calls
+    judge.judge("The method improves retrieval [1]. " + INSUFFICIENT, [passage("The method improves retrieval.")])
+    assert llm.calls

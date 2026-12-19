@@ -15,6 +15,7 @@ from typing import Optional
 
 from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
 from ..rag.guardrails import _MARKER_RE, _units
+from ..rag.prompts import INSUFFICIENT
 from ..rag.pipeline import PreparedQuery, RAGPipeline
 from ..rag.verification import LexicalNLI
 from ..schemas import GroundedAnswer, RetrievedChunk
@@ -67,6 +68,8 @@ class JudgedNLI:
     def judge(self, answer: str, contexts: list[RetrievedChunk]) -> bool:
         """Judge every claim of ``answer`` against ``contexts`` in one call. Returns False if the judge failed."""
         self._local.verdicts = None
+        if answer.strip() == INSUFFICIENT:
+            return False
         claims = answer_claims(answer)[: self.max_claims]
         if not claims or not contexts or getattr(self.llm, "is_extractive", False):
             return False
