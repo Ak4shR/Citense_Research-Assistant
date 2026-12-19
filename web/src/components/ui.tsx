@@ -185,6 +185,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cx(

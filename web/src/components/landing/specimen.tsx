@@ -53,7 +53,7 @@ export function Specimen() {
       </div>
       <div
         aria-live="polite"
-        className="relative z-10 -mt-3 ml-6 rounded-[var(--radius-panel)] border border-rule bg-[#fdfdfb] p-5 shadow-[0_24px_50px_-30px_rgb(24_32_58/0.5)] sm:ml-14"
+        className="relative z-10 -mt-3 ml-6 rounded-[var(--radius-panel)] border border-rule bg-sheet p-5 shadow-[0_24px_50px_-30px_rgb(24_32_58/0.5)] sm:ml-14"
       >
         <div className="flex items-baseline justify-between text-xs text-ink-3">
           <span>HyRAG: Hybrid Sparse-Dense Retrieval (example paper)</span>

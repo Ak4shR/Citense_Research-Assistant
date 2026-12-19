@@ -106,3 +106,48 @@ mark.evidence, .evidence {
 
 @keyframes pulse-node { 0%, 100% { box-shadow: 0 0 0 0 rgb(47 69 200 / 0.35); } 50% { box-shadow: 0 0 0 6px rgb(47 69 200 / 0); } }
 .node-running { animation: pulse-node 1.4s ease-in-out infinite; }
+
+/* Core colors follow the active scheme, including native controls and PDF chrome. */
+:root {
+  color-scheme: light dark;
+  --color-paper: light-dark(#f4f6fb,#101421);
+  --color-sheet: light-dark(#fff,#191f31);
+  --color-ink: light-dark(#111a34,#f1f4ff);
+  --color-ink-2: light-dark(#3f4e6a,#d0d8ed);
+  --color-ink-3: light-dark(#515f7b,#adbada);
+  --color-rule: light-dark(#d9dfec,#344059);
+  --color-rule-2: light-dark(#b3bed3,#657598);
+  --color-pen: light-dark(#2943c7,#a8bcff);
+  --color-pen-2: light-dark(#1832a1,#cad6ff);
+  --color-pen-wash: light-dark(#e9eeff,#26355c);
+  --color-highlight: light-dark(#ffe273,#7b5d08);
+  --color-highlight-soft: light-dark(#fff4c2,#523f10);
+  --color-ok: light-dark(#126443,#83e7c2);
+  --color-ok-wash: light-dark(#e0f5ee,#153b37);
+  --color-warn: light-dark(#845000,#ffd281);
+  --color-warn-wash: light-dark(#fff1d7,#452f16);
+  --color-bad: light-dark(#a12540,#ffabbc);
+  --color-bad-wash: light-dark(#ffebef,#492235);
+  --radius-panel: 16px;
+  --radius-control: 9px;
+  --depth: 0 2px 4px #09163706, 0 14px 34px -20px #111c4b26;
+  --glow: light-dark(#e3eafe,#1a2747);
+}
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { background: radial-gradient(ellipse 80% 520px at 83% 0%,var(--glow),transparent), var(--color-paper); }
+:where(a,button,input,summary,select) { transition: color .16s,background-color .16s,box-shadow .16s,transform .16s; }
+:where(button:not(:disabled),summary) { cursor:pointer; }
+label:has(select:focus-visible) { outline:3px solid var(--color-pen); outline-offset:3px }
+.bg-pen.text-white,.bg-ink.text-white,.bg-bad.text-white,.cite:hover,.cite[aria-pressed="true"] { color:var(--color-sheet) }
+.bg-sheet.rounded-\[var\(--radius-panel\)\],.surface { box-shadow:var(--depth) }
+.surface { border:1px solid var(--color-rule); border-radius:var(--radius-panel); background:var(--color-sheet) }
+.display { font-family:var(--font-read),serif;font-weight:550;line-height:1.12;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:anywhere }
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled){transform:translateY(1px)}
+  dialog[open],.arrive {animation:arrive .2s ease-out}
+  @keyframes arrive {from{opacity:0;transform:translateY(6px)}}
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation-iteration-count:1!important; scroll-behavior:auto!important }
+}

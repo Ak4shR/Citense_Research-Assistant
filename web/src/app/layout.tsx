@@ -36,7 +36,10 @@ export const viewport: Viewport = { themeColor: "#f4f6fa" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${ui.variable} ${read.variable} h-full`}>
+    <html lang="en" suppressHydrationWarning className={`${ui.variable} ${read.variable} h-full`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{const t=localStorage.getItem("citense-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}` }} />
+      </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>
       </body>

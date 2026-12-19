@@ -1,3 +1,4 @@
+import { Appearance } from "@/components/appearance";
 import Link from "next/link";
 import { Specimen } from "@/components/landing/specimen";
 import { TryButton } from "@/components/landing/try-button";
@@ -40,10 +41,11 @@ const STEPS = [
 export default function Home() {
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-3 py-5 sm:px-6">
         <Logo />
-        <nav className="flex items-center gap-2">
-          <Link href="/login" className="rounded px-3 py-2 text-[15px] font-medium text-ink-2 hover:text-ink">
+        <nav className="flex items-center gap-1 sm:gap-2">
+          <Appearance />
+          <Link href="/login" className="rounded px-1 sm:px-3 py-2 text-[15px] font-medium text-ink-2 hover:text-ink">
             Sign in
           </Link>
           <TryButton>Try it free</TryButton>

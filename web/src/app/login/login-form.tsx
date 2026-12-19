@@ -1,5 +1,6 @@
 "use client";
 
+import { Appearance } from "@/components/appearance";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { safeNextPath } from "@/lib/safe";
@@ -55,7 +56,7 @@ export function LoginForm() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="px-6 py-5">
-        <Logo />
+        <div className="flex items-center gap-3"><Logo /><Appearance /></div>
       </header>
       <main className="flex flex-1 items-start justify-center px-6 pt-[8vh]">
         <div className="w-full max-w-sm">
