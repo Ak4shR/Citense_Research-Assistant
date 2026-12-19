@@ -196,8 +196,22 @@ def poll(svc, kind, ids, *, topic="", project=None, notes=False, count=4, refres
         db.update("work_items", {"state": data, "until_at": 0}, owned)
         raise ServiceError(*failure)
 
+    # A stopped worker cannot be used as an unlimited model-call ticket.
+    # Reserve each attempt before work, including attempts lost to a hard timeout.
+    if data.get("attempts", 0) >= 3:
+        try:
+            svc.quota("job")
+        except ServiceError:
+            db.update("work_items", {"until_at": 0}, owned)
+            raise
+        data["attempts"] = 0
+    data["attempts"] = data.get("attempts", 0) + 1
+    if not db.update("work_items", {"state": data}, owned):
+        return snapshot, None
+
     def advance():
         updated = deepcopy(data)
+        updated.pop("attempts", None)
         try:
             _limit(svc, db)
             if kind == "compare":

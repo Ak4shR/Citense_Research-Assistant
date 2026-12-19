@@ -765,3 +765,35 @@ def test_five_papers_need_only_five_judge_batches(world):
     assert all(c["status"] == "not_reported" for c in out["cells"])
     assert len(model.calls) == 10
     assert sum("fact-checker" in call[0].content for call in model.calls) == 5
+
+
+def test_worker_lease_and_retry_budget(world, monkeypatch):
+    from citense.cloud import work
+    ids = [world.upload(p)["id"] for p in PDFS[:2]]
+    svc = world.rt.session(world.token, {"id": world.uid})
+    def start():
+        return work.poll(svc, "compare", ids)
+
+    _, task = start()
+    assert task and start()[1] is None
+    task()
+    _, other_token = world.db.add_user()
+    other = world.rt.session(other_token, world.db.users[other_token])
+    with pytest.raises(cloud_service.ServiceError, match="no longer exist"):
+        work.poll(other, "compare", ids)
+
+    def limited(*args):
+        raise cloud_service.ServiceError("No capacity", 429)
+
+    monkeypatch.setattr(work, "_compare", limited)
+    for _ in range(3):
+        partial, task = start()
+        assert len(partial["parts"]) == 6
+        task()
+        with pytest.raises(cloud_service.ServiceError, match="No capacity"):
+            start()
+    world.rt.config.quotas["job"] = 1
+    with pytest.raises(cloud_service.ServiceError) as blocked:
+        start()
+    assert blocked.value.status == 429
+    assert len(world.db.tables["work_items"][0]["state"]["parts"]) == 6
