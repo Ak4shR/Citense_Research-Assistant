@@ -29,6 +29,7 @@ Both pipelines work without a generative model (extractive fallback), so they ar
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 import re
 
 from ..extraction.extractor import located_results
@@ -548,17 +549,20 @@ class PaperComparisonAgents:
             ctx = state["contexts"].get(d, [])
             prep = PreparedQuery(question="", search_query="", contexts=ctx, messages=[],
                                  context_text=format_context(ctx))
-            for aspect, question in COMPARE_ASPECTS:
-                prep.question = question
-                raw = state["drafts"].get(d, {}).get(aspect, INSUFFICIENT)
-                ans = self.pipeline.finalize(prep, raw, strict=True)
-                text = _clean_section_text(ans.answer)
-                ok = (ans.status == "ok" and ans.citations and
-                      len(tokenize(re.sub(r"\[\d+\]", "", text))) >= 3)
-                new.append(ComparisonCell(doc_id=d, aspect=aspect, text=text if ok else NOT_REPORTED,
-                                          citations=ans.citations if ok else [],
-                                          faithfulness=ans.faithfulness if ok else 0.0,
-                                          status="verified" if ok else "not_reported"))
+            batch = getattr(getattr(self.pipeline, "nli", None), "batch", None)
+            drafts = state["drafts"].get(d, {})
+            with batch(drafts.values(), prep.contexts) if batch else nullcontext():
+                for aspect, question in COMPARE_ASPECTS:
+                    prep.question = question
+                    raw = state["drafts"].get(d, {}).get(aspect, INSUFFICIENT)
+                    ans = self.pipeline.finalize(prep, raw, strict=True)
+                    text = _clean_section_text(ans.answer)
+                    ok = (ans.status == "ok" and ans.citations and
+                          len(tokenize(re.sub(r"\[\d+\]", "", text))) >= 3)
+                    new.append(ComparisonCell(doc_id=d, aspect=aspect, text=text if ok else NOT_REPORTED,
+                                              citations=ans.citations if ok else [],
+                                              faithfulness=ans.faithfulness if ok else 0.0,
+                                              status="verified" if ok else "not_reported"))
         cells = keep + new
         verified = sum(c.status == "verified" for c in cells)
         return {"cells": cells, "attempts": attempts,

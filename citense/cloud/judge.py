@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from typing import Optional
 
 from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
@@ -70,7 +71,25 @@ class JudgedNLI:
         self._local.verdicts = None
         if answer.strip() == INSUFFICIENT:
             return False
-        claims = answer_claims(answer)[: self.max_claims]
+        return self._judge(answer_claims(answer)[: self.max_claims], contexts)
+
+    @contextmanager
+    def batch(self, drafts, contexts):
+        """Share passage numbering only within a paper. Never truncate later cells."""
+        claims = list(dict.fromkeys(c for d in drafts if d.strip() != INSUFFICIENT for c in answer_claims(d)))
+        verdicts = []
+        try:
+            for start in range(0, len(claims), self.max_claims):
+                if self._judge(claims[start:start + self.max_claims], contexts):
+                    verdicts.extend(self._verdicts or [])
+            self._local.verdicts = verdicts
+            self._local.contexts = contexts
+            yield
+        finally:
+            self._local.contexts = None
+            self.clear()
+
+    def _judge(self, claims, contexts):
         if not claims or not contexts or getattr(self.llm, "is_extractive", False):
             return False
         passages = "\n\n".join(f"[{i}] {rc.chunk.text[:1800]}" for i, rc in enumerate(contexts, 1))
@@ -144,6 +163,8 @@ class JudgedPipeline(RAGPipeline):
 
     def finalize(self, prepared: PreparedQuery, raw_answer: str, gen_ms: float = 0.0,
                  strict: Optional[bool] = None) -> GroundedAnswer:
+        if isinstance(self.nli, JudgedNLI) and getattr(self.nli._local, "contexts", None) is prepared.contexts:
+            return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
         if isinstance(self.nli, JudgedNLI):
             self.nli.judge(raw_answer, prepared.contexts)
         try:

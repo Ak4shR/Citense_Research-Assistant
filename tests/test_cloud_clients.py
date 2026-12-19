@@ -236,3 +236,16 @@ def test_quota_timeout_never_replays_a_debit():
     with pytest.raises(SupabaseError):
         client.rpc("consume_quota", {})
     assert len(session.requests) == 1
+
+
+def test_cell_batch_keeps_verdicts_local_and_separate():
+    ctx = [_ctx("A first statement. A second statement.")]
+    llm = FakeLLM(replies=[json.dumps({"claims": [
+        {"claim": 1, "verdict": "supported", "passages": [1]},
+        {"claim": 2, "verdict": "contradicted", "passages": []}]})])
+    nli = JudgedNLI(llm)
+    with nli.batch(["A first statement [1].", "A second statement [1]."], ctx):
+        assert nli.verdict("A first statement", ctx[0].chunk.text) == "supported"
+        assert nli.verdict("A second statement", ctx[0].chunk.text) == "contradicted"
+    assert len(llm.calls) == 1
+    assert nli.verdict("A first statement", ctx[0].chunk.text) is None
