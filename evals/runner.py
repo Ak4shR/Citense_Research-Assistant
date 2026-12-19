@@ -21,7 +21,8 @@ TITLES = {"attention": "Attention Is All You Need", "dpr": "DPR", "selfrag": "Se
 
 
 class Session:
-    def __init__(self, providers=None):
+    def __init__(self, providers=None, experiment=None):
+        from .experiments import index_paper
         self.db = FakeDB()
         user, token = self.db.add_user()
         runtime = CloudRuntime(CloudConfig(supabase_url="https://offline.invalid", supabase_key="fixture",
@@ -40,7 +41,7 @@ class Session:
             self.pages[name] = parsed.pages
             row = self.service._insert_paper(self.project, {"title": parsed.title, "arxiv_id": meta["id"],
                                                             "source": "arxiv", "year": parsed.year})
-            self.ids[name] = self.service._index(row, parsed)["id"]
+            self.ids[name] = index_paper(self.service, row, parsed, experiment)["id"]
         self.names = {v: k for k, v in self.ids.items()}
         self.chunks = {c["id"]: dict(c, paper=self.names[c["paper_id"]]) for c in self.db.tables["chunks"]}
 

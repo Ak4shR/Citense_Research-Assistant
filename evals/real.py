@@ -15,7 +15,7 @@ SCOUT = "@cf/meta/llama-4-scout-17b-16e-instruct"
 PANEL = "A1 R2 D7 C5 S7 M1 U-attention-0 U-selfrag-1 A7 R1 D1 C4 S4 M4 U-dpr-0 U-colbert-1 U-rag-0".split()
 
 
-def models():
+def models(experiment):
     from citense.cloud.models import CloudflareModels
     from citense.llm.clients import OpenAICompatibleClient
     account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
@@ -24,21 +24,28 @@ def models():
         raise Pause("Check account configuration")
     url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
     return (OpenAICompatibleClient(SCOUT, url, token, timeout=45, max_retries=0),
-            CloudflareModels(account, token, timeout=45, max_retries=0))
+            CloudflareModels(account, token, timeout=45, max_retries=0,
+                             **({"embed_model": "@cf/baai/bge-m3"} if experiment == "multilingual" else {})))
 
 
 def run(args, meter):
     from .grade import grade, totals
     from .metrics import dataset
     from .runner import Session
-    providers = models()
-    session = Session(providers) if not args.regrade else None
+    providers = models(args.label)
+    session = Session(providers, args.label) if not args.regrade else None
+    if args.label == "wide" and session:
+        session.service.pipeline.settings.rerank_top_n = 40
     cases, extra = dataset()
     print("Indexed", len(session.chunks) if session else 0, "chunks. UTC daily usage", round(meter.spent, 2), flush=True)
     folder = ROOT / "results" / args.label
     folder.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(PANEL + list(cases))) if args.full else PANEL
     rows = {}
+    if args.probe == "retrieval":
+        from .experiments import retrieval_trial
+        retrieval_trial(session, folder, meter)
+        return
     if args.probe:
         from .probe import run_probes
         run_probes(session, folder, meter, args.probe)
@@ -72,10 +79,10 @@ def run(args, meter):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("label", choices=["baseline", "candidate"])
+    parser.add_argument("label", choices=["baseline", "candidate", "revised", "wide", "title", "context", "multilingual"])
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--regrade", action="store_true")
-    parser.add_argument("--probe", choices=["routes","reports","search","turns"])
+    parser.add_argument("--probe", choices=["retrieval","routes","heldout","reports","search","turns"])
     parser.add_argument("--replay", action="store_true", help="forbid network requests")
     args = parser.parse_args()
     sys.modules["dotenv"] = None

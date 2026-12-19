@@ -47,3 +47,38 @@ def test_meter_handles_cumulative_stream_usage():
             b'data: {"usage":{"prompt_tokens":5,"completion_tokens":3,"neurons":3.5}}\n'
             b'data: [DONE]\n')
     assert stream_cost(body) == 3.5
+
+
+def test_shared_account_daily_ceiling(tmp_path):
+    meter = Meter(tmp_path, limit=10000)
+    assert meter.limit == 5000
+    meter.db.close()
+
+
+def test_diagnosis_follows_visible_text_across_page_boundaries():
+    from evals.diagnose import diagnose
+    targets = [dict(id="x", paper="a", page="5", snippet="the correct finding")]
+    row = dict(answer=dict(contexts=[dict(chunk_id="c")]), result=dict(correct=0, hits=[]),
+               evidence={"c": dict(paper="a", page=4, text="the correct finding")})
+    assert diagnose(row, targets)["cause"] == "generation_or_grading"
+    row["evidence"]["c"]["text"] = "a " * 1000 + "the correct finding"
+    assert diagnose(row, targets)["cause"] == "retrieval"
+    row["answer"]["route"] = "general"
+    assert diagnose(row, targets)["cause"] == "routing"
+
+
+def test_disposable_index_keeps_generated_content_out_of_evidence():
+    from evals.experiments import index_paper
+    from tests.conftest import FakeLLM
+    from tests.cloud_fakes import FakeModels
+    seen = []
+    models = FakeModels()
+    models.embed = lambda texts: seen.extend(texts)
+    service = SimpleNamespace(rt=SimpleNamespace(llm=FakeLLM(["This describes the protocol."]), models=models))
+    service._index = lambda row, parsed: models.embed(["Methods\nOriginal source"])
+    parsed = SimpleNamespace(title="A title", pages=["Abstract"])
+    original = models.embed
+    for experiment in ("title", "context"):
+        index_paper(service, {}, parsed, experiment)
+        assert models.embed is original
+    assert seen == ["A title\nMethods\nOriginal source", "This describes the protocol.\nMethods\nOriginal source"]

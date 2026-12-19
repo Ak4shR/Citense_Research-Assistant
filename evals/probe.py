@@ -32,8 +32,8 @@ def run_probes(session, folder, meter, stage):
     service = session.service
     cases, extra = dataset()
     start = len(meter.events)
-    if stage == "routes":
-        for label, questions in json.loads((ROOT / "routes.json").read_text()).items():
+    if stage in ("routes", "heldout"):
+        for label, questions in json.loads((ROOT / (stage + ".json")).read_text()).items():
             for q in questions:
                 route = observed_route(session, q)
                 rows.append([label, route])
@@ -70,5 +70,12 @@ def run_probes(session, folder, meter, stage):
             scope_hits.append(sum(session.names[r.chunk.doc_id] == t["paper"] for r in prep.contexts))
             rows.append([key, q, rank])
     data = dict(rows=rows, scope_hits=scope_hits, events=meter.events[start:])
+    if stage in ("routes", "heldout"):
+        labels = sorted(set(label for label, _ in rows))
+        data["confusion"] = {label: {route: rows.count([label, route]) for route in labels + ["rejected"]}
+                             for label in labels}
+        data["accuracy"] = sum(a == b for a, b in rows) / len(rows)
+        data["paper_diversion"] = sum(a == "paper" and b != a for a, b in rows) / sum(a == "paper" for a, _ in rows)
+        print(data["accuracy"], data["paper_diversion"])
     (folder / f"{stage}.json").write_text(json.dumps(data, indent=2) + "\n")
     print(stage, len(rows), "examples", len(data["events"]), "logical requests", round(meter.spent, 2), "UTC usage")

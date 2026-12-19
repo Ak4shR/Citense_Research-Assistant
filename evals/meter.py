@@ -25,12 +25,12 @@ def stream_cost(body):
 
 
 class Meter:
-    def __init__(self, directory=ROOT / ".meter", limit=7500, replay=False):
+    def __init__(self, directory=ROOT / ".meter", limit=5000, replay=False):
         self.replay = replay
         directory.mkdir(exist_ok=True, mode=0o700)
         self.db = sqlite3.connect(directory / "usage.sqlite", check_same_thread=False)
         self.db.execute("create table if not exists calls (day text, role text, cost real, ms real, digest text, body blob)")
-        self.limit = min(limit, 7500)
+        self.limit = min(limit, 5000)
         self.lock = threading.Lock()
         self.events = []
         self.send = requests.Session.send
@@ -66,6 +66,9 @@ class Meter:
                 self.last = time.monotonic()
                 # Reserve first so a crash or unmetered response cannot silently consume the daily allocation.
                 with self.db:
+                    self.db.execute("begin immediate")
+                    if self.spent + 500 > self.limit:
+                        raise Pause("Daily evaluation budget reached")
                     key = self.db.execute("insert into calls values(?,?,500,0,?,null)",
                                           (self.day, role, digest)).lastrowid
                 try:
