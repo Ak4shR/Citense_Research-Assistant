@@ -1,5 +1,14 @@
 name: tests
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -18,8 +27,8 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[analysis,dev]"
-      - name: Run tests
-        run: pytest -q
+      - name: Run tests with aggregate line coverage gate
+        run: pytest -q --cov=citense --cov=api --cov-report=term --cov-fail-under=85
   postgres:
     runs-on: ubuntu-latest
     services:
@@ -80,7 +89,8 @@ jobs:
       - name: Install the API's requirements only
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest httpx
+          pip install -r requirements.txt pytest httpx reportlab
+      - run: pip install pip-audit && pip-audit -r requirements.txt
       - name: API and cloud-client tests
         run: pytest -q tests/test_cloud_api.py tests/test_cloud_clients.py -p no:cacheprovider
   schema:
@@ -121,6 +131,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm audit --audit-level=low
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

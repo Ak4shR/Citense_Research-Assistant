@@ -15,7 +15,7 @@ jobs:
       - run: python -m pip install -r requirements.txt pytest pypdf==7.4.1
       - run: python -m pytest -q tests/test_evals.py
       - name: Run offline evaluation and required verification cases
-        run: python -m evals
+        run: python -m evals && python -m evals.regression
       - uses: actions/upload-artifact@v4
         if: always()
         with:
