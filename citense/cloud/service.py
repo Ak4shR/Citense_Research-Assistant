@@ -724,17 +724,25 @@ class CloudCitense:
         ids = self.project_paper_ids(project_id)
         reports = {}
         for start in range(0, len(ids), 40):
-            rows = self.sb.select("reports", "paper_id,generator,sections:data->sections",
+            rows = self.sb.select("reports", "paper_id,generator,sections:data->sections,refs:data->references",
                                   [("paper_id", "in", ids[start:start + 40])])
             for row in rows:
                 if not self.rt.same_kind(row.get("generator") or ""):
                     continue
                 pid = str(row["paper_id"])
                 sections = row.get("sections") or []
-                reports[pid] = [s for s in sections if isinstance(s, dict) and s.get("status") == "verified"
-                                and s.get("title") in ("Method & architecture", "Limitations & future work", "Summary")
-                                and s.get("citations") and all(isinstance(c, dict) and c.get("doc_id") == pid
-                                                            for c in s["citations"])]
+                refs = [c for c in (row.get("refs") or []) if isinstance(c, dict) and c.get("doc_id") == pid]
+                reports[pid] = []
+                for section in sections:
+                    if not isinstance(section, dict) or section.get("status") != "verified":
+                        continue
+                    if section.get("title") not in ("Method & architecture", "Limitations & future work", "Summary"):
+                        continue
+                    # Report text uses global numbers. Review sections retain local numbers.
+                    markers = set(re.findall(r"\[(\d+)\]", str(section.get("text", ""))))
+                    citations = [c for c in refs if str(c.get("marker")) in markers]
+                    if markers and len(citations) == len(markers):
+                        reports[pid].append(dict(section, citations=citations))
         conversations = self.sb.select("conversations", "id,paper_id", [("project_id", "eq", project_id)])
         mapping = {str(c["id"]): c.get("paper_id") for c in conversations}
         questions = []

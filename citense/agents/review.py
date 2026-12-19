@@ -240,7 +240,9 @@ class LiteratureReviewAgents:
                 elif s.attempts < self.max_rounds:
                     s.status = "retry"
                 else:
-                    s.status = "verified" if ans.citations and ans.status != "insufficient_evidence" else "insufficient"
+                    s.status = "insufficient"
+                    s.text = ""
+                    s.citations = []
                 verdicts.append(f"{s.title}: {s.status} (faithfulness {ans.faithfulness:.2f})")
         return {"sections": sections, "steps": self._step(state, "Fact-checker", "verify", "; ".join(verdicts), t0)}
 

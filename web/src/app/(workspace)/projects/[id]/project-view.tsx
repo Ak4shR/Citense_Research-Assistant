@@ -361,7 +361,6 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
 
   if (!papers.length) return <EmptyState title="Add papers to write a review">The review is written only from this project&apos;s papers.</EmptyState>;
   const review = current?.review;
-  const refs = new Map((review?.references ?? []).map((r) => [r.marker, r]));
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_15rem]">
       <div className="min-w-0">
@@ -421,12 +420,12 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
             {review.sections.map((s) => (
               <section key={s.title} className="mt-6">
                 <h3 className="mb-2 text-base font-semibold">{s.title}</h3>
-                {s.text ? (
+                {s.status === 'verified' && s.text ? (
                   <CitedText
                     text={s.text}
                     active={active}
                     onCite={(n) => {
-                      const c = refs.get(n);
+                      const c = s.citations.find(ref => ref.marker === n);
                       if (c) {
                         setActive(n);
                         setSource(c);
