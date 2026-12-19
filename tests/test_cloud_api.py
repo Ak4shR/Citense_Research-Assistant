@@ -585,3 +585,29 @@ def test_short_research_query_rejected_before_search(world):
     r = world.client.post("/v1/ask", headers=world.h(), json={"question": "Q", "project_id": world.project})
     assert error(r)["status"] == 422
     assert not world.me.select("messages")
+
+
+def test_overview_is_private_and_counts_cited_activity(world):
+    paper = world.upload(PDFS[0])
+    path = f"/v1/projects/{world.project}/overview"
+    uid, other = world.db.add_user()
+    assert world.client.get(path, headers=world.h(other)).status_code == 404
+    assert world.client.get(path, headers=world.h()).json() == {"reports": {}, "questions": []}
+    svc = world.rt.session(world.token, {"id": world.uid})
+    svc.paper_report(paper["id"])
+    list(svc.ask_stream("hi", project_id=world.project))
+    list(svc.ask_stream("How does retrieval work?", paper_ids=[paper["id"]]))
+    data = world.client.get(path, headers=world.h()).json()
+    assert list(data["reports"]) == [paper["id"]]
+    assert [q["question"] for q in data["questions"]] == ["How does retrieval work?"]
+    assert data["questions"][0]["paper"] == paper["id"]
+
+
+def test_research_notes_use_two_fixed_sections(world):
+    world.upload(PDFS[0])
+    world.upload(PDFS[1])
+    res = result(world.client.post("/v1/review", headers=world.h(), json={
+        "project_id": world.project, "topic": "Retrieval", "notes": True
+    }))
+    assert [s["title"] for s in res["review"]["sections"]] == ["Shared themes", "Open problems"]
+    assert len(res["review"]["scope"]) == 2

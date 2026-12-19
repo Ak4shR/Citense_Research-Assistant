@@ -330,3 +330,23 @@ class LiteratureReviewAgents:
             root.outputs = {"sections": len(review.sections), "faithfulness": review.overall_faithfulness}
         self._report("Done", 1.0)
         return review
+
+
+class ResearchNotes(LiteratureReviewAgents):
+    """Two fixed questions avoid a planning request and keep the project overview predictable."""
+
+    strict = True
+
+    def planner(self, state: ReviewState) -> dict:
+        topic = state["topic"]
+        questions = [
+            ("Shared themes", f"Which specific methods or findings recur in at least two papers about {topic}? "
+             "Cite both papers for each shared observation."),
+            ("Open problems", f"Which limitations or future work do the authors explicitly identify for {topic}? "
+             "Attribute each to its own paper."),
+        ]
+        return {"sections": [ReviewSection(title=t, question=q) for t, q in questions],
+                "round": 0, "prepared": {}, "drafts": {}, "steps": []}
+
+    def writer_instruction(self, section: ReviewSection) -> str:
+        return section.question + " Write at most two concise sentences. Cite each sentence individually."

@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterator, Optional
 
 from ..agents.paper_intel import PaperComparisonAgents, PaperReportAgents
-from ..agents.review import LiteratureReviewAgents
+from ..agents.review import LiteratureReviewAgents, ResearchNotes
 from ..config import Settings, llm_config_problem, llm_providers, load_settings
 from ..extraction.extractor import extract_paper
 from ..ingest import arxiv_client
@@ -718,6 +718,41 @@ class CloudCitense:
                               order="created_at.desc", limit=12)
         return [str(r["id"]) for r in rows]
 
+    def overview(self, project_id: str) -> dict:
+        """Read only caller-visible activity. Project the few fields needed, never full answer contexts."""
+        self.require_project(project_id, writable=False)
+        ids = self.project_paper_ids(project_id)
+        reports = {}
+        for start in range(0, len(ids), 40):
+            rows = self.sb.select("reports", "paper_id,generator,sections:data->sections",
+                                  [("paper_id", "in", ids[start:start + 40])])
+            for row in rows:
+                if not self.rt.same_kind(row.get("generator") or ""):
+                    continue
+                pid = str(row["paper_id"])
+                sections = row.get("sections") or []
+                reports[pid] = [s for s in sections if isinstance(s, dict) and s.get("status") == "verified"
+                                and s.get("title") in ("Method & architecture", "Limitations & future work", "Summary")
+                                and s.get("citations") and all(isinstance(c, dict) and c.get("doc_id") == pid
+                                                            for c in s["citations"])]
+        conversations = self.sb.select("conversations", "id,paper_id", [("project_id", "eq", project_id)])
+        mapping = {str(c["id"]): c.get("paper_id") for c in conversations}
+        questions = []
+        keys = list(mapping)
+        for start in range(0, len(keys), 40):
+            filters = [("conversation_id", "in", keys[start:start + 40]), ("role", "eq", "assistant")]
+            while True:
+                rows = self.sb.select("messages", "id,conversation_id,question:answer->>question,"
+                                      "source:answer->citations->0->>doc_id", filters, order="id.asc", limit=500)
+                for row in rows:
+                    cid = str(row["conversation_id"])
+                    if row.get("source") in ids and isinstance(row.get("question"), str):
+                        questions.append(dict(conversation=cid, paper=mapping[cid], question=row["question"][:1000]))
+                if len(rows) < 500:
+                    break
+                filters = filters[:2] + [("id", "gt", rows[-1]["id"])]
+        return dict(reports=reports, questions=questions)
+
     def cached_report(self, paper_id: str) -> Optional[PaperReport]:
         rows = self.sb.select("reports", "owner,generator,data", [("paper_id", "eq", paper_id)], limit=5)
         rows.sort(key=lambda r: r.get("owner") is None)  # own copy first, then the shared one
@@ -820,7 +855,7 @@ class CloudCitense:
         return comp
 
     def literature_review(self, topic: str, project_id: Optional[str] = None, paper_ids: Optional[list[str]] = None,
-                          max_sections: int = 4, on_event: EventSink = None,
+                          max_sections: int = 4, notes: bool = False, on_event: EventSink = None,
                           progress: Optional[Callable[[str, float], None]] = None) -> dict:
         if paper_ids:
             self.require_papers(paper_ids)
@@ -835,13 +870,14 @@ class CloudCitense:
             raise ServiceError("Add some papers first.", 409)
         topic = " ".join((topic or "").split())[:300]
         self.quota("job")
-        agents = LiteratureReviewAgents(self.pipeline, max_sections=max_sections, max_rounds=2, progress=progress)
+        agents = (ResearchNotes if notes else LiteratureReviewAgents)(self.pipeline, max_sections=max_sections, max_rounds=2, progress=progress)
         agents.on_event = on_event
         try:
             review = agents.run(topic, doc_ids=scope)
         except ValueError as e:
             raise ServiceError(str(e), 422) from e
         data = review.model_dump(mode="json")
+        data.update(scope=scope, notes=notes)
         saved_id = None
         try:
             own_project = self.sb.select_one("projects", "id", [("id", "eq", project_id),

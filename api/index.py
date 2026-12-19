@@ -219,6 +219,7 @@ class ReviewIn(BaseModel):
     project_id: Optional[Id] = None
     paper_ids: Optional[list[Id]] = Field(None, max_length=50)
     sections: int = Field(4, ge=2, le=6)
+    notes: bool = False
 
 
 class CiteIn(BaseModel):
@@ -316,6 +317,11 @@ def ask(body: AskIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
     return _job(work, result_event="done")
 
 
+@app.get("/v1/projects/{project_id}/overview")
+def overview(project_id: Id, svc: CloudCitense = Depends(session)) -> dict:
+    return svc.overview(project_id)
+
+
 @app.get("/v1/papers/{paper_id}/report")
 def get_report(paper_id: Id, svc: CloudCitense = Depends(session)) -> Optional[dict]:
     """The saved report, or null when none has been written yet."""
@@ -349,7 +355,7 @@ def review(body: ReviewIn, svc: CloudCitense = Depends(session)) -> StreamingRes
     def work(emit):
         on_event, progress = _agent_hooks(emit)
         return svc.literature_review(body.topic, project_id=body.project_id, paper_ids=body.paper_ids,
-                                     max_sections=body.sections, on_event=on_event, progress=progress)
+                                     max_sections=body.sections, notes=body.notes, on_event=on_event, progress=progress)
 
     return _job(work)
 

@@ -105,6 +105,8 @@ class FakeDB:
 def _match(row: dict, filters) -> bool:
     for col, op, val in filters or []:
         v = row.get(col)
+        if op == "gt" and str(v) <= str(val):
+            return False
         if op == "eq" and str(v).lower() != str(val).lower():
             return False
         if op == "neq" and str(v) == str(val):
@@ -147,7 +149,17 @@ class FakeSupabase:
             rows = rows[:limit]
         if columns != "*":
             cols = [c.strip() for c in columns.split(",")]
-            rows = [{c: r.get(c) for c in cols} for r in rows]
+            def project(row, col):
+                value = row
+                for key in col.split(":")[-1].replace("->>", "->").split("->"):
+                    if isinstance(value, dict):
+                        value = value.get(key)
+                    elif isinstance(value, list) and key.isdigit() and int(key) < len(value):
+                        value = value[int(key)]
+                    else:
+                        return None
+                return value
+            rows = [{c.split(":")[0]: project(r, c) for c in cols} for r in rows]
         return copy.deepcopy(rows)
 
     def select_one(self, table, columns="*", filters=None):
