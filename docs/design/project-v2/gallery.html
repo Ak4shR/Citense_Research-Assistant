@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citense · Project design review</title>
+<link href="preview.css" rel="stylesheet">
+<style>
+main.wrap{max-width:1350px;padding-block:36px}
+h1{margin-bottom:12px}
+.gallerynav{position:sticky;top:0;background:var(--page);padding:12px 0 16px;display:flex;align-items:center;flex-wrap:wrap;gap:7px;z-index:1}
+.gallerynav a{color:var(--pen);font-size:14px;margin-left:8px}
+#grid{display:block;order:1}
+#grid section{scroll-margin-top:100px;border-top:1px solid var(--rule);padding:20px 0 32px}
+#grid p{max-width:80ch}
+#grid a{display:block}
+img{display:block;max-width:100%;margin:auto;border:1px solid var(--rule);box-shadow:0 3px 10px #1726440a}
+select{font:inherit;padding:6px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);max-width:100%;background:white}
+@media(max-width:700px){main.wrap{padding:18px 12px}.gallerynav{position:static}}
+</style>
+<main class="wrap">
+<div class="label">Citense · Design review</div>
+<h1>Project overview</h1>
+<p>Choose a width or jump to a project state. Select a screenshot for its original resolution.</p>
+<div class="gallerynav">
+<select id="width" aria-label="Screenshot width"><option>1280</option><option>768</option><option>360</option></select>
+<select id="jump" aria-label="Project state"></select>
+<a href="index.html">Open the interactive preview ↗</a>
+</div>
+<div id="grid"></div>
+</main>
+<script>
+const pages=[
+['comparison','Before and proposed','The same five paper collection, captured at matching viewport widths.'],
+['demo','Five real papers','Three saved reports and two answered questions from an offline run. The notes are hand-curated examples.'],
+['passage','Evidence panel','A cited passage stays beside its claim on desktop. Open in PDF uses the local checksum-pinned copy.'],
+['notes','No review yet','The user explicitly starts a review. Opening the project never runs a model.'],
+['estimate','Research notes cost','One two-section review per project. A full first pass uses 13 model calls.'],
+['large','Large project','Five indexed papers plus 32 reference titles. Only indexed papers can support answers.'],
+['single','One paper','The paper’s own contribution and limitations replace cross-paper synthesis.'],
+['empty','New project','Upload a PDF, find papers or explore the demo.'],
+['edges','Import edge cases','Illustrative file names cover mixed scripts, absent metadata, long titles and incomplete imports.'],
+['menu','Project switcher','Switch projects from the breadcrumb.'],
+['profile','Profile menu','Account and usage is the first menu item.'],
+['batch','Generate the rest','Select only missing reports and review the estimated cost. No generation occurs in this preview.'],
+['ask','Option · Ask this project','Show prompts derived from existing titles and verified passages. No extra model call to display them.'],
+['methods','Option · Group by method','A passage link is required for inclusion. Unclassified references remain accessible.'],
+['years','Option · Timeline','Use the existing publication years as an alternative list order.'],
+['map','Option · Citation map','Selected directed edges were checked against the actual PDF bibliographies. Semantic Scholar was not contacted.'],
+['activity','Option · Reading activity','The opened state is illustrative. An open event is not a reading-completion claim.'],
+['allpapers','All 37 titles','A stress test of the expanded paper list with 32 references from the RAG bibliography.'],
+['before','Original dashboard','The current application running against a local fake stack.']
+]
+const width=document.getElementById('width'), jump=document.getElementById('jump')
+jump.innerHTML=pages.map(([id,title])=>'<option value="'+id+'">'+title+'</option>').join('')
+function update(){
+ document.getElementById('grid').innerHTML=pages.map(([id,title,caption])=>{
+ const src=id+'-'+width.value+'.png'
+ return '<section id="'+id+'"><h2>'+title+'</h2><p>'+caption+'</p><a href="'+src+'"><img src="'+src+'" alt="'+title+', '+width.value+' pixels"></a></section>'
+ }).join('')
+}
+if(innerWidth<700)width.value='360'
+if(location.hash)jump.value=location.hash.slice(1)
+update()
+jump.onchange=()=>{location.hash=jump.value}
+width.onchange=()=>{update();document.getElementById(jump.value)?.scrollIntoView()}
+</script>
+</html>
