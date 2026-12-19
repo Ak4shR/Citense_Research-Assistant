@@ -32,7 +32,7 @@ from ..rag.verification import LexicalNLI
 from ..schemas import Document, GroundedAnswer, PaperComparison, PaperExtraction, PaperReport
 from .cite import format_references
 from .discovery import DiscoveryError, ScholarPaper, SemanticScholar, download_open_pdf, paper_ref
-from .routing import classify, reply
+from .routing import classify, overlaps_sources, reply
 from .judge import JudgedNLI, JudgedPipeline
 from .models import CloudflareModels, ModelError
 from .retriever import SupabaseRetriever
@@ -650,11 +650,8 @@ class CloudCitense:
             history = self._history(conversation_id)
         start = time.perf_counter()
         route = classify(question, self.rt.llm, bool(history))
-        if route == "general" and scope and not question.startswith("General explanation: "):
-            # A definition can refer to a phrase in an uploaded title.
-            concept = re.sub(r"^(?:what is |explain |define )", "", question.casefold()).strip(" ?.!")
-            if concept and any(concept in doc.title.casefold() for doc in self.store.documents_for(scope).values()):
-                route = "paper"
+        if route == "general" and scope and overlaps_sources(question, scope, self.store):
+            route = "paper"
         route_ms = round((time.perf_counter() - start) * 1000, 2)
         log.info("Ask route=%s duration_ms=%s", route, route_ms)
         if not scope and route == "paper":

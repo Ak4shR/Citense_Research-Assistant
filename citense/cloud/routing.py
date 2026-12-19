@@ -18,41 +18,49 @@ ROUTES = ("paper", "small_talk", "help", "library", "general", "unclear")
 
 
 def classify(question, llm, followup):
-    q = question.casefold().strip(" .?!,")
-    if re.fullmatch(r"(?:hi|hey|hello|hola|good (?:morning|evening|afternoon)|thanks|thank you|bye)"
-                    r"(?: there| so much| a lot)?|how['’]s your day|how are you", q):
-        return "small_talk"
-    if len(q) < 3 or q in {"hmm", "huh"} or (not followup and re.fullmatch(r"(?:do it|that one|can you elaborate|what about|which)", q)):
+    if not question.strip():
         return "unclear"
-    if question.startswith(GENERAL) and question[len(GENERAL):].strip():
-        return "general"
-    if re.fullmatch(r"what can you do|(?:how (?:can|do) i|can i|how to) (?:upload(?: a (?:paper|pdf))?|"
-                    r"export citations|delete my account|compare (?:two )?papers(?: in citense)?|"
-                    r"add an arxiv paper|open a citation|start a project)", q):
-        return "help"
-    if re.fullmatch(r"(?:what|which) papers do i have|which paper is (?:the )?(?:newest|oldest)|"
-                    r"how many (?:pdfs|papers)(?: are (?:in this project|in my library)| do i have)?|"
-                    r"(?:list|show)(?: me)? (?:the |my )?(?:papers|authors|titles)(?: in (?:this project|my library)| by year)?|"
-                    r"do i have .{1,100}", q):
-        return "library"
-    if followup or re.search(r"\b(papers?|authors?|study|they|their|it|datasets?|methods?|findings|limitations?|"
-                             r"results?|weaknesses|drawbacks|demerits|retrieval|bleu|dpr|rag|colbert|model|"
-                             r"experiments?|research|compare|according to|evaluation|metric|bert|tradeoffs?|tokens?|here|transformer encoder)\b", q):
-        return "paper"
-    if re.match(r"^(?:what is |explain |why is |how does )", q) and not re.search(
-            r"\b(this|these|here|method|approach|system|proposed|propose|used|use|report|architecture|study)\b", q):
-        return "general"
+    q = question.casefold().strip(" .?!,")
+    if q in {"hi", "hello", "hey", "hola", "thanks", "thank you", "good morning", "good evening"}:
+        return "small_talk"
+    # The opt-in prefix is UI state. Classify its payload like any other question.
+    payload = question.removeprefix(GENERAL)
     if llm.is_extractive:
         return "paper"
     try:
-        raw = llm.generate([Message("system", ROUTER), Message("user", question)],
+        raw = llm.generate([Message("system", ROUTER + (" A paper discussion is in progress." if followup else "")),
+                            Message("user", payload)],
                            temperature=0, max_tokens=32, json_schema={"type": "object"})
         data = json.loads(raw)
         if isinstance(data, dict) and set(data) == {"route"} and data["route"] in ROUTES:
             return data["route"]
-    except (ValueError, TypeError, LLMError):
+    except (ValueError, TypeError, RecursionError, LLMError):
         pass
     return "paper"
+
+
+def overlaps_sources(question, scope, store):
+    """Keep ambiguous requests grounded. Never send source text to the classifier."""
+    from ..ingest.text_utils import normalize_text, STOPWORDS
+    from .supabase import SupabaseError
+
+    def terms(text):
+        return set(re.findall(r"[^\W_]+", normalize_text(text).casefold())) - STOPWORDS
+
+    keys = terms(question.removeprefix(GENERAL))
+    if not keys:
+        return True
+    try:
+        docs = store.documents_for(scope)
+        if len(docs) != len(scope) or any(keys & terms(doc.title or "") for doc in docs.values()):
+            return True
+        for pid in scope:
+            body = store.get_full_text(pid)
+            if not body or keys & terms(body):
+                return True
+    except SupabaseError:
+        return True
+    return False
 
 
 def reply(route, question, docs, llm):

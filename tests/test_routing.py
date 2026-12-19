@@ -25,7 +25,9 @@ def ask(service, question):
                                       ("What is gravity?", "general"), ("Which paper is newest?", "library")])
 def test_nonresearch_never_retrieves(service, monkeypatch, q, route):
     monkeypatch.setattr(service[0].pipeline, "ask_stream", lambda *a, **kw: pytest.fail("unexpected search"))
+    service[0].rt.llm = FakeLLM(['{"route":"' + route + '"}'])
     result = ask(service, q)
+    assert len(service[0].rt.llm.calls) == int(q not in ("", "hi"))
     assert result["route"] == route and result["answer"] and not result["citations"] and not result["sentences"]
 
 
@@ -57,12 +59,31 @@ def test_cloud_requires_confirmation_of_zero_retention(monkeypatch):
 
 def test_general_opt_in_keeps_history_separate(service):
     svc, project = service
-    generator = FakeLLM(["An explanation [1]."])
+    generator = FakeLLM(['{"route":"general"}', '{"route":"general"}', "An explanation [1]."])
     svc.rt.llm = generator
     events = list(svc.ask_stream("What is gravity?", project_id=project))
-    assert not generator.calls and events[-1]["data"]["route"] == "general"
+    assert len(generator.calls) == 1 and events[-1]["data"]["route"] == "general"
     cid = events[0]["data"]["conversation_id"]
     result = list(svc.ask_stream("General explanation: What is gravity?", project_id=project,
                                  conversation_id=cid))[-1]["data"]
     assert result["answer"].startswith("General knowledge") and "[1]" not in result["answer"]
     assert not result["citations"] and not svc._history(cid)
+
+
+@pytest.mark.parametrize("question", ["Do I have evidence for the hypothesis?", "What is gravity?", "How do I upload?"])
+def test_nontrivial_intent_comes_from_model(question):
+    from citense.cloud.routing import classify
+    llm = FakeLLM(['{"route":"paper"}'])
+    assert classify(question, llm, False) == "paper"
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.parametrize("prefix", ["", "General explanation: "])
+@pytest.mark.parametrize("word", ["attention", "crystallization"])
+def test_general_request_checks_selected_source(service, prefix, word, monkeypatch):
+    from types import SimpleNamespace
+    svc, project = service
+    svc.rt.llm = FakeLLM(['{"route":"general"}'])
+    monkeypatch.setattr(svc.store, "documents_for", lambda ids: {i: SimpleNamespace(title="Attention Is All You Need") for i in ids})
+    monkeypatch.setattr(svc.store, "get_full_text", lambda pid: "Study of crystallization.")
+    assert ask(service, prefix + "What is " + word + "?")["route"] == "paper"
