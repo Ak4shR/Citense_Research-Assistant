@@ -33,3 +33,9 @@
 - Comparison cells share one fact-check batch per paper, with smaller context windows. Existing report references guide retrieval and are checked against the paper again. The worker uses one pass and deterministic synthesis to limit cost. This can reduce recall. Hosted evaluations are paused.
 - A rolling database reservation estimates Groq tokens for these jobs only. Interactive traffic and provider token accounting can still result in limits. No provider retry sleeps in the worker. Per-request timeouts and a generation deadline bound normal work, but do not guarantee the latency target.
 - Run `python -m scripts.build_demo` after bumping RESULTS_VERSION with all five pinned PDFs available. Editorial captions have literal passage anchors. The bundle omits scores that require live embeddings. It covers all 26 subsets and the full library's notes. Custom review topics still run separately.
+
+## Highlighter and rollout
+
+- Use the existing self-hosted Source Serif 4 and Schibsted Grotesk. Reserve saturated yellow for evidence, the primary invitation and active controls. Use a darker marker under light text in dark mode. The animated connector tracks the citation button and the source line, with movement disabled on reduced motion.
+- Capture the marketing visuals from working components with the public PDFs. Pair the previous and current local builds on identical browser fixtures, then add a second gallery showing the actual five-paper edition.
+- Keep database access bounded in worker requests. Three failed attempts on the same step require a new quota check before another attempt. Keep the partial results when the check fails.

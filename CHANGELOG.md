@@ -1,5 +1,15 @@
 # Changelog
 
+## Phase 8 — Highlighter
+
+- Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
+- Publish [before and after screenshots](docs/highlighter/README.md), local measurements and updated visual checks.
+
+## Phase 7 — Research job performance
+
+- Persist one paper or section per step. Reuse report sources, batch comparison checks and reserve fallback capacity before sending requests.
+- Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
+
 ## Phase 6 — Release review
 
 - Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.

@@ -2,6 +2,10 @@
 
 **Hold production.** The stack is open for review. No production merge, schema migration, reindex or provider change was performed. Evidence below distinguishes local verification from hosted verification. A row stays incomplete if any part still needs proof.
 
+## Research jobs and visual refresh
+
+[Visual comparison and smoke checks](highlighter/README.md) cover the new job and design branches. The migration in `supabase/migrations/20261220000000_work_items.sql` is required for hosted jobs. Apply only after review. Roll back both app deployments together if a preview fails. Leave the additive, access-restricted tables intact until queued work is no longer needed. No new credentials are required for installations that already have the service role. Hosted evaluation on the shared account is paused.
+
 ## Phase 4
 
 | Requirement | Status | Evidence and gaps |
