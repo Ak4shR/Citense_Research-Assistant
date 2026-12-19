@@ -88,11 +88,11 @@ export function Overview({
         stats.data && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-2">
             <button className="text-pen underline" onClick={() => setMode("With reports")}>
-              {done.length} reports
+              {done.length} {done.length === 1 ? "report" : "reports"}
             </button>{" "}
             for{" "}
             <button className="text-pen underline" onClick={() => setMode("All papers")}>
-              {ready.length} ready papers
+              {ready.length} ready {ready.length === 1 ? "paper" : "papers"}
             </button>
             {!!missing.length && (
               <>
@@ -111,7 +111,7 @@ export function Overview({
               </>
             )}
             <button className="sm:ml-auto text-pen underline" onClick={() => setDialog("Reading activity")}>
-              {questions.length} answered questions
+              {questions.length} answered {questions.length === 1 ? "question" : "questions"}
             </button>
           </div>
         )
@@ -269,7 +269,7 @@ export function Overview({
         {dialog === "Reading activity" ? (
           <div className="space-y-3">
             <p>
-              {done.length} papers with reports · {questions.length} saved questions with citations. Page opens are not
+              Reports available for {done.length} · Questions with citations {questions.length}. Page opens are not
               tracked.
             </p>
             {questions.map((q, i) => (
@@ -283,7 +283,7 @@ export function Overview({
           <div className="space-y-4">
             {dialog === "Research notes" ? (
               <p>
-                Check shared themes and open problems across {ready.length} ready papers. Estimate 12 model calls, up to
+                Check shared themes and open problems across {ready.length} ready {ready.length === 1 ? "paper" : "papers"}. Estimate 12 model calls, up to
                 24 over two passes.
               </p>
             ) : (
