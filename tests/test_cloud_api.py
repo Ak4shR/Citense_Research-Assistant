@@ -638,3 +638,11 @@ def test_malformed_quota_refuses_work(world, monkeypatch, kind):
 
 def test_public_health_hides_provider_configuration(world):
     assert not {"problem", "demo_admin", "llm", "version"}.intersection(world.client.get("/health").json())
+
+
+def test_failed_agent_event_does_not_reflect_exception():
+    from api.index import _agent_hooks
+    sent = []
+    on_event, _ = _agent_hooks(lambda kind, data: sent.append((kind, data)))
+    on_event({"node": "writer", "status": "error", "detail": "private passage"})
+    assert sent[0][1]["status"] == "error" and "private passage" not in str(sent)

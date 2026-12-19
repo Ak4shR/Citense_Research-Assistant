@@ -63,7 +63,7 @@ class SupabaseRetriever:
             try:
                 vecs = list(self.models.embed(queries + hyde))
             except ModelError as e:  # keyword search still works without embeddings
-                log.warning("Embedding failed, using keyword search only: %s", e)
+                log.warning("Embedding failed, using keyword search only")
             timings["embed"] = (time.perf_counter() - t) * 1000
         n = max(cfg.candidates, cfg.top_k)
         t = time.perf_counter()
@@ -100,7 +100,7 @@ class SupabaseRetriever:
                 rerank = {cid: s for (cid, _), s in zip(candidates, scores)}
                 candidates.sort(key=lambda x: -rerank.get(x[0], 0.0))
             except ModelError as e:
-                log.warning("Reranking failed, keeping fused order: %s", e)
+                log.warning("Reranking failed, keeping fused order")
             timings["rerank"] = (time.perf_counter() - t) * 1000
 
         if len(queries) > 1 and rerank and 0.02 <= max(rerank.values()) < 0.2:

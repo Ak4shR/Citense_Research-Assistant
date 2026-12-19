@@ -163,6 +163,8 @@ def _job(work: Callable[[Callable[[str, Any], None]], Any], result_event: str = 
 
 def _agent_hooks(emit: Callable[[str, Any], None]):
     def on_event(e: dict) -> None:
+        if e.get("status") == "error":
+            e = {**e, "detail": "This step failed. Please try again."}
         emit("agent", e)
 
     def progress(*args) -> None:  # agents call progress(message, fraction) or progress(fraction, message)

@@ -82,7 +82,7 @@ class JudgedNLI:
                                     json_schema={"type": "object"})
             data = parse_json_response(raw)
         except (LLMError, ValueError) as e:
-            log.warning("Fact-check judge failed, using lexical checks: %s", e)
+            log.warning("Fact-check judge failed, using lexical checks")
             return False
         verdicts = []
         items = data.get("claims") if isinstance(data, dict) else None

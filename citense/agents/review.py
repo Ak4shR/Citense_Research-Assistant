@@ -139,7 +139,7 @@ class LiteratureReviewAgents:
                 sections = sections[: self.max_sections]
                 source = "llm"
             except (LLMError, ValueError, AttributeError, TypeError) as e:
-                log.info("Planner LLM failed, using template outline: %s", e)
+                log.info("Planner LLM failed, using template outline")
                 sections = []
         if len(sections) < 2:
             source = "template"
@@ -207,7 +207,7 @@ class LiteratureReviewAgents:
             try:
                 return i, self.pipeline._generate(task)
             except LLMError as e:
-                log.warning("Writer failed for section %s: %s", i, e)
+                log.warning("Writer failed")
                 return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5)
 
         with self.tracer.span("writer", "llm", inputs={"sections": len(todo)}):

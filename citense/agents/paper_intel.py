@@ -331,7 +331,7 @@ class PaperReportAgents(LiteratureReviewAgents):
             try:
                 ex = self.citense.extract(doc_id, use_llm=self.use_llm_extraction)
             except Exception as e:  # extraction is best-effort; the report still works without it
-                log.warning("Extraction failed for %s: %s", doc_id, e)
+                log.warning("Extraction failed")
                 ex = None
         corpus = [self.citense.db.get_full_text(d.doc_id) for d in self.citense.documents()[:60]]
         own = self.citense.db.get_full_text(doc_id)
@@ -460,7 +460,7 @@ class PaperComparisonAgents:
                 try:
                     ex = self.citense.extract(d, use_llm=self.use_llm_extraction)
                 except Exception as e:
-                    log.warning("Extraction failed for %s: %s", d, e)
+                    log.warning("Extraction failed")
             out[d] = ex
         n = sum(len(e.results) for e in out.values() if e)
         return {"extractions": out, "steps": _step(state["steps"], "Extractor", "extract",
@@ -520,7 +520,7 @@ class PaperComparisonAgents:
                 out[a] = v if v and not v.lower().startswith("not reported") else INSUFFICIENT
             return out
         except (LLMError, ValueError, AttributeError, TypeError) as e:
-            log.warning("Analyst failed for %s, using extractive cells: %s", doc_id, e)
+            log.warning("Analyst failed, using extractive cells")
             return {a: extractive_answer(q, ctx, max_sentences=2) for a, q in COMPARE_ASPECTS}
 
     def analyst(self, state: CompareState) -> dict:
@@ -633,7 +633,7 @@ class PaperComparisonAgents:
                                      for b in data.get("best_for", []) if isinstance(b, dict)][:6],
                         "source": "llm"}
             except (LLMError, ValueError, AttributeError, TypeError) as e:
-                log.warning("Synthesizer failed, using rule-based summary: %s", e)
+                log.warning("Synthesizer failed, using rule-based summary")
         return {"synthesis": synthesis, "steps": _step(state["steps"], "Synthesizer", "synthesise",
                                                       f"summary from {synthesis['source']}", t0)}
 
@@ -651,7 +651,7 @@ class PaperComparisonAgents:
             sim = np.vstack(vecs) @ np.vstack(vecs).T
             return [[round(float(x), 3) for x in row] for row in sim]
         except Exception as e:
-            log.info("Similarity unavailable: %s", e)
+            log.info("Similarity unavailable")
             return []
 
     def composer(self, state: CompareState) -> dict:

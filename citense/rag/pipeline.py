@@ -96,7 +96,7 @@ class RAGPipeline:
                 sp.outputs = out
             return out if 3 < len(out) < 400 else question
         except LLMError as e:
-            log.warning("Condense step failed, using raw question: %s", e)
+            log.warning("Condense step failed, using raw question")
             return question
 
     def prepare(
@@ -253,7 +253,7 @@ class RAGPipeline:
                 yield self._error(question, e, prepared)
                 return
             except Exception as e:  # never surface a raw stack/validation error to the reader
-                log.exception("Streaming generation failed")
+                log.warning("Streaming generation failed")
                 yield self._error(question, LLMError(f"The AI service returned an unexpected response ({type(e).__name__})."),
                                   prepared)
                 return
