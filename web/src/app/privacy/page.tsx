@@ -104,16 +104,6 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="Questions">
-          <p>
-            Open an issue on{" "}
-            <a href="https://github.com/Ak4shR/Citense_Research-Assistant/issues" className="font-medium text-pen hover:underline">
-              GitHub
-            </a>
-            . Please report security problems privately through GitHub&apos;s &quot;Report a vulnerability&quot; on the
-            repository&apos;s Security tab.
-          </p>
-        </Section>
       </main>
     </div>
   );

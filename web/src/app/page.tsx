@@ -107,14 +107,11 @@ export default function Home() {
 
       <footer className="border-t border-rule">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-ink-3">
-          <span>Citense, built by Akash Rajkumar</span>
+          <span>Citense</span>
           <span className="flex gap-5">
             <Link href="/privacy" className="hover:text-ink">
               Privacy
             </Link>
-            <a href="https://github.com/Ak4shR/Citense_Research-Assistant" className="hover:text-ink">
-              Source code on GitHub
-            </a>
           </span>
         </div>
       </footer>
