@@ -161,6 +161,8 @@ def test_ask_streams_a_cited_answer_and_keeps_the_conversation(world):
     kinds = [e for e, _ in events]
     assert kinds[0] == "meta" and "token" in kinds and kinds[-2] == "answer" and kinds[-1] == "done"
     answer = next(d for e, d in events if e == "answer")
+    assert [d for e, d in events if e == "token"] == [answer["answer"]]
+    assert events.index(("status", {"stage": "checked"})) < kinds.index("token")
     assert answer["citations"] and answer["contexts"] and all("raw_answer" not in answer for _ in [0])
     assert any(c["cited"] for c in answer["contexts"])
     conv = next(d for e, d in events if e == "meta")["conversation_id"]
@@ -549,3 +551,37 @@ def test_short_questions_search_for_what_they_mean():
     assert "baseline" in question_hint("How was the method evaluated?")
     assert question_hint("What learning rate and batch size did the authors pick for the critic model training?") == ""
     assert question_hint("Who wrote it?") == ""
+
+
+def test_ask_stream_never_exposes_rejected_draft(world, monkeypatch):
+    from citense.cloud.judge import JudgedNLI
+    from tests.conftest import FakeLLM
+
+    paper = world.upload(PDFS[0])
+    svc = world.rt.session(world.token, {"id": world.uid})
+    llm = FakeLLM(["An invented telescope observed 987654 planets [1].",
+                   '{"claims":[{"claim":1,"verdict":"unsupported","passages":[]}]}'])
+    svc.pipeline.llm = llm
+    svc.pipeline.generator = None
+    svc.pipeline.nli = JudgedNLI(llm)
+    monkeypatch.setattr(world.rt, "session", lambda *args, **kwargs: svc)
+    svc.rt.settings.use_query_rewriting = svc.rt.settings.use_hyde = False
+    response = world.client.post("/v1/ask", headers=world.h(),
+                                 json={"question": "How does retrieval work?", "paper_ids": [paper["id"]]})
+    events = sse(response)
+    assert len(llm.calls) == 2
+    assert "invented telescope" not in response.text and "987654" not in response.text
+    stages = [d["stage"] for e, d in events if e == "status"]
+    assert stages == ["searching", "writing", "checking", "checked"]
+    assert next(d for e, d in events if e == "status")["papers"] == 1
+    final = next(d for e, d in events if e == "answer")
+    assert final["removed_sentences"] == 1 and final["status"] == "insufficient_evidence"
+    assert not any(e == "token" for e, _ in events)
+    assert "invented telescope" not in json.dumps(world.me.select("messages"))
+
+
+def test_short_research_query_rejected_before_search(world):
+    world.upload(PDFS[0])
+    r = world.client.post("/v1/ask", headers=world.h(), json={"question": "Q", "project_id": world.project})
+    assert error(r)["status"] == 422
+    assert not world.me.select("messages")

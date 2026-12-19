@@ -28,6 +28,8 @@ from ..ingest.chunker import chunk_pages
 from ..ingest.loaders import LoaderError, ParsedDocument, load_pdf, load_text
 from ..llm.clients import ExtractiveClient, LLMClient, OpenAICompatibleClient, RouterClient
 from ..observability.tracing import Tracer
+from ..rag.guardrails import GuardrailError, validate_question
+from ..rag.pipeline import AskStage
 from ..rag.verification import LexicalNLI
 from ..schemas import Document, GroundedAnswer, PaperComparison, PaperExtraction, PaperReport
 from .cite import format_references
@@ -120,6 +122,9 @@ def _slim_answer(ans: GroundedAnswer) -> dict:
     """What the browser needs: the answer, its citations and checks, and the cited passages (for highlighting)."""
     cited = {c.chunk_id for c in ans.citations}
     data = ans.model_dump(mode="json", exclude={"contexts", "raw_answer"})
+    # Retain the count and explanation, never the rejected draft or its numbers.
+    data["sentences"] = [item for item in data["sentences"] if not item["removed"]]
+    data["warnings"] = [w for w in data["warnings"] if not w.startswith(("Number(s) not found", "Removed citation(s)"))]
     data["contexts"] = [{"chunk_id": rc.chunk.chunk_id, "doc_id": rc.chunk.doc_id, "title": rc.title,
                          "page": rc.chunk.page, "section": rc.chunk.section, "text": rc.chunk.text[:1500],
                          "score": round(rc.rerank_score if rc.rerank_score is not None else rc.score, 4),
@@ -627,7 +632,7 @@ class CloudCitense:
 
     def ask_stream(self, question: str, project_id: Optional[str] = None, paper_ids: Optional[list[str]] = None,
                    conversation_id: Optional[str] = None, **overrides) -> Iterator[dict]:
-        """Yields events: meta (conversation id), status, token (answer text), answer (final, checked), error."""
+        """Yields events: meta (conversation id), status, token (final verified text only), answer (final, checked), error."""
         question = " ".join((question or "").split())
         if len(question) > 1000:
             raise ServiceError("Please keep questions under 1000 characters.", 422)
@@ -654,6 +659,11 @@ class CloudCitense:
             route = "paper"
         route_ms = round((time.perf_counter() - start) * 1000, 2)
         log.info("Ask route=%s duration_ms=%s", route, route_ms)
+        if route == "paper":
+            try:
+                validate_question(question)
+            except GuardrailError as exc:
+                raise ServiceError(str(exc), 422) from exc
         if not scope and route == "paper":
             raise ServiceError("This project has no papers ready yet - add one first.", 409)
         if not question:
@@ -677,21 +687,19 @@ class CloudCitense:
                 overrides.setdefault("search_hint", hint)
             if len(scope) == 1:  # the person chose this paper: the answer can only come from it, so never refuse early
                 overrides.setdefault("min_rerank_score", 0.0)
-            yield {"event": "status", "data": {"stage": "searching"}}
+            yield {"event": "status", "data": {"stage": "searching", "papers": len(scope)}}
             final: Optional[GroundedAnswer] = None
-            started = False
-            for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history, **overrides):
-                if isinstance(item, GroundedAnswer):
+            for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history,
+                                                 progress_only=True, **overrides):
+                if isinstance(item, AskStage):
+                    yield {"event": "status", "data": {"stage": item.value}}
+                elif isinstance(item, GroundedAnswer):
                     final = item
-                else:
-                    if not started:
-                        started = True
-                        yield {"event": "status", "data": {"stage": "writing"}}
-                    yield {"event": "token", "data": item}
-            if final is None:  # pragma: no cover - the pipeline always ends with an answer
-                raise ServiceError("No answer was produced.", 500)
-            if final.status != "error":
-                yield {"event": "status", "data": {"stage": "checked"}}
+            if final is None or final.status == "error":
+                raise ServiceError("We couldn't finish the answer. Please try again.", 503)
+            yield {"event": "status", "data": {"stage": "checked"}}
+            if final.citations:
+                yield {"event": "token", "data": final.answer}
         slim = _slim_answer(final)
         slim["route"] = route
         slim["latency_ms"]["route"] = route_ms

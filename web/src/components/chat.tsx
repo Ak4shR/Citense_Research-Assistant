@@ -8,9 +8,9 @@ import type { Answer, Citation, Conversation } from "@/lib/types";
 import { AnswerChecks } from "./checks";
 import { CitedText } from "./cited-text";
 import { SourceList } from "./sources";
-import { Button, ErrorNote, Spinner, cx, timeAgo } from "./ui";
+import { Button, ErrorNote, Spinner, timeAgo } from "./ui";
 
-type Turn = { id: string; question: string; text: string; answer: Answer | null; stage?: string; error?: string };
+type Turn = { id: string; question: string; text: string; answer: Answer | null; stage?: string; papers?: number; error?: string };
 
 /** The source sentence(s) that support the claims citing marker n (more precise than the whole passage). */
 function evidenceFor(a: Answer, n: number): string | undefined {
@@ -21,11 +21,12 @@ const STAGE: Record<string, string> = {
   understanding: "Understanding your question…",
   searching: "Searching the papers…",
   writing: "Writing the answer…",
-  checked: "Checking every sentence against its source…",
+  checking: "Checking each sentence against its sources…",
+  checked: "Saving the checked answer…",
 };
 
 /**
- * Ask questions about a project or specific papers. Answers stream in, then arrive checked: unsupported
+ * Ask questions about a project or specific papers. Progress streams while the draft stays private. Unsupported
  * sentences are removed and each citation opens its passage. Give it a `key` per scope to start afresh.
  */
 export function Chat({
@@ -111,9 +112,10 @@ export function Chat({
           if (e.event === "meta") {
             const d = e.data as { conversation_id: string };
             if (!conversation) setConversation(d.conversation_id);
-          } else if (e.event === "status") update((t) => ({ ...t, stage: (e.data as { stage: string }).stage }));
-          else if (e.event === "token") update((t) => ({ ...t, text: t.text + String(e.data) }));
-          else if (e.event === "answer") update((t) => ({ ...t, answer: e.data as Answer, text: (e.data as Answer).answer, stage: undefined }));
+          } else if (e.event === "status") {
+            const { stage, papers } = e.data as { stage: string; papers?: number };
+            update((t) => ({ ...t, stage, papers }));
+          } else if (e.event === "answer") update((t) => ({ ...t, answer: e.data as Answer, text: (e.data as Answer).answer, stage: undefined }));
         },
         ctrl.signal,
       );
@@ -173,9 +175,12 @@ export function Chat({
         {turns.map((t) => (
           <article key={t.id} className="space-y-4">
             <h3 className="text-[17px] font-semibold leading-snug text-ink">{t.question}</h3>
-            {t.stage && !t.text && (
-              <div className="flex items-center gap-2 text-sm text-ink-3">
-                <Spinner className="size-4" /> {STAGE[t.stage] ?? "Working…"}
+            {t.stage && (
+              <div role="status" className="flex items-center gap-2 text-sm text-ink-3">
+                <Spinner className="size-4" />
+                {t.stage === "searching" && t.papers
+                  ? `Searching ${t.papers} ${t.papers === 1 ? "paper" : "papers"}…`
+                  : STAGE[t.stage] ?? "Working…"}
               </div>
             )}
             {t.text && (
@@ -189,13 +194,7 @@ export function Chat({
                   setActive({ turn: t.id, marker: n });
                   onOpenSource(c, evidenceFor(t.answer!, n));
                 }}
-                className={cx(t.stage && "opacity-80")}
               />
-            )}
-            {t.stage && t.text && (
-              <div className="flex items-center gap-2 text-sm text-ink-3">
-                <Spinner className="size-4" /> {STAGE[t.stage] ?? "Working…"}
-              </div>
             )}
             {t.error && <ErrorNote error={t.error} />}
             {t.answer && (
