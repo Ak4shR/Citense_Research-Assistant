@@ -100,7 +100,7 @@ export default function PdfViewer({ url, target, onPages }: { url: string; targe
   }
 
   return (
-    <div ref={box} className="h-full overflow-y-auto bg-rule px-4 py-4">
+    <div ref={box} role="region" aria-label="PDF pages" tabIndex={0} className="h-full overflow-y-auto bg-rule px-4 py-4">
       <Document
         file={url}
         options={DOC_OPTIONS}

@@ -9,7 +9,7 @@ const STACK = 8799;
 const chrome = process.env.PLAYWRIGHT_CHROME_PATH;
 
 export default defineConfig({
-  snapshotPathTemplate: "{testDir}/snapshots/{projectName}/{arg}{ext}",
+  snapshotPathTemplate: process.platform === "linux" ? "{testDir}/snapshots/linux/{projectName}/{arg}{ext}" : "{testDir}/snapshots/{projectName}/{arg}{ext}",
   testDir: "./e2e",
   timeout: 90_000,
   expect: { timeout: 30_000 },
