@@ -33,7 +33,7 @@ SUPPORTED, CONTRADICTED, UNSUPPORTED = (0.95, 0.02), (0.03, 0.92), (0.05, 0.05)
 
 
 def _norm(text: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", _MARKER_RE.sub("", text).lower()))
+    return " ".join(re.findall(r"\w+", _MARKER_RE.sub("", text).lower()))
 
 
 def answer_claims(text: str) -> list[str]:
@@ -43,7 +43,7 @@ def answer_claims(text: str) -> list[str]:
         for s in unit:
             c = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
             c = re.sub(r"\s+([.,;:!?])", r"\1", c)
-            if len(c.split()) >= 3 and not c.endswith(":"):
+            if c and not c.endswith(":"):
                 out.append(c)
     return out
 
@@ -82,15 +82,23 @@ class JudgedNLI:
             log.warning("Fact-check judge failed, using lexical checks: %s", e)
             return False
         verdicts = []
-        for item in (data or {}).get("claims", []) if isinstance(data, dict) else []:
-            try:
-                n = int(item.get("claim"))
-            except (TypeError, ValueError):
-                continue
-            if not 1 <= n <= len(claims):
-                continue
-            verdict = str(item.get("verdict", "")).lower()
-            nums = {int(p) for p in item.get("passages", []) or [] if str(p).isdigit() and 1 <= int(p) <= len(contexts)}
+        items = data.get("claims") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return False
+        seen = set()
+        for item in items:
+            if not isinstance(item, dict):
+                return False
+            n = item.get("claim")
+            verdict = item.get("verdict")
+            nums = item.get("passages")
+            if (type(n) is not int or not 1 <= n <= len(claims) or n in seen
+                    or verdict not in ("supported", "unsupported", "contradicted")
+                    or not isinstance(nums, list)
+                    or any(type(p) is not int or not 1 <= p <= len(contexts) for p in nums)
+                    or bool(nums) != (verdict == "supported")):
+                return False
+            seen.add(n)
             supporting = {contexts[p - 1].chunk.text for p in nums}
             verdicts.append((_norm(claims[n - 1]), verdict, supporting))
         self._local.verdicts = verdicts
@@ -103,16 +111,16 @@ class JudgedNLI:
         h = _norm(hypothesis)
         if not h or not self._verdicts:
             return None
-        hs = set(h.split())
-        best, best_j = None, 0.0
-        for claim, verdict, supporting in self._verdicts:
-            if claim == h or claim in h or h in claim:
-                return claim, verdict, supporting
-            cs = set(claim.split())
-            j = len(hs & cs) / max(1, len(hs | cs))
-            if j > best_j:
-                best, best_j = (claim, verdict, supporting), j
-        return best if best_j >= 0.8 else None
+        return next((v for v in self._verdicts if v[0] == h), None)
+
+    def verdict(self, hypothesis: str, passage: str) -> Optional[str]:
+        hit = self._find(hypothesis)
+        if hit is None:
+            return None
+        _, verdict, supporting = hit
+        if verdict == "supported" and passage not in supporting:
+            return "unsupported"
+        return verdict
 
     def score(self, premise: str, hypothesis: str) -> tuple[float, float]:
         hit = self._find(hypothesis)

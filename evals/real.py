@@ -31,9 +31,10 @@ def run(args, meter):
     from .grade import grade, totals
     from .metrics import dataset
     from .runner import Session
-    session = Session(models())
+    providers = models()
+    session = Session(providers) if not args.regrade else None
     cases, extra = dataset()
-    print("Indexed", len(session.chunks), "chunks. UTC daily usage", round(meter.spent, 2), flush=True)
+    print("Indexed", len(session.chunks) if session else 0, "chunks. UTC daily usage", round(meter.spent, 2), flush=True)
     folder = ROOT / "results" / args.label
     folder.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(PANEL + list(cases))) if args.full else PANEL
@@ -46,15 +47,20 @@ def run(args, meter):
         kind, q, targets = cases[key]
         scope = targets[0]["paper"] if len(targets) == 1 else key.split("-")[1] if not targets else None
         start = len(meter.events)
-        answer, _, obs = session.ask(q, scope)
-        if answer["status"] == "error":
-            raise Pause("Ask returned an error")
-        chunks = {c["chunk_id"]: session.chunks[c["chunk_id"]] for c in answer["contexts"]}
-        evidence = {k: {field: v[field] for field in ("paper", "page", "text")} for k, v in chunks.items()}
-        events = meter.events[start:]
-        row = dict(answer=answer, evidence=evidence, events=events, obs=obs)
-        result = grade(answer, evidence, targets, session.service.rt.llm)
-        rows[key] = dict(result, events=events, grade_calls=len(meter.events)-start-len(events))
+        if args.regrade:
+            row = json.loads((folder / f"{key}.json").read_text())
+            answer, evidence, events = row["answer"], row["evidence"], row["events"]
+        else:
+            answer, _, obs = session.ask(q, scope)
+            if answer["status"] == "error":
+                raise Pause("Ask returned an error")
+            chunks = {c["chunk_id"]: session.chunks[c["chunk_id"]] for c in answer["contexts"]}
+            evidence = {k: {field: v[field] for field in ("paper", "page", "text")} for k, v in chunks.items()}
+            events = meter.events[start:]
+            row = dict(answer=answer, evidence=evidence, events=events, obs=obs)
+        grading_start = len(meter.events)
+        result = grade(answer, evidence, targets, providers[0])
+        rows[key] = dict(result, events=events, grade_calls=len(meter.events)-grading_start)
         row["result"] = result
         (folder / f"{key}.json").write_text(json.dumps(row))
         print(key, answer["status"], len(events), "calls", round(meter.spent, 1), "neurons today", flush=True)
@@ -68,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("label", choices=["baseline", "candidate"])
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--regrade", action="store_true")
     parser.add_argument("--probe", choices=["routes","reports","search","turns"])
     args = parser.parse_args()
     sys.modules["dotenv"] = None

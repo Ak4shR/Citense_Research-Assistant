@@ -159,7 +159,7 @@ def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_thre
     best, best_rc = 0.0, None
     for rc in cited:
         sc = content_overlap(core, rc.chunk.text)
-        if sc > best:
+        if best_rc is None or sc > best:
             best, best_rc = sc, rc
     evidence = best_evidence(core, best_rc.chunk.text)[0] if best_rc else ""
     bad_nums = unsupported_numbers(claim, [rc.chunk.text for rc in cited]) if cited else []
@@ -174,10 +174,14 @@ def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_thre
             (lexical_ok and ent is not None and ent >= 0.2 and (con or 0.0) < 0.2)
     else:
         semantic_ok = lexical_ok
+    # An explicit verdict has precedence over lexical proxies, even for near-identical claims.
+    verdict = nli.verdict(claim, best_rc.chunk.text) if best_rc and hasattr(nli, "verdict") else None
+    if verdict is not None:
+        semantic_ok = verdict == "supported"
     reason = ""
     if bad_nums:
         reason = f"number(s) {', '.join(bad_nums)} not in the cited source"
-    elif con is not None and con >= 0.5:
+    elif verdict == "contradicted" or (con is not None and con >= 0.5):
         reason = "contradicts the cited source"
     elif not semantic_ok:
         reason = "weakly supported by the cited source"
@@ -232,9 +236,13 @@ def check_answer(
         for s, markers in zip(merged, markers_per):
             claim = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
             claim = re.sub(r"\s+([.,;:!?])", r"\1", claim)
-            if len(tokenize(claim)) < 3 or claim.endswith(":"):  # headings, intros, list labels
+            if not claim or claim.endswith(":") or (not strict and len(tokenize(claim)) < 3):  # headings, intros, list labels
                 kept.append(s)
                 continue
+            if strict and len(markers) > 1:
+                markers = [mk for mk in markers if not _verify_claim(
+                    claim, [contexts[mk - 1]], nli, semantic_nli, support_threshold, entailment_threshold
+                )["reason"]]
             cited = [contexts[mk - 1] for mk in markers]
             v = _verify_claim(claim, cited, nli, semantic_nli, support_threshold, entailment_threshold)
             has_bad_quote = any(q.lower()[:40] in s.lower() for q in bad_quotes)
@@ -269,6 +277,11 @@ def check_answer(
                                    contradiction=None if con is None else round(con, 3),
                                    numbers_ok=not bad_nums, reason=reason, removed=strict and not supported)
             sentences.append(item)
+            if strict and supported and extract_markers(s) != markers:
+                # Make inherited citations visible and remove irrelevant secondary references.
+                base = _MARKER_RE.sub("", s).strip()
+                suffix = base[-1:] if base.endswith((".", "!", "?")) else ""
+                s = base.removesuffix(suffix).rstrip() + " " + "".join(f"[{m}]" for m in markers) + suffix
             if supported or not strict:
                 kept.append(s)
         kept_units.append(kept)

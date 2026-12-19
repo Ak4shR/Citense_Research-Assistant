@@ -187,7 +187,7 @@ def _ctx(text, i=0):
 
 def test_claims_match_what_the_fact_checker_sees():
     text = "Overview:\n- Hybrid search helps [1].\n- It needs tuning [2].\n\nShort. Also, BM25 is strong [1]."
-    assert answer_claims(text) == ["Hybrid search helps.", "It needs tuning.", "Also, BM25 is strong."]
+    assert answer_claims(text) == ["Hybrid search helps.", "It needs tuning.", "Short.", "Also, BM25 is strong."]
 
 
 def test_judge_scores_by_verdict_and_falls_back_when_it_fails():
