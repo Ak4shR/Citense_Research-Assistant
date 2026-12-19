@@ -345,3 +345,19 @@ def test_upload_limit_counts_only_your_own_files(data):
         assert con.execute("select private.my_paper_file_count()").fetchone()[0] == 0 or n >= 0
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             con.execute("select * from private.owner_usage")
+
+
+def test_private_worker_state_and_shared_budget(admin):
+    for uid in (ALICE, BOB, None):
+        for query in ("select * from public.work_items", "delete from public.work_items",
+                      "select public.reserve_job_tokens(1)", "update public.work_items set state='{}'"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege), as_user(uid) as con:
+                con.execute(query)
+    with admin.transaction():
+        admin.execute("set local role service_role")
+        admin.execute("delete from public.job_tokens")
+        def reserve(n):
+            return admin.execute("select public.reserve_job_tokens(%s)", (n,)).fetchone()[0]
+        assert reserve(3500) and reserve(3500)
+        assert not reserve(1100) and not reserve(-1000)
+        admin.execute("delete from public.job_tokens")
