@@ -154,6 +154,7 @@ export type ComparisonCell = {
 };
 
 export type ComparisonResult = {
+  verified: boolean;
   paper: string;
   doc_id: string;
   method: string;
