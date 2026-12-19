@@ -756,12 +756,19 @@ class CloudCitense:
 
     def overview(self, project_id: str) -> dict:
         """Read only caller-visible activity. Project the few fields needed, never full answer contexts."""
-        self.require_project(project_id, writable=False)
+        project = self.require_project(project_id, writable=False)
         ids = self.project_paper_ids(project_id)
+        demo = None
+        if project["is_public"] and len(ids) == 5:
+            from .library import prepared
+            demo = prepared(self.require_papers(ids), "overview")
         reports = {}
         for start in range(0, len(ids), 40):
             rows = self.sb.select("reports", "paper_id,generator,sections:data->sections,refs:data->references",
                                   [("paper_id", "in", ids[start:start + 40])])
+            if demo:
+                rows = [dict(paper_id=r["doc_id"], generator=self.rt.generator, sections=r["sections"],
+                             refs=r["references"]) for r in demo["reports"]]
             for row in rows:
                 if not self.rt.same_kind(row.get("generator") or ""):
                     continue
@@ -795,7 +802,10 @@ class CloudCitense:
                 if len(rows) < 500:
                     break
                 filters = filters[:2] + [("id", "gt", rows[-1]["id"])]
-        return dict(reports=reports, questions=questions)
+        out = dict(reports=reports, questions=questions)
+        if demo:
+            out["notes"] = demo["notes"]
+        return out
 
     def cached_report(self, paper_id: str) -> Optional[PaperReport]:
         rows = self.sb.select("reports", "owner,generator,data", [("paper_id", "eq", paper_id)], limit=5)

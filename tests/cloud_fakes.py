@@ -47,8 +47,9 @@ class FakeDB:
         "reviews": {"project_id": None},
         "extractions": {},
         "usage_events": {},
+        "work_items": {},
     }
-    UNIQUE = {"papers": ("id",), "reports": ("paper_id", "owner"), "comparisons": ("cache_key", "owner"), "extractions": ("paper_id",),
+    UNIQUE = {"work_items": ("id",), "papers": ("id",), "reports": ("paper_id", "owner"), "comparisons": ("cache_key", "owner"), "extractions": ("paper_id",),
               "chunks": ("id",)}
 
     def __init__(self):

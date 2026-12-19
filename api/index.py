@@ -329,13 +329,34 @@ def overview(project_id: Id, svc: CloudCitense = Depends(session)) -> dict:
 @app.get("/v1/papers/{paper_id}/report")
 def get_report(paper_id: Id, svc: CloudCitense = Depends(session)) -> Optional[dict]:
     """The saved report, or null when none has been written yet."""
-    svc.require_paper(paper_id)
+    row = svc.require_paper(paper_id)
+    if row.get("is_public"):
+        from citense.cloud.library import prepared
+        if value := prepared({paper_id: row}, "report"):
+            return value
     rep = svc.cached_report(paper_id)
     return rep.model_dump(mode="json") if rep is not None else None
 
 
+def _step(svc, kind, ids, **options):
+    from starlette.background import BackgroundTask
+    from citense.cloud.work import poll
+
+    try:
+        value, task = poll(svc, kind, ids, **options)
+    except ServiceError as exc:
+        return _stream(iter([_sse("error", {"message": str(exc), "status": exc.status})]))
+    response = _stream(iter([_sse("result", value)]))
+    if task:
+        response.background = BackgroundTask(task)
+    return response
+
+
 @app.post("/v1/papers/{paper_id}/report")
-def make_report(paper_id: Id, body: ReportIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+def make_report(paper_id: Id, body: ReportIn, steps: bool = False, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+    if steps or svc.rt.ai_connected:
+        return _step(svc, "report", [paper_id], refresh=body.refresh)
+
     def work(emit):
         on_event, progress = _agent_hooks(emit)
         return svc.paper_report(paper_id, refresh=body.refresh, on_event=on_event,
@@ -345,7 +366,10 @@ def make_report(paper_id: Id, body: ReportIn, svc: CloudCitense = Depends(sessio
 
 
 @app.post("/v1/compare")
-def compare(body: CompareIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+def compare(body: CompareIn, steps: bool = False, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+    if steps or svc.rt.ai_connected:
+        return _step(svc, "compare", body.paper_ids, refresh=body.refresh)
+
     def work(emit):
         on_event, progress = _agent_hooks(emit)
         return svc.compare(body.paper_ids, refresh=body.refresh, on_event=on_event,
@@ -355,7 +379,11 @@ def compare(body: CompareIn, svc: CloudCitense = Depends(session)) -> StreamingR
 
 
 @app.post("/v1/review")
-def review(body: ReviewIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+def review(body: ReviewIn, steps: bool = False, svc: CloudCitense = Depends(session)) -> StreamingResponse:
+    if steps or svc.rt.ai_connected:
+        return _step(svc, "review", body.paper_ids, topic=body.topic, project=body.project_id,
+                     count=body.sections, notes=body.notes)
+
     def work(emit):
         on_event, progress = _agent_hooks(emit)
         return svc.literature_review(body.topic, project_id=body.project_id, paper_ids=body.paper_ids,

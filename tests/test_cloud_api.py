@@ -679,3 +679,63 @@ def test_prompt_injection_pdf_is_not_an_instruction(world):
     paper = svc.ingest_upload(world.project, path)
     cleaned, flagged = sanitize_passage(svc.db.get_full_text(paper["id"]))
     assert flagged and "system prompt" not in cleaned and "[99]" not in cleaned
+
+
+def test_checkpointed_comparison_resumes_without_charging_twice(world):
+    ids = [world.upload(pdf)["id"] for pdf in PDFS[:2]]
+    def advance():
+        return result(world.client.post("/v1/compare?steps=true", headers=world.h(), json={"paper_ids": ids}))
+    assert advance()["pending"]
+    first = advance()
+    assert first["pending"] and len(first["parts"]) == 6
+    done = advance()
+    assert len(done["cells"]) == 12
+    assert sum(e["kind"] == "job" for e in world.db.tables["usage_events"]) == 1
+    assert advance()["cells"] == done["cells"]
+
+
+@pytest.mark.parametrize("kind,count", [("report", 7), ("notes", 2), ("review", 4)])
+def test_section_checkpoints(world, kind, count):
+    paper = world.upload(PDFS[0])
+    url = f"/v1/papers/{paper['id']}/report" if kind == "report" else "/v1/review"
+    body = {} if kind == "report" else {"topic": "hybrid search", "project_id": world.project, "notes": kind == "notes"}
+    for i in range(count + 1):
+        out = result(world.client.post(url + "?steps=true", headers=world.h(), json=body))
+        if i < count:
+            assert len(out["parts"]) == i
+    assert len(out.get("review", out)["sections"]) == count
+
+
+def test_whole_public_library_loads_without_generation(world):
+    from citense.cloud.service import DEMO_ARXIV
+    admin = world.rt.admin
+    project = admin.insert("projects", {"name": "Demo", "is_public": True})[0]["id"]
+    ids = [admin.insert("papers", {"project_id": project, "is_public": True, "status": "ready",
+                                   "arxiv_id": ref})[0]["id"] for ref in DEMO_ARXIV]
+    world.rt.llm = FakeLLM(fail=True)
+    out = result(world.client.post("/v1/compare", headers=world.h(), json={"paper_ids": ids}))
+    assert set(out["doc_ids"]) == set(ids)
+    assert all(c["doc_id"] in ids for c in out["cells"])
+    overview = world.client.get(f"/v1/projects/{project}/overview", headers=world.h()).json()
+    assert set(overview["reports"]) == set(ids)
+    assert len(overview["notes"]["references"]) == 4
+    for pid in ids:
+        report = world.client.get(f"/v1/papers/{pid}/report", headers=world.h()).json()
+        assert report["doc_id"] == pid
+        assert all(r["chunk_id"].startswith(pid + ":") for r in report["references"])
+    assert not world.rt.llm.calls
+    assert not world.db.tables["work_items"]
+    assert not world.db.tables["usage_events"]
+
+
+def test_groq_reservation_denial_never_sleeps_or_calls_provider():
+    from unittest.mock import Mock
+    from citense.cloud.work import JobModel
+    from citense.llm.clients import RouterClient, Message
+    client = Mock()
+    client.name = "fallback"
+    admin = Mock()
+    admin.rpc.return_value = False
+    with pytest.raises(cloud_service.ServiceError, match="00:00 UTC"):
+        JobModel(RouterClient([("Groq", client)]), admin).generate([Message("user", "hello")])
+    client.generate.assert_not_called()
