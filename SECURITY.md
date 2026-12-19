@@ -69,3 +69,11 @@ account deletion and internal addresses for PDF downloads. Both run in CI.
 
 No system is unbreakable. Citense also depends on Supabase, Vercel and the model providers for the security of their
 platforms, and on the owner keeping the service key secret. Please report anything you find.
+
+## Threat model and operational boundaries
+
+Untrusted inputs include documents, generated text, uploaded object names, browser requests, saved JSON and provider responses. Protect other accounts, private passages, credentials, free-tier budgets and evidence integrity. The project API queries with the caller's database role. Public health checks omit provider configuration. Failed agent events and provider logs omit exception bodies. Explicitly enable the Groq fallback only after organization-wide Zero Data Retention is active. A flag alone cannot attest to the provider's setting.
+
+Cloud PDF processing rejects oversized files, encrypted documents that cannot be opened, documents over 120 pages and excessive extracted text. These bounds do not provide process isolation against every compressed PDF. Keep the parser patched. Do not accept a result row as verified without an exact quote on a known page. A successful lexical match cannot prove that the authors endorse an interpretation. Always inspect the linked evidence.
+
+A trusted maintainer should run Supabase Security Advisor and Performance Advisor against the target project before release. Review grants, RLS, public storage, function search paths, missing indexes and query warnings. Do not apply automated database changes without schema tests.
