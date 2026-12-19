@@ -228,3 +228,11 @@ def test_new_style_keys_go_in_the_apikey_header_only():
     assert s.requests[1][2]["headers"]["Authorization"] == "Bearer user.jwt.sig"
     Supabase("https://x.supabase.co", "eyJlegacy", session=s).select("papers")
     assert s.requests[2][2]["headers"]["Authorization"] == "Bearer eyJlegacy"
+
+
+def test_quota_timeout_never_replays_a_debit():
+    session = Session(Resp(503, {"message": "temporary"}), Resp(200, True))
+    client = Supabase("https://x.supabase.co", "anon", session=session)
+    with pytest.raises(SupabaseError):
+        client.rpc("consume_quota", {})
+    assert len(session.requests) == 1

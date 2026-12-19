@@ -15,3 +15,6 @@ dist/
 .env.eval
 
 /evals/.meter/
+
+.coverage
+.hypothesis/

@@ -62,6 +62,8 @@ def _expand_marker(group: str) -> list[int]:
     nums: list[int] = []
     for part in re.split(r"\s*[,;]\s*", group):
         rng = re.split(r"\s*[–\-—]\s*", part)
+        if any(len(x) > 9 for x in rng):
+            continue
         if len(rng) == 2 and rng[0].isdigit() and rng[1].isdigit():
             a, b = int(rng[0]), int(rng[1])
             if 0 < b - a <= 10:
