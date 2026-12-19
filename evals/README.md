@@ -1,5 +1,7 @@
 # Citense research evaluations
 
+See the [Phase 3 paired results and opt-in real-model instructions](PHASE3.md).
+
 From the repository root, use Python 3.12 with the existing API requirements and pytest installed. The recorded run used pypdf 7.4.1. Run the entire evaluation with one command.
 
 ```sh

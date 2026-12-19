@@ -72,4 +72,3 @@ def run_probes(session, folder, meter, stage):
     data = dict(rows=rows, scope_hits=scope_hits, events=meter.events[start:])
     (folder / f"{stage}.json").write_text(json.dumps(data, indent=2) + "\n")
     print(stage, len(rows), "examples", len(data["events"]), "logical requests", round(meter.spent, 2), "UTC usage")
-

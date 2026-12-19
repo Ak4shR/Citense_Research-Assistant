@@ -115,4 +115,3 @@ class Meter:
             response._content_consumed = True
             response.encoding = "utf-8"
             return response
-

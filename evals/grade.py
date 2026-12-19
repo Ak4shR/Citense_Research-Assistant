@@ -67,4 +67,3 @@ def totals(rows):
         numerator, denom = map(sum, zip(*(r[key] for r in rows.values())))
         metrics[key] = numerator/denom if denom else None
     return metrics
-
