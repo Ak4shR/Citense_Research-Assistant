@@ -79,25 +79,25 @@ The production web build used the local fake stack. Auth, storage, PDF ingestion
 20 passed in 0.27s
 > eslint src
 > next typegen && tsc --noEmit
-Test Files  9 passed (9)
-Tests  23 passed (23)
-✓   1 [desktop] › e2e/app.spec.ts:28:1 › landing page explains the product and its citation example works (601ms)
+Test Files  10 passed (10)
+Tests  24 passed (24)
+✓   1 [desktop] › e2e/app.spec.ts:28:1 › landing page explains the product and its citation example works (711ms)
 ✓   2 [desktop] › e2e/app.spec.ts:36:1 › a guest gets a first project and the shared demo library (926ms)
-✓   3 [desktop] › e2e/app.spec.ts:43:1 › asking the demo library streams a cited, checked answer (682ms)
-✓   4 [desktop] › e2e/app.spec.ts:73:1 › a paper report cites passages that light up in the PDF (2.0s)
-✓   5 [desktop] › e2e/app.spec.ts:89:1 › uploading a PDF to your own project makes it searchable (996ms)
+✓   3 [desktop] › e2e/app.spec.ts:43:1 › asking the demo library streams a cited, checked answer (943ms)
+✓   4 [desktop] › e2e/app.spec.ts:73:1 › a paper report cites passages that light up in the PDF (1.7s)
+✓   5 [desktop] › e2e/app.spec.ts:89:1 › uploading a PDF to your own project makes it searchable (982ms)
 ✓   6 [desktop] › e2e/app.spec.ts:103:1 › comparing demo papers shows the side-by-side table and similarity (2.0s)
-✓   7 [desktop] › e2e/app.spec.ts:120:1 › finding papers on Semantic Scholar and adding one @mobile (514ms)
-✓   8 [desktop] › e2e/app.spec.ts:133:1 › signed-out visitors are sent to sign in @mobile (294ms)
-✓   9 [desktop] › e2e/app.spec.ts:142:1 › email confirmation, settings and deletion on the local auth fake (869ms)
+✓   7 [desktop] › e2e/app.spec.ts:120:1 › finding papers on Semantic Scholar and adding one @mobile (796ms)
+✓   8 [desktop] › e2e/app.spec.ts:133:1 › signed-out visitors are sent to sign in @mobile (313ms)
+✓   9 [desktop] › e2e/app.spec.ts:142:1 › email confirmation, settings and deletion on the local auth fake (870ms)
 ✓  10 [desktop] › e2e/app.spec.ts:158:1 › project controls and opt-in notes @mobile (1.4s)
-✓  11 [desktop] › e2e/app.spec.ts:186:1 › a failed report can be retried after receiving progress (1.1s)
+✓  11 [desktop] › e2e/app.spec.ts:186:1 › a failed report can be retried after receiving progress (819ms)
 ✓  12 [desktop] › e2e/app.spec.ts:208:1 › main layouts and both palettes @mobile (4.4s)
-✓  13 [mobile] › e2e/app.spec.ts:120:1 › finding papers on Semantic Scholar and adding one @mobile (573ms)
-✓  14 [mobile] › e2e/app.spec.ts:133:1 › signed-out visitors are sent to sign in @mobile (351ms)
+✓  13 [mobile] › e2e/app.spec.ts:120:1 › finding papers on Semantic Scholar and adding one @mobile (865ms)
+✓  14 [mobile] › e2e/app.spec.ts:133:1 › signed-out visitors are sent to sign in @mobile (356ms)
 ✓  15 [mobile] › e2e/app.spec.ts:158:1 › project controls and opt-in notes @mobile (1.4s)
 ✓  16 [mobile] › e2e/app.spec.ts:208:1 › main layouts and both palettes @mobile (4.0s)
-16 passed (25.4s)
+16 passed (27.0s)
 No known vulnerabilities found
 npm audit {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0, "total": 0}
 ~~~

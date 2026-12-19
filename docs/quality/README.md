@@ -27,3 +27,17 @@ View the implemented demo at [360](../design/project-v2/implemented-360.png), [7
 | paper | [360](before/paper-360.png) · [768](before/paper-768.png) · [1280](before/paper-1280.png) | [360](light/paper-360.png) · [768](light/paper-768.png) · [1280](light/paper-1280.png) | [360](dark/paper-360.png) · [768](dark/paper-768.png) · [1280](dark/paper-1280.png) |
 | compare | [360](before/compare-360.png) · [768](before/compare-768.png) · [1280](before/compare-1280.png) | [360](light/compare-360.png) · [768](light/compare-768.png) · [1280](light/compare-1280.png) | [360](dark/compare-360.png) · [768](dark/compare-768.png) · [1280](dark/compare-1280.png) |
 | settings | [360](before/settings-360.png) · [768](before/settings-768.png) · [1280](before/settings-1280.png) | [360](light/settings-360.png) · [768](light/settings-768.png) · [1280](light/settings-1280.png) | [360](dark/settings-360.png) · [768](dark/settings-768.png) · [1280](dark/settings-1280.png) |
+
+## Implemented dashboard scenarios
+
+The demo graph and list use the bibliography text of the five real PDFs. Other project sizes exercise the real UI over local metadata fixtures. The large set uses 32 reference titles from the design records. The mixed-state fixture includes long, Arabic, Japanese and French titles, missing metadata, processing and failure. No private or live library is shown.
+
+| Scenario | Mobile | Tablet | Desktop |
+|---|---|---|---|
+| Five papers | [360](projects/demo-360.png) | [768](projects/demo-768.png) | [1280](projects/demo-1280.png) |
+| Citation map | [360](projects/graph-360.png) | [768](projects/graph-768.png) | [1280](projects/graph-1280.png) |
+| Accessible list | [360](projects/references-360.png) | [768](projects/references-768.png) | [1280](projects/references-1280.png) |
+| New project | [360](projects/empty-360.png) | [768](projects/empty-768.png) | [1280](projects/empty-1280.png) |
+| Single paper | [360](projects/single-360.png) | [768](projects/single-768.png) | [1280](projects/single-1280.png) |
+| 32 papers | [360](projects/large-360.png) | [768](projects/large-768.png) | [1280](projects/large-1280.png) |
+| Mixed states | [360](projects/edge-360.png) | [768](projects/edge-768.png) | [1280](projects/edge-1280.png) |
