@@ -65,3 +65,11 @@ def test_complete_refusal_does_not_require_a_judge_call():
     assert not llm.calls
     judge.judge("The method improves retrieval [1]. " + INSUFFICIENT, [passage("The method improves retrieval.")])
     assert llm.calls
+
+
+def test_report_prefers_home_section_over_off_topic_leaders():
+    from citense.agents.paper_intel import focus_passages
+    contexts = [passage("Results", 1), passage("Benchmarks", 2), passage("Contributions", 3)]
+    for rc, title in zip(contexts, ["Results", "Setup", "Introduction"]):
+        rc.chunk.section = title
+    assert focus_passages("Key contributions", contexts, 2)[0] == contexts[2]

@@ -241,11 +241,12 @@ def focus_passages(title: str, contexts: list[RetrievedChunk], k: int) -> list[R
 
     own = [rc for rc in contexts if kind(rc) < 3]
     pool = own if len(own) >= min(2, len(contexts)) else contexts
-    # The reranker's two best passages always stay (it may know better, e.g. limitations kept in an appendix);
-    # the rest of the room goes to the part of the paper that usually answers this section.
-    keep = pool[:2]
-    rest = sorted(pool[2:], key=kind)  # stable: keeps the reranker's order within each group
-    return (keep + rest)[:k]
+    # Prefer evidence in the matching section, preserving rerank order within ties.
+    # Retain an appendix leader: some papers move all limitations to the supplement.
+    # Keep direct matches for technical sections where results often span several headings.
+    if title not in {"Summary", "Research problem", "Key contributions"} or (pool and kind(pool[0]) == 2):
+        return (pool[:2] + sorted(pool[2:], key=kind))[:k]
+    return sorted(pool, key=kind)[:k]
 
 
 def _step(steps: list[AgentStep], agent: str, action: str, detail: str, t0: float) -> list[AgentStep]:
