@@ -30,6 +30,7 @@ const STAGE: Record<string, string> = {
  * sentences are removed and each citation opens its passage. Give it a `key` per scope to start afresh.
  */
 export function Chat({
+  initialQuestion="",
   projectId,
   paperIds,
   paperId,
@@ -38,6 +39,7 @@ export function Chat({
   placeholder = "Ask a question about these papers",
   showTitles = true,
 }: {
+  initialQuestion?: string;
   projectId?: string;
   paperIds?: string[];
   paperId?: string;
@@ -50,7 +52,7 @@ export function Chat({
   const [conversation, setConversation] = useState<string | null>(null);
   const [history, setHistory] = useState<Conversation[]>([]);
   const [showHistory, setShowHistory] = useState(false);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuestion);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<{ turn: string; marker: number } | null>(null);
   const abort = useRef<AbortController | null>(null);

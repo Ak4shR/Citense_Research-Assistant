@@ -188,6 +188,8 @@ export type Comparison = {
 };
 
 export type LiteratureReview = {
+  scope?: string[];
+  notes?: boolean;
   topic: string;
   sections: ReviewSection[];
   report_markdown: string;

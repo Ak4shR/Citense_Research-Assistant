@@ -151,3 +151,16 @@ label:has(select:focus-visible) { outline:3px solid var(--color-pen); outline-of
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation-iteration-count:1!important; scroll-behavior:auto!important }
 }
+
+.folio {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-radius: 18px;
+  border: 1px solid var(--color-rule);
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--color-pen-wash) 62%,transparent),transparent 70%), var(--color-sheet);
+  box-shadow: 0 14px 38px -22px rgb(16 32 74 / .22), inset 0 1px rgb(255 255 255 / .07);
+  overflow-wrap:anywhere;
+}
+@media(max-width:480px){
+ .project-tabs {justify-content:space-between;}
+ .project-tabs button {font-size:13px;padding-inline:1px;}
+}
