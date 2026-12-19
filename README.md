@@ -77,7 +77,7 @@ Citense API (FastAPI on Vercel) ── every DB call runs with the user's own to
   ├─ agents    LangGraph: ask · paper report · comparison · literature review
   ├─ checking  batched LLM judge + number/quote checks + citation repair → unsupported sentences removed
   ├─ discovery Semantic Scholar · arXiv
-  └─ models    Llama 4 Scout on Cloudflare Workers AI  →  Groq   (automatic fail-over; neither trains on your data)
+  └─ models    Llama 4 Scout on Cloudflare Workers AI  →  Groq   (optional backup with confirmed zero data retention)
 ```
 
 **The report agents**, as a LangGraph state machine. Sections are written in parallel; a section the fact-checker
@@ -127,7 +127,7 @@ tokens, floods of guest accounts) on every commit. Details are in [SECURITY.md](
 | API | FastAPI on Vercel (Python 3.12), server-sent events for live agent progress |
 | Agents | LangGraph `StateGraph`, LangChain LCEL |
 | Search | Supabase Postgres with pgvector + full-text search, Reciprocal Rank Fusion in SQL, cross-encoder reranking |
-| Models | Cloudflare Workers AI (Llama 4 Scout, bge-base-en-v1.5, bge-reranker-base); Groq as fail-over |
+| Models | Cloudflare Workers AI (Llama 4 Scout, bge-base-en-v1.5, bge-reranker-base); Groq with confirmed zero data retention as fail-over |
 | Data and auth | Supabase Auth, Storage and row-level security; Semantic Scholar and arXiv APIs |
 | Quality | pytest, Vitest, Playwright with axe accessibility checks, GitHub Actions |
 

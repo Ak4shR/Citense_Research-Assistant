@@ -168,11 +168,12 @@ class CloudRuntime:
         s = self.settings
         self.llm_problem = llm_config_problem(s)
         providers = llm_providers(s)
-        # People's own papers go to the model. Gemini's free tier may use what it is sent to improve Google's
-        # products, so the hosted app leaves it out unless the operator opts in (CITENSE_ALLOW_GEMINI=1).
-        # Cloudflare Workers AI and Groq don't train on what they are sent.
-        if os.environ.get("CITENSE_ALLOW_GEMINI", "").lower() not in ("1", "true", "yes"):
-            providers = [p for p in providers if p[0] != "Google Gemini"]
+        # The cloud service handles private content. Keep Groq off until an operator has
+        # confirmed zero data retention in the provider's organization settings.
+        zdr = os.environ.get("CITENSE_GROQ_ZDR") == "1"
+        providers = [p for p in providers if (p[0] == "Groq" and zdr) or
+                     (p[0] == "Cloudflare Workers AI" and
+                      re.fullmatch(r"https://api[.]cloudflare[.]com/client/v4/accounts/[a-zA-Z0-9_-]+/ai/v1/?", p[2]))]
         if self.llm_problem or not providers:
             return ExtractiveClient()
         return RouterClient([(label, OpenAICompatibleClient(model, url, key, s.request_timeout,
@@ -649,6 +650,11 @@ class CloudCitense:
             history = self._history(conversation_id)
         start = time.perf_counter()
         route = classify(question, self.rt.llm, bool(history))
+        if route == "general" and scope and not question.startswith("General explanation: "):
+            # A definition can refer to a phrase in an uploaded title.
+            concept = re.sub(r"^(?:what is |explain |define )", "", question.casefold()).strip(" ?.!")
+            if concept and any(concept in doc.title.casefold() for doc in self.store.documents_for(scope).values()):
+                route = "paper"
         route_ms = round((time.perf_counter() - start) * 1000, 2)
         log.info("Ask route=%s duration_ms=%s", route, route_ms)
         if not scope and route == "paper":

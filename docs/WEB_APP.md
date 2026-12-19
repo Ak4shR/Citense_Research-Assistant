@@ -21,7 +21,7 @@ allocation, and optionally Groq's free tier as fail-over.
    fuses the two rankings (RRF) inside Postgres. Query rewrites and HyDE run extra calls that are fused again,
    then Cloudflare's `bge-reranker-base` re-orders the candidates.
 4. The answer is written by the model in `CITENSE_LLM_MODEL` (Llama 4 Scout on Workers AI in the live deployment),
-   failing over to Groq if it errors, times out or returns nothing. One more call judges every
+   failing over to an eligible Groq organization if it errors, times out or returns nothing. One more call judges every
    claim against its cited passages, and the existing guardrails remove anything unsupported, check that every
    number appears in the source and repair citations.
 
@@ -59,7 +59,8 @@ Environment variables (Project → Settings → Environment Variables):
 | `CLOUDFLARE_ACCOUNT_ID` | yes | your Cloudflare account ID |
 | `CLOUDFLARE_API_TOKEN` | yes | a token with **Workers AI** permission (embeddings, reranking, Llama) |
 | `SUPABASE_SERVICE_KEY` | recommended | the service-role key, for the shared demo library |
-| `GROQ_API_KEY`, `GEMINI_API_KEY` | optional | free fail-over when Workers AI's daily allocation runs out |
+| `GROQ_API_KEY` | optional | Groq Free backup for the hosted API |
+| `CITENSE_GROQ_ZDR` | optional | Operator confirmation of organization-wide Zero Data Retention. Enable only after verifying the [Groq data controls](https://console.groq.com/docs/your-data). This flag alone cannot configure Groq. |
 | `SEMANTIC_SCHOLAR_API_KEY` | optional | a dedicated discovery rate limit (works without one) |
 | `CITENSE_ALLOWED_ORIGINS` | recommended | the web app's address, e.g. `https://citense-web.vercel.app` |
 | `CITENSE_ALLOWED_ORIGIN_REGEX` | optional | e.g. `https://citense-web-.*\.vercel\.app` for preview deployments |
@@ -93,14 +94,11 @@ Every service runs on a free plan that stops instead of charging when it runs ou
 |---|---|---|
 | Vercel Hobby | free, personal non-commercial use | usage pauses until the next 30 days; never billed |
 | Supabase Free | 500 MB database, 1 GB files, 2 projects | pauses after 7 idle days, so `.github/workflows/keepalive.yml` queries it every two days |
-| Cloudflare Workers AI (Workers Free plan) | 10,000 Neurons a day, reset at 00:00 UTC | requests fail; the app fails over to Groq and to keyword search |
-| Gemini API (off by default) | Only used if you set `CITENSE_ALLOW_GEMINI=1`. Its free tier lets Google use inputs to improve its products, and its terms allow only the paid tier for users in the UK, EU and Switzerland, so leave it off for a public app | |
+| Cloudflare Workers AI (Workers Free plan) | 10,000 Neurons a day, reset at 00:00 UTC | requests fail; the app can fall back to an eligible Groq organization and keyword search |
 | Groq Free | per-model daily limits, no card | 429 errors |
 | Semantic Scholar | shared public limit | "busy, try again" |
 
-To stay at zero: don't upgrade Cloudflare to Workers Paid, don't link a billing account to the Gemini key's project
-(and create the key with a personal Google account; some Workspace accounts are excluded from the free tier), and
-keep Vercel on Hobby. The live API uses `@cf/meta/llama-4-scout-17b-16e-instruct` (`CITENSE_LLM_MODEL`): it costs far fewer
+To stay at zero: don't upgrade Cloudflare to Workers Paid, keep Groq on Free and Vercel on Hobby. The cloud API excludes Gemini and unverified endpoints, including when the legacy Gemini flag is present. The live API uses `@cf/meta/llama-4-scout-17b-16e-instruct` (`CITENSE_LLM_MODEL`): it costs far fewer
 Neurons per answer than Llama 3.3 70B and, unlike reasoning models such as Gemma 4, it always returns its answer
 in the normal content field.
 

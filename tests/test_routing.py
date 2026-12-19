@@ -39,3 +39,30 @@ def test_bad_router_output_defaults_to_papers():
         llm = FakeLLM([reply])
         assert classify("Can you shed light on that finding?", llm, False) == "paper"
         assert len(llm.calls) == 1
+
+
+def test_cloud_requires_confirmation_of_zero_retention(monkeypatch):
+    from citense.cloud.service import CloudRuntime
+    from citense.config import Settings
+    runtime = CloudRuntime.__new__(CloudRuntime)
+    runtime.settings = Settings(groq_api_key="fixture", gemini_api_key="fixture")
+    monkeypatch.setenv("CITENSE_ALLOW_GEMINI", "1")
+    monkeypatch.delenv("CITENSE_GROQ_ZDR", raising=False)
+    assert runtime._build_llm().is_extractive
+    monkeypatch.setenv("CITENSE_GROQ_ZDR", "1")
+    llm = runtime._build_llm()
+    assert not llm.is_extractive
+    assert len(llm.providers) == 1 and llm.providers[0][0] == "Groq"
+
+
+def test_general_opt_in_keeps_history_separate(service):
+    svc, project = service
+    generator = FakeLLM(["An explanation [1]."])
+    svc.rt.llm = generator
+    events = list(svc.ask_stream("What is gravity?", project_id=project))
+    assert not generator.calls and events[-1]["data"]["route"] == "general"
+    cid = events[0]["data"]["conversation_id"]
+    result = list(svc.ask_stream("General explanation: What is gravity?", project_id=project,
+                                 conversation_id=cid))[-1]["data"]
+    assert result["answer"].startswith("General knowledge") and "[1]" not in result["answer"]
+    assert not result["citations"] and not svc._history(cid)

@@ -70,11 +70,10 @@ export default function PrivacyPage() {
             </li>
             <li>
               <span className="font-medium text-ink">Cloudflare Workers AI</span> reads the passages needed to answer
-              a question or write a report. Cloudflare doesn&apos;t keep this content or use it to train models.
+              a question or write a report. Cloudflare does not use this content for training. Standard inference uses zero data retention, subject to legal obligations.
             </li>
             <li>
-              <span className="font-medium text-ink">Groq</span> is used as a backup model when Cloudflare is busy.
-              Groq doesn&apos;t train on what it is sent.
+              <span className="font-medium text-ink">Groq</span> can serve as a backup only after the operator confirms zero data retention.
             </li>
             <li>
               <span className="font-medium text-ink">Semantic Scholar and arXiv</span> receive search terms and paper
