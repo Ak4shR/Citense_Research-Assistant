@@ -1,0 +1,14 @@
+{
+  "ask": {
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

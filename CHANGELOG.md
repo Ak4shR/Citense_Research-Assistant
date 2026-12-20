@@ -23,6 +23,10 @@ Submit explicit project questions once.
 - v2.1 · Pause and resume research jobs at saved checkpoints.
 - Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
 
+## v2.2 · verification-summary
+
+Separate verified sentences from discarded draft text.
+
 ## v2.1 · direct-demo
 
 Open the public demo directly from the landing page.
