@@ -24,6 +24,7 @@
 
 - Keep the release on hold. A successful build does not exercise protected previews, hosted inference or production configuration. Vercel authentication redirects and the connector's unavailable deployment blocked application-level smoke checks. Keep protection intact.
 - Require the 13 GitHub Actions contexts on main via the Citense release checks ruleset. It applies only to main. Merge the stack into its preceding branches before the final main review so the final PR includes the workflow definitions. No branch was merged by the assistant.
+- v2.1 · CI completed all assertions and then lost window during a scheduled React callback in citation-map.test.tsx. Vitest globals are disabled, leaving Testing Library without automatic cleanup. Register cleanup explicitly and await the map render. Enabling globals would affect every test module.
 - Maintain separate Linux visual baselines after CI showed platform rendering differences. Preserve the 2.5% tolerance, include direct keyboard access to the PDF scroller and rerun browser checks on both platforms.
 - Keep the 55-question hosted run manual. Use only the existing 17-case panel for the historical diagnosis. Four misses lacked visible gold passages and two had visible evidence but failed generation or grading.
 
