@@ -38,6 +38,10 @@ Open the public demo directly from the landing page.
 
 Match comparison labels to the saved matrix order.
 
+## v2.2 · reading-room
+
+Bring projects and evidence into one reading workspace.
+
 ## Phase 5 — Regression coverage
 
 - v2.1 · Unmount component fixtures before jsdom teardown.

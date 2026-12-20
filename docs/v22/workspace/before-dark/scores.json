@@ -1,0 +1,77 @@
+{
+  "library": {
+    "lcp": 924,
+    "cls": 0,
+    "tbt": 0,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "project": {
+    "lcp": 1139,
+    "cls": 0.004689006376517172,
+    "tbt": 3,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "paper": {
+    "lcp": 1374,
+    "cls": 0,
+    "tbt": 0,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "compare": {
+    "lcp": 1383,
+    "cls": 0,
+    "tbt": 0,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "settings": {
+    "lcp": 624,
+    "cls": 0.02084400996736367,
+    "tbt": 0,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

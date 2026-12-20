@@ -63,6 +63,10 @@ The dashboard only passed a draft to Chat. Carry a one-shot submission from the 
 - v2.1 · Chose “Compare research papers. See the evidence.” over “Read five papers together”, “From question to source” and “Trace a result back to the page”. It names the task and the differentiator. The five ACL studies share a benchmark and explicit reuse terms. Different decoding setups make a single leaderboard misleading. Show their reported rows and chart only matched internal baselines. The shared static preview and full edition avoid a database seed and model calls. See docs/adr/news-edition.md.
 - Run `python -m scripts.build_demo` after bumping RESULTS_VERSION with all five pinned PDFs available. Editorial captions have literal passage anchors. The bundle omits scores that require live embeddings. It covers all 26 subsets and the full library's notes. Custom review topics still run separately.
 
+## v2.2 · reading-room
+
+A collapsible rail reuses the project list for one-click switching. Keep the mobile switcher and opaque header to protect space and contrast. Select all ready papers in projects with two to six eligible papers before confirming Compare. Limit the answer column for reading and group comparison keys with their matrix. Reset navigation from library cards to avoid hiding the mobile title behind the header.
+
 ## v2.1 · citation-punctuation
 
 The renderer put punctuation after the full touch target, creating a visible gap. Move punctuation into the word group before the buttons. Shrinking the targets would impair touch access. Stored answers and exports remain unchanged.
