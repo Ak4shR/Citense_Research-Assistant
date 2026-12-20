@@ -14,6 +14,10 @@
 - Project-scoped digest IDs deduplicate new PDF uploads through the existing primary key. Avoid replaying ambiguous non-idempotent writes. Failed imports can be claimed again. Legacy rows have random IDs, and storage cleanup for abandoned uploads remains separate.
 - The 120-page cloud limit now rejects long PDFs before extraction to avoid silently losing evidence. Parser isolation and fully automatic recovery of interrupted cloud imports remain release risks.
 
+## v2.1 · comparison-labels
+
+Cached comparisons can return the same papers in a different order. Use the result order for the legend and links, keeping the matrix and similarity axes intact. Reset state on selection changes to avoid displaying a stale result. Reordering each matrix and export independently could detach values from their sources.
+
 ## Phase 5
 
 - Keep CI on pull requests, main and manual dispatch. Cancel superseded runs to avoid duplicate work. The 85% gate measures aggregate lines across both Python packages. Publish every module, including those below 85%.
