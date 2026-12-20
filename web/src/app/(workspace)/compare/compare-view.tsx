@@ -27,6 +27,10 @@ function shortName(title: string, n = 4) {
 
 export function CompareView() {
   const raw = useSearchParams().get("ids") ?? "";
+  return <Selection key={raw} raw={raw} />;
+}
+
+function Selection({ raw }: { raw: string }) {
   const ids = useMemo(() => [...new Set(raw.split(",").filter(Boolean))].slice(0, 6), [raw]);
   const papers = useAsync(ids ? `cmp:${ids.join(",")}` : null, () => getPapers(ids!));
   const job = useAgentJob<Comparison>();
@@ -86,7 +90,7 @@ export function CompareView() {
         )}
       </div>
       <ol className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-2">
-        {ids.map((id, i) => (
+        {(comp?.doc_ids ?? ids).map((id, i) => (
           <li key={id}>
             <span className="mr-1 font-semibold text-ink">{String.fromCharCode(65 + i)}</span>
             {byId.get(id) ? (

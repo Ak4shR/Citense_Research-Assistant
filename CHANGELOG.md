@@ -17,6 +17,10 @@
 - Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.
 - Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
 
+## v2.1 · comparison-labels
+
+Match comparison labels to the saved matrix order.
+
 ## Phase 5 — Regression coverage
 
 - v2.1 · Unmount component fixtures before jsdom teardown.
