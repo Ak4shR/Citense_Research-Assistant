@@ -34,6 +34,10 @@ Open the public demo directly from the landing page.
 - v2.1 · Document v2.1 release evidence and remaining checks.
 - Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
 
+## v2.2 · news-landing
+
+Lead with one source-linked comparison.
+
 ## v2.1 · comparison-labels
 
 Match comparison labels to the saved matrix order.
