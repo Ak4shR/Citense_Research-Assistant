@@ -35,6 +35,7 @@ from ..schemas import Document, GroundedAnswer, PaperComparison, PaperExtraction
 from .cite import format_references
 from .discovery import DiscoveryError, ScholarPaper, SemanticScholar, download_open_pdf, paper_ref
 from .routing import classify, overlaps_sources, reply
+from .limitations import direct_answer
 from .judge import JudgedNLI, JudgedPipeline
 from .models import CloudflareModels, ModelError
 from .retriever import SupabaseRetriever
@@ -724,13 +725,14 @@ class CloudCitense:
             if len(scope) == 1:  # the person chose this paper: the answer can only come from it, so never refuse early
                 overrides.setdefault("min_rerank_score", 0.0)
             yield {"event": "status", "data": {"stage": "searching", "papers": len(scope)}}
-            final: Optional[GroundedAnswer] = None
-            for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history,
-                                                 progress_only=True, **overrides):
-                if isinstance(item, AskStage):
-                    yield {"event": "status", "data": {"stage": item.value}}
-                elif isinstance(item, GroundedAnswer):
-                    final = item
+            final = direct_answer(self, question, scope) if not history else None
+            if final is None:
+                for item in self.pipeline.ask_stream(question, doc_ids=scope, history=history,
+                                                     progress_only=True, **overrides):
+                    if isinstance(item, AskStage):
+                        yield {"event": "status", "data": {"stage": item.value}}
+                    elif isinstance(item, GroundedAnswer):
+                        final = item
             if final is None or final.status == "error":
                 raise ServiceError("We couldn't finish the answer. Please try again.", 503)
             yield {"event": "status", "data": {"stage": "checked"}}

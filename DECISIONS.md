@@ -36,6 +36,10 @@ Cached comparisons can return the same papers in a different order. Use the resu
 - v2.1 · Exercise the real browser against local fakes through creation, two uploads, comparison, a Markdown review download and deletion. Checking the file contents catches empty exports that a button assertion misses. Cover both existing and fresh reports because the public fixture persists across viewport runs.
 - Run browser tests against a local fake auth exchange and disposable users. Check the real web request and streamed response together. Use platform-specific Chromium snapshots with 2.5% pixel tolerance and size-specific baselines. Check serious and critical axe results with WCAG through 2.2 tags. Automated checks cover selected flows only.
 
+## v2.2 · own-limitations
+
+A chunk beginning on page 10 contained the authors’ own caveat on page 11. For unambiguous broad questions about one title stem, check first-person caveats on the actual visible pages and pass them through strict verification including the configured judge. Keep ordinary retrieval for ambiguous requests and instruct the writer to separate baseline limitations. No title-specific rule or re-index.
+
 ## v2.1 · direct-demo
 
 Both demo calls to action inherited the general guest destination. Resolve the public seed by name after authentication, avoiding environment-specific UUIDs and private namesakes. Keep the general workspace action intact. Offer a projects link on lookup failure.
