@@ -797,3 +797,37 @@ def test_worker_lease_and_retry_budget(world, monkeypatch):
         start()
     assert blocked.value.status == 429
     assert len(world.db.tables["work_items"][0]["state"]["parts"]) == 6
+
+
+def test_request_timings_are_redacted_and_linked_to_the_stream(world, caplog):
+    world.upload(PDFS[0])
+    caplog.set_level("INFO", logger="citense.api")
+    caplog.clear()
+    question = "How does hybrid retrieval perform?"
+    response = world.client.post("/v1/ask?query=private-value", headers={
+        **world.h(), "X-Request-ID": "untrusted-id",
+    }, json={"question": question, "project_id": world.project})
+    other = world.client.get("/unknown/private-value")
+    assert response.headers["x-request-id"] != other.headers["x-request-id"]
+    assert len(response.headers["x-request-id"]) == 32
+    messages = [r.getMessage() for r in caplog.records if r.name == "citense.api"]
+    for secret in ("private-value", "untrusted-id", world.token, world.project, question):
+        assert secret not in "".join(messages)
+    ask, unknown = map(json.loads, messages)
+    assert ask["request"] == response.headers["x-request-id"]
+    assert ask["route"] == "/v1/ask" and ask["status"] == 200
+    assert ask["response_ms"] >= 0 and ask["stages_ms"]["route"] >= 0
+    assert unknown["route"] == "unmatched" and unknown["status"] == 404
+
+
+def test_request_record_distinguishes_stream_errors_and_masks_ids(world, caplog):
+    caplog.set_level("INFO", logger="citense.api")
+    caplog.clear()
+    response = world.client.post("/v1/ask", headers=world.h(),
+                                 json={"question": "What is studied?", "project_id": world.project})
+    assert error(response)
+    world.client.get(f"/v1/projects/{world.project}/overview", headers=world.h())
+    ask, overview = [json.loads(r.getMessage()) for r in caplog.records if r.name == "citense.api"]
+    assert ask["stream_error"] and ask["status"] == 200
+    assert overview["route"] == "/v1/projects/{project_id}/overview"
+    assert "stream_error" not in overview and world.project not in json.dumps(overview)
