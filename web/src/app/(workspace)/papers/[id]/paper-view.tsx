@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { getPages, getPaper, getProject, pdfUrl } from "@/lib/data";
 import { useAsync } from "@/lib/hooks";
 import { PartialEvidence } from "@/components/partial-evidence";
+import { JobControls } from "@/components/job-controls";
 import { useAgentJob } from "@/lib/job";
 import { useMediaQuery } from "@/lib/media";
 import { useProjects } from "@/lib/projects";
@@ -202,8 +203,9 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
   if (job.running || job.parts.length) {
     return (
       <div className="space-y-4">
+        <JobControls job={job} />
         <AgentFlow kind="report" state={job.flow} message={job.message} />
-        <p className="text-sm text-ink-3">Sections are saved as they finish. Run this report again to resume.</p>
+        <p className="text-sm text-ink-3">Sections are saved as they finish.</p>
         <PartialEvidence parts={job.parts} open={onOpen} />
         <ErrorNote error={job.error} onRetry={() => write()} />
       </div>
