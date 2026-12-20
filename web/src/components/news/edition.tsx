@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { papers, controls, setting } from "./edition.json";
 import "./edition.css";
@@ -35,15 +35,16 @@ const questions = [
 ];
 
 export function Edition({ full = false }: { full?: boolean }) {
+  const proof = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<(typeof tabs)[number]>("Compare");
-  const [source, setSource] = useState<Source | null>(reading(last));
+  const [source, setSource] = useState<Source | null>(reading(papers[0]));
   const [chart, setChart] = useState(false);
   const [ids, setIds] = useState(papers.map((p) => p.id));
   const [question, setQuestion] = useState(0);
   const selected = papers.filter((p) => ids.includes(p.id));
   const show = (s: Source | null) => {
     setSource(s);
-    if (window.matchMedia("(max-width: 780px)").matches) document.getElementById("paper-proof")?.focus();
+    if (window.matchMedia("(max-width: 780px)").matches) proof.current?.focus();
   };
   const cite = (s: Source, label: string) => (
     <button type="button" aria-pressed={source?.text === s.text} onClick={() => show(s)} className="proof-link">
@@ -52,7 +53,7 @@ export function Edition({ full = false }: { full?: boolean }) {
   );
   const paper = source?.paper ?? last;
   return (
-    <section className="edition" id="edition" aria-label="News summarization demo">
+    <section className="edition" aria-label="News summarization demo">
       <div className="ed-menu" role="group" aria-label="Demo view">
         {tabs.map((t) => (
           <button
@@ -251,7 +252,7 @@ export function Edition({ full = false }: { full?: boolean }) {
             </>
           )}
         </div>
-        <aside id="paper-proof" tabIndex={-1} aria-live="polite" aria-label="Original evidence" className="ed-sheet">
+        <aside ref={proof} tabIndex={-1} aria-live="polite" aria-label="Original evidence" className="ed-sheet">
           {source ? (
             <div key={source.text}>
               <p>
