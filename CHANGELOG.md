@@ -12,6 +12,7 @@
 
 ## Phase 6 — Release review
 
+- v2.1 · Record [redacted API and streaming timings](docs/request-timing.md).
 - Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.
 - Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
 
@@ -42,7 +43,3 @@
 ## Phase 1 — Audit
 
 - Reviewed the deployed application and repository at `a3a1737` and ran existing tests against local fakes and PostgreSQL. No application code changed.
-
-## v2.1 · request-timing
-
-Record redacted API and streaming timings.
