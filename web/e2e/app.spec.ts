@@ -262,3 +262,11 @@ test("a checked section appears before a paused worker resumes", async ({ page }
   await expect(page.getByText(/sections verified/)).toBeVisible();
   expect(polls).toBe(2);
 });
+
+test("the hero opens the public project directly @mobile", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore five papers" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  await expect(page.getByRole("heading", { name: /Retrieval-augmented generation/ })).toBeVisible();
+  await expect(page.getByText("Demo, read-only")).toBeVisible();
+});

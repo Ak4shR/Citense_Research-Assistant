@@ -20,6 +20,10 @@
 - Freeze the offline minimums in evals/regression.py with small tolerances for ranking variation. Zero paper diversions and all six blocker checks remain mandatory. These checks cannot establish hosted model quality.
 - Run browser tests against a local fake auth exchange and disposable users. Check the real web request and streamed response together. Use platform-specific Chromium snapshots with 2.5% pixel tolerance and size-specific baselines. Check serious and critical axe results with WCAG through 2.2 tags. Automated checks cover selected flows only.
 
+## v2.1 · direct-demo
+
+Both demo calls to action inherited the general guest destination. Resolve the public seed by name after authentication, avoiding environment-specific UUIDs and private namesakes. Keep the general workspace action intact. Offer a projects link on lookup failure.
+
 ## Phase 6
 
 - Keep the release on hold. A successful build does not exercise protected previews, hosted inference or production configuration. Vercel authentication redirects and the connector's unavailable deployment blocked application-level smoke checks. Keep protection intact.

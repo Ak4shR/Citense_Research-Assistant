@@ -10,6 +10,10 @@
 - Persist one paper or section per step. Reuse report sources, batch comparison checks and reserve fallback capacity before sending requests.
 - Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
 
+## v2.1 · direct-demo
+
+Open the public demo directly from the landing page.
+
 ## Phase 6 — Release review
 
 - Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.

@@ -48,7 +48,7 @@ export default function Home() {
           </h1>
           <p>Ask across your research papers. Follow each claim to the sentence that supports it.</p>
           <div className="key-action">
-            <TryButton>
+            <TryButton demo>
               Explore five papers <ArrowUpRight size={18} />
             </TryButton>
           </div>
@@ -105,7 +105,7 @@ export default function Home() {
         </div>
         <div className="closing key-action">
           <h2>Start with a paper.</h2>
-          <TryButton>
+          <TryButton demo>
             Open the demo library <ArrowUpRight size={18} />
           </TryButton>
         </div>
