@@ -41,6 +41,7 @@ Match comparison labels to the saved matrix order.
 
 - v2.1 · Unmount component fixtures before jsdom teardown.
 - Add generated citation cases, PDF ingestion and quota tests, an Ask stream contract check, account flows, keyboard checks, axe and responsive screenshots.
+- v2.1 · Exercise private projects and keyboard comparison journeys.
 - Gate CI on offline metrics, dependency audits and aggregate line coverage. Restrict HTTP load checks to loopback.
 
 ## v2.1 · caption-attribution

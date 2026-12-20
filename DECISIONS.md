@@ -33,6 +33,7 @@ Cached comparisons can return the same papers in a different order. Use the resu
 - Keep CI on pull requests, main and manual dispatch. Cancel superseded runs to avoid duplicate work. The 85% gate measures aggregate lines across both Python packages. Publish every module, including those below 85%.
 - v2.1 · A clean but premature EOF left checking active. A malformed answer could crash rendering. Accept only structurally complete answers, keep partial tokens private, preserve a completed result on trailing transport failure and offer an explicit retry only on the latest turn. Automatic retries could spend quota twice.
 - Freeze the offline minimums in evals/regression.py with small tolerances for ranking variation. Zero paper diversions and all six blocker checks remain mandatory. These checks cannot establish hosted model quality.
+- v2.1 · Exercise the real browser against local fakes through creation, two uploads, comparison, a Markdown review download and deletion. Checking the file contents catches empty exports that a button assertion misses. Cover both existing and fresh reports because the public fixture persists across viewport runs.
 - Run browser tests against a local fake auth exchange and disposable users. Check the real web request and streamed response together. Use platform-specific Chromium snapshots with 2.5% pixel tolerance and size-specific baselines. Check serious and critical axe results with WCAG through 2.2 tags. Automated checks cover selected flows only.
 
 ## v2.1 · direct-demo
