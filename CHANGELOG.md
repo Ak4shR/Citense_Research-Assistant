@@ -45,6 +45,10 @@ Match comparison labels to the saved matrix order.
 - v2.1 · Exercise private projects and keyboard comparison journeys.
 - Gate CI on offline metrics, dependency audits and aggregate line coverage. Restrict HTTP load checks to loopback.
 
+## v2.2 · release-22
+
+Record release measurements and outstanding production checks.
+
 ## v2.1 · caption-attribution
 
 Prevent captions from lending a model name to an unrelated claim.
