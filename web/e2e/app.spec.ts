@@ -273,3 +273,20 @@ test("a checked section appears before a paused worker resumes", async ({ page }
   await expect(page.getByText(/sections verified/)).toBeVisible();
   expect(polls).toBe(2);
 });
+
+test("opening a listed project fetches its activity only once", async ({ page }) => {
+  await startAsGuest(page);
+  const reads: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "GET") reads.push(new URL(r.url()).pathname.split("/").pop()!);
+  });
+  await page.route("**/rest/v1/papers?*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await route.continue();
+  });
+  await openDemo(page);
+  await expect(page.getByLabel("Ask across this project")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Generate research notes" })).toBeVisible();
+  expect(reads.filter((r) => r === "overview")).toHaveLength(1);
+  expect(reads).not.toContain("projects");
+});

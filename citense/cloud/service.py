@@ -757,18 +757,26 @@ class CloudCitense:
     def overview(self, project_id: str) -> dict:
         """Read only caller-visible activity. Project the few fields needed, never full answer contexts."""
         project = self.require_project(project_id, writable=False)
-        ids = self.project_paper_ids(project_id)
         demo = None
-        if project["is_public"] and len(ids) == 5:
+        if project["is_public"]:
             from .library import prepared
-            demo = prepared(self.require_papers(ids), "overview")
+            rows = self.sb.select("papers", "id,owner,is_public,arxiv_id",
+                                  [("project_id", "eq", project_id), ("status", "eq", "ready")],
+                                  order="created_at.desc", limit=500)
+            visible = {str(row["id"]): row for row in rows}
+            ids = list(visible)
+            if len(ids) == 5:
+                demo = prepared(visible, "overview")
+        else:
+            ids = self.project_paper_ids(project_id)
         reports = {}
         for start in range(0, len(ids), 40):
-            rows = self.sb.select("reports", "paper_id,generator,sections:data->sections,refs:data->references",
-                                  [("paper_id", "in", ids[start:start + 40])])
             if demo:
                 rows = [dict(paper_id=r["doc_id"], generator=self.rt.generator, sections=r["sections"],
                              refs=r["references"]) for r in demo["reports"]]
+            else:
+                rows = self.sb.select("reports", "paper_id,generator,sections:data->sections,refs:data->references",
+                                      [("paper_id", "in", ids[start:start + 40])])
             for row in rows:
                 if not self.rt.same_kind(row.get("generator") or ""):
                     continue

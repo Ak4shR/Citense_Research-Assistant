@@ -26,8 +26,8 @@ export function Overview({
 }) {
   const ready = papers.filter((p) => p.status === "ready");
   const key = project.id + ready.map((p) => p.id).join();
-  const stats = useAsync(key, () => apiGet<Activity>("/v1/projects/" + project.id + "/overview"));
-  const past = useAsync(key, () => listReviews(project.id));
+  const stats = useAsync(ready.length ? key : null, () => apiGet<Activity>("/v1/projects/" + project.id + "/overview"));
+  const past = useAsync(ready.length > 1 ? key : null, () => listReviews(project.id));
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState("All papers");
   const [dialog, setDialog] = useState("");

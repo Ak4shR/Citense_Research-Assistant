@@ -706,7 +706,7 @@ def test_section_checkpoints(world, kind, count):
     assert len(out.get("review", out)["sections"]) == count
 
 
-def test_whole_public_library_loads_without_generation(world):
+def test_whole_public_library_loads_without_generation(world, monkeypatch):
     from citense.cloud.service import DEMO_ARXIV
     admin = world.rt.admin
     project = admin.insert("projects", {"name": "Demo", "is_public": True})[0]["id"]
@@ -716,7 +716,18 @@ def test_whole_public_library_loads_without_generation(world):
     out = result(world.client.post("/v1/compare", headers=world.h(), json={"paper_ids": ids}))
     assert set(out["doc_ids"]) == set(ids)
     assert all(c["doc_id"] in ids for c in out["cells"])
+    from tests.cloud_fakes import FakeSupabase
+    reads = []
+    select = FakeSupabase.select
+
+    def record(self, table, *args, **kwargs):
+        reads.append(table)
+        return select(self, table, *args, **kwargs)
+
+    monkeypatch.setattr(FakeSupabase, "select", record)
     overview = world.client.get(f"/v1/projects/{project}/overview", headers=world.h()).json()
+    assert reads.count("papers") == 1
+    assert "reports" not in reads
     assert set(overview["reports"]) == set(ids)
     assert len(overview["notes"]["references"]) == 4
     for pid in ids:
