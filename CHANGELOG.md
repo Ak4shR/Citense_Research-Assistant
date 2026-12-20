@@ -13,6 +13,7 @@
 ## Phase 6 — Release review
 
 - Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.
+- v2.1 · Document v2.1 release evidence and remaining checks.
 - Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
 
 ## Phase 5 — Regression coverage
