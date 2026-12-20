@@ -17,6 +17,7 @@ _started = ContextVar('started', default=None)
 STAGES = frozenset(("route", "query_transform", "condense", "retrieve_dense", "retrieve_bm25",
                     "retrieve_fusion", "retrieve_rerank", "generate", "verify", "judge", "rewrite", "hyde",
                     "retrieve_metadata", "retrieve_embed", "retrieve_search", "generate_first", "save",
+                    "prepared", "author_lookup",
                     *(f"retrieve_search_{i}" for i in range(1, 6))))
 
 

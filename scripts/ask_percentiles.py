@@ -20,7 +20,7 @@ def summarize(lines):
         if r.get("stream_error") or r.get("incomplete"):
             continue
         stages = r.get("stages_ms")
-        if not isinstance(stages, dict) or "verify" not in stages:
+        if not isinstance(stages, dict) or not {"verify", "prepared"}.intersection(stages):
             continue
         for key in STAGES | {"checked_ms", "response_ms", "total_ms", "headers_ms"}:
             v = (stages if key in STAGES else r).get(key)

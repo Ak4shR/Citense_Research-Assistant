@@ -851,6 +851,9 @@ def test_request_record_distinguishes_stream_errors_and_masks_ids(world, caplog)
 def test_ask_summary_only_reports_known_numeric_successes():
     from scripts.ask_percentiles import summarize
     r = dict(route="/v1/ask", status=200, stages_ms={"verify": 2, "untrusted": 4, "route": True})
+    assert list(summarize([json.dumps(dict(r, stages_ms={"prepared": 2})),
+                           json.dumps(dict(r, stages_ms={"author_lookup": 4, "verify": 1}))])) == [
+        ("author_lookup", 1, 4, 4), ("prepared", 1, 2, 2), ("verify", 1, 1, 1)]
     assert list(summarize(["malformed", json.dumps(r), json.dumps(dict(r, stream_error=True)),
                            json.dumps(dict(r, stages_ms={"verify": 4, "save": 3}))])) == [
         ("save", 1, 3, 3), ("verify", 2, 3, 4)]

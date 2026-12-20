@@ -15,6 +15,7 @@ from tests.test_cloud_api import PDFS, World
 class Scripted:
     name = "script"
     is_extractive = False
+    parallel_queries = True
 
     def generate(self, messages, **kwargs):
         system = messages[0].content

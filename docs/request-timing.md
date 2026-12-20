@@ -10,10 +10,10 @@ For endpoint percentiles use a representative window of ordinary traffic, separa
 
 ## Ask latency
 
-Pipe one sanitized JSON object per line into `python -m scripts.ask_percentiles`. Keep only route template, status, first_request, numeric timings and stream outcome flags. Split first-request records from warm traffic before computing percentiles. The command includes completed paper responses with local verification, including refusals. Count errors separately. Missing measurements stay absent.
+Pipe one sanitized JSON object per line into `python -m scripts.ask_percentiles`. Keep only route template, status, first_request, numeric timings and stream outcome flags. Split first-request records from warm traffic before computing percentiles. The command includes completed paper responses with local verification, including refusals. For builds with shortcut paths, separate prepared (reviewed demo hit) and author_lookup (direct caveat match) records from ordinary answers. Prepared work is included in route time. Count errors separately. Missing measurements stay absent.
 
 - checked_ms measures time to the first checked token event queued for streaming. Browser buffering and rendering are separate. generate_first measures the first nonempty private model fragment inside generate.
 - query_transform includes rewrite and hyde. retrieve_search includes the numbered RPCs when available with the concurrent search change. Do not add those durations together. judge measures the hosted verdict stage including fallback handling. verify measures subsequent local checks. save measures the final writes. Earlier builds omitted the judge from verify and dropped cloud search and embedding timings.
 - first_request flags the first HTTP request in the process. It excludes platform queueing and module imports. Use host observations for actual cold start. Never infer that overhead from first_request alone.
 
-Reproduce the serial sensitivity check with `python -m scripts.ask_benchmark`. It uses local fixtures with 25 ms per generation call, 15 ms per search and two private fragments delayed by 15 and 25 ms. It neither queries nor models production traffic.
+Reproduce the serial sensitivity check with `python -m scripts.ask_benchmark`. It uses local fixtures with 25 ms per generation call, 15 ms per search and two private fragments delayed by 15 and 25 ms. The scripted provider opts into overlapping planning when that optimization is installed. It neither queries nor models production traffic.
