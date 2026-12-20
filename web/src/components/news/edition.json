@@ -1,0 +1,85 @@
+{
+  "papers": [
+    {
+      "id": "2020.acl-main.703",
+      "name": "BART",
+      "by": "Lewis et al.",
+      "title": "BART: Denoising Sequence-to-Sequence Pre-training for Natural Language Generation, Translation, and Comprehension",
+      "page": 7,
+      "table": 4,
+      "row": "BART 44.16 21.28 40.90",
+      "summary": "BART learns to restore text after it has been corrupted.",
+      "anchor": "corrupting text with an arbitrary noising function, and (2) learning a model to reconstruct the original text",
+      "cites": null,
+      "linkPage": null,
+      "linkText": null,
+      "sha256": "3562c723fe7bebb8b362533122b3ca5c065037c8e8d67460654cf3740652bb59"
+    },
+    {
+      "id": "2021.naacl-main.384",
+      "name": "GSum",
+      "by": "Dou et al.",
+      "title": "GSum: A General Framework for Guided Neural Abstractive Summarization",
+      "page": 6,
+      "table": 4,
+      "row": "BART + MatchSum 45.94 22.32 42.48",
+      "summary": "GSum lets external guidance steer the summary.",
+      "anchor": "guided summarization framework (GSum) that can effectively take different kinds of external guidance as input",
+      "cites": "BART",
+      "linkPage": 6,
+      "linkText": "First, we build our model on BART",
+      "sha256": "d9df637af2f9da3d0f282662832a698257ce38fe84538f6eb990ce013cb25251"
+    },
+    {
+      "id": "2021.acl-short.135",
+      "name": "SimCLS",
+      "by": "Liu & Liu",
+      "title": "SimCLS: A Simple Framework for Contrastive Learning of Abstractive Summarization",
+      "page": 3,
+      "table": 1,
+      "row": "SimCLS 46.67† 22.15† 43.54†",
+      "summary": "SimCLS uses contrastive learning to estimate summary quality without a reference.",
+      "anchor": "formulating text generation as a reference-free evaluation problem (i.e., quality estimation) assisted by contrastive learning",
+      "cites": "GSum",
+      "linkPage": 3,
+      "linkText": "GSum (Dou et al., 2021)",
+      "sha256": "93f589ee98fe4c63719fc2afb6d61fe02f5694a4d75544d86ecb400d34d5e3e8"
+    },
+    {
+      "id": "2022.acl-long.207",
+      "name": "BRIO",
+      "by": "Liu et al.",
+      "title": "BRIO: Bringing Order to Abstractive Summarization",
+      "page": 5,
+      "table": 2,
+      "row": "BRIO-Mul 47.78† 23.55† 44.57†",
+      "summary": "BRIO assigns more probability to higher-quality candidate summaries.",
+      "anchor": "different candidate summaries are assigned probability mass according to their quality",
+      "cites": "SimCLS",
+      "linkPage": 5,
+      "linkText": "SimCLS (Liu and Liu, 2021) introduces a two-stage framework",
+      "sha256": "e0adf7b6bea0bf3e714d6ef44c57cef9f27df769a75ab9b4fbdea9c13eb54d9c"
+    },
+    {
+      "id": "2023.acl-long.151",
+      "name": "PGA",
+      "by": "Adams et al.",
+      "title": "Generating EDU Extracts for Plan-Guided Summary Re-Ranking",
+      "page": 7,
+      "table": 2,
+      "row": "PGA (ours) 47.59‡ 23.81‡ 44.33‡",
+      "summary": "PGA generates alternatives by giving each summary a distinct content plan.",
+      "anchor": "We ground each candidate abstract on its own unique content plan",
+      "cites": "BRIO",
+      "linkPage": 7,
+      "linkText": "BRIO re-rankers (Liu et al., 2022b)",
+      "sha256": "2e69da6436106c9cd3c97510b3679e1c4c1de044809a09ac5078be442f4975ee"
+    }
+  ],
+  "controls": [
+    "Beam Search† 45.26 22.04 41.87",
+    "Diverse Beam† 46.98 22.90 43.85",
+    "Nucleus† 46.57 23.06 43.37"
+  ],
+  "setting": "Candidates from our PGA method are re-ranked by the same BRIO models"
+}
