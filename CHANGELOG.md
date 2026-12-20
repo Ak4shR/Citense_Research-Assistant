@@ -42,3 +42,7 @@
 ## Phase 1 — Audit
 
 - Reviewed the deployed application and repository at `a3a1737` and ran existing tests against local fakes and PostgreSQL. No application code changed.
+
+## v2.1 · news-evidence
+
+Feature a source-linked news comparison without sign-up.
