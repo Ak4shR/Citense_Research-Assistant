@@ -4,8 +4,7 @@ import { Appearance } from "@/components/appearance";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { safeNextPath } from "@/lib/safe";
-import { use, useEffect, useState } from "react";
-import { browser } from "react-dom";
+import { useEffect, useState } from "react";
 import { MailCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -16,9 +15,10 @@ function nextPath(): string {
 }
 
 export function LoginForm() {
-  use(browser("Signing in happens in the browser."));
+  // The form can render statically. Keep submission disabled until the browser resolves the session.
   const router = useRouter();
   const { ready, session } = useAuth();
+  const canSignIn = ready && !session;
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState<"email" | "guest" | null>(null);
@@ -30,6 +30,7 @@ export function LoginForm() {
 
   async function sendLink(e: React.FormEvent) {
     e.preventDefault();
+    if (!canSignIn || busy) return;
     setBusy("email");
     setError(null);
     const redirect = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}`;
@@ -40,6 +41,7 @@ export function LoginForm() {
   }
 
   async function guest() {
+    if (!canSignIn || busy) return;
     setBusy("guest");
     setError(null);
     const { error } = await supabase().auth.signInAnonymously();
@@ -79,6 +81,7 @@ export function LoginForm() {
                 <Field label="Email">
                   <input
                     type="email"
+                    disabled={!canSignIn}
                     required
                     autoComplete="email"
                     className={inputClass}
@@ -87,7 +90,7 @@ export function LoginForm() {
                     placeholder="you@university.ac.uk"
                   />
                 </Field>
-                <Button type="submit" className="w-full" busy={busy === "email"} disabled={!!busy}>
+                <Button type="submit" className="w-full" busy={busy === "email"} disabled={!canSignIn || !!busy}>
                   Email me a sign-in link
                 </Button>
               </form>
@@ -96,7 +99,7 @@ export function LoginForm() {
                 or
                 <span className="h-px flex-1 bg-rule" />
               </div>
-              <Button variant="secondary" className="w-full" onClick={guest} busy={busy === "guest"} disabled={!!busy}>
+              <Button variant="secondary" className="w-full" onClick={guest} busy={busy === "guest"} disabled={!canSignIn || !!busy}>
                 Continue as a guest
               </Button>
               <p className="mt-3 text-sm text-ink-3">

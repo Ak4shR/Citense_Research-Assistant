@@ -70,6 +70,10 @@ Avoid redundant project startup requests.
 - v2.1 · Keep checked passages visible in citation previews.
 - Added six mandatory verification checks and a pull request evaluation job. All six checks currently fail on the audited application.
 
+## v2.1 · public-bundle
+
+Render the sign-in form before hydration.
+
 ## Phase 1 — Audit
 
 - Reviewed the deployed application and repository at `a3a1737` and ran existing tests against local fakes and PostgreSQL. No application code changed.
