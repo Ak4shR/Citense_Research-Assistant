@@ -17,6 +17,17 @@ function evidenceFor(a: Answer, n: number): string | undefined {
   return a.sentences.find((s) => s.markers.includes(n) && !s.removed && s.evidence)?.evidence;
 }
 
+function completeAnswer(data: unknown): data is Answer {
+  const a = data as Partial<Answer> | null;
+  return !!a && typeof a.answer === "string" && !!a.answer.trim() && typeof a.status === "string"
+    && Array.isArray(a.warnings) && a.warnings.every(w => typeof w === "string")
+    && Array.isArray(a.citations) && a.citations.every(c => c && Number.isInteger(c.marker)
+      && typeof c.doc_id === "string" && typeof c.title === "string" && typeof c.snippet === "string"
+      && typeof c.section === "string" && Number.isInteger(c.page))
+    && Array.isArray(a.sentences) && a.sentences.every(s => s && typeof s.sentence === "string"
+      && Array.isArray(s.markers) && typeof s.evidence === "string" && typeof s.reason === "string");
+}
+
 const STAGE: Record<string, string> = {
   understanding: "Understanding your question…",
   searching: "Searching the papers…",
@@ -103,6 +114,7 @@ export function Chat({
     setTurns((t) => [...t, { id, question, text: "", answer: null, stage: "understanding" }]);
     setQ("");
     setBusy(true);
+    let received = false;
     const ctrl = new AbortController();
     abort.current = ctrl;
     const update = (fn: (t: Turn) => Turn) => setTurns((all) => all.map((t) => (t.id === id ? fn(t) : t)));
@@ -111,18 +123,25 @@ export function Chat({
         "/v1/ask",
         { question, project_id: paperIds?.length ? undefined : projectId, paper_ids: paperIds?.length ? paperIds : undefined, conversation_id: conversation },
         (e) => {
+          if (received) return;
           if (e.event === "meta") {
             const d = e.data as { conversation_id: string };
             if (!conversation) setConversation(d.conversation_id);
           } else if (e.event === "status") {
             const { stage, papers } = e.data as { stage: string; papers?: number };
             update((t) => ({ ...t, stage, papers }));
-          } else if (e.event === "answer") update((t) => ({ ...t, answer: e.data as Answer, text: (e.data as Answer).answer, stage: undefined }));
+          } else if (e.event === "answer" && completeAnswer(e.data)) {
+            const answer = e.data;
+            received = true;
+            update((t) => ({ ...t, answer, text: answer.answer, stage: undefined }));
+          }
         },
         ctrl.signal,
       );
+      if (!received) throw new ApiError("The answer was interrupted before verification finished.", 502);
       void loadHistory();
     } catch (err) {
+      if (received) return; // The checked result arrived before a transport error.
       const msg = err instanceof DOMException && err.name === "AbortError" ? "Stopped." : err instanceof ApiError ? err.message : "Something went wrong.";
       update((t) => ({ ...t, stage: undefined, error: msg }));
     } finally {
@@ -198,7 +217,7 @@ export function Chat({
                 }}
               />
             )}
-            {t.error && <ErrorNote error={t.error} />}
+            {t.error && <ErrorNote error={t.error} onRetry={!busy && t === turns.at(-1) ? () => void ask(t.question) : undefined} />}
             {t.answer && (
               <>
                 {t.answer.warnings
