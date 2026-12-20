@@ -3,6 +3,10 @@
 ## Phase 8 — Highlighter
 
 - Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
+## v2.1 · comparison-focus
+
+Focus comparisons on a single aspect across screen sizes.
+
 - Publish [before and after screenshots](docs/highlighter/README.md), local measurements and updated visual checks.
 
 ## Phase 7 — Research job performance
