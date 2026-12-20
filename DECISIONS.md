@@ -34,6 +34,10 @@
 - A rolling database reservation estimates Groq tokens for these jobs only. Interactive traffic and provider token accounting can still result in limits. No provider retry sleeps in the worker. Per-request timeouts and a generation deadline bound normal work, but do not guarantee the latency target.
 - Run `python -m scripts.build_demo` after bumping RESULTS_VERSION with all five pinned PDFs available. Editorial captions have literal passage anchors. The bundle omits scores that require live embeddings. It covers all 26 subsets and the full library's notes. Custom review topics still run separately.
 
+## v2.1 · citation-punctuation
+
+The renderer put punctuation after the full touch target, creating a visible gap. Move punctuation into the word group before the buttons. Shrinking the targets would impair touch access. Stored answers and exports remain unchanged.
+
 ## Highlighter and rollout
 
 - Use the existing self-hosted Source Serif 4 and Schibsted Grotesk. Reserve saturated yellow for evidence, the primary invitation and active controls. Use a darker marker under light text in dark mode. The animated connector tracks the citation button and the source line, with movement disabled on reduced motion.

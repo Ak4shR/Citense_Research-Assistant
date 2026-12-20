@@ -43,14 +43,21 @@ describe("CitedText markers", () => {
   it("keeps each marker group on one line with its word and punctuation", () => {
     const { container } = render(<CitedText text="Dense retrieval beats **BM25** by far [1] [2]. It is fast [3]." />);
     const groups = [...container.querySelectorAll("span.whitespace-nowrap")].map((g) => g.textContent);
-    expect(groups).toEqual(["far12.", "fast3."]);
-    expect(container.textContent).toBe("Dense retrieval beats BM25 by far12. It is fast3.");
+    expect(groups).toEqual(["far.12", "fast.3"]);
+    expect(container.textContent).toBe("Dense retrieval beats BM25 by far.12 It is fast.3");
     expect(container.querySelector("strong")?.textContent).toBe("BM25");
   });
 
   it("drops markers outside the known set and leaves plain text alone", () => {
-    const { container } = render(<CitedText text="No sources here, and an unknown one [9]." markers={[1]} />);
+    const { container } = render(<CitedText text="No sources here, and an unknown one [9] ." markers={[1]} />);
     expect(container.querySelectorAll("button.cite")).toHaveLength(0);
     expect(container.textContent).toBe("No sources here, and an unknown one.");
   });
+});
+
+it("places sentence punctuation before grouped source buttons without changing decimals", () => {
+  const { container } = render(
+    <CitedText text="Recall reached 84.3% [1] [2] . Next [2]！ End. [1]" markers={[1, 2]} />,
+  );
+  expect(container.textContent).toBe("Recall reached 84.3%.12 Next！2 End.1");
 });

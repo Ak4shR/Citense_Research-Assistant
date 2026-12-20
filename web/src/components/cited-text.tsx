@@ -36,7 +36,7 @@ function citeButtons(ns: number[], key: string, active: number | null, onCite?: 
 
 /**
  * Text with pressable citation markers. Each group of markers is kept on one line with the word before it and the
- * punctuation after it ("pairs¹ ²."), so a marker never wraps onto a line of its own.
+ * punctuation before the group ("pairs.¹ ²"), so a marker never wraps onto a line of its own.
  */
 function inline(text: string, active: number | null, onCite?: (n: number) => void, known?: Set<number>): ReactNode[] {
   // 1. split into text and marker groups; consecutive groups ("[1] [2]") merge into one
@@ -49,13 +49,14 @@ function inline(text: string, active: number | null, onCite?: (n: number) => voi
     const prev = parts[parts.length - 1];
     if (prev?.kind === "cite" && !between.trim()) prev.ns.push(...ns);
     else {
-      const after = text.slice(start + m[0].length, start + m[0].length + 1);
+      const after = text.slice(start + m[0].length).trimStart().charAt(0);
       // a dropped marker right before punctuation mustn't leave a stray space ("one ." -> "one.")
-      const keep = !ns.length && /[.,;:!?)]/.test(after) ? between.replace(/\s+$/, "") : between;
+      const keep = !ns.length && /[.,;:!?)。！？]/.test(after) ? between.replace(/\s+$/, "") : between;
       if (keep) parts.push({ kind: "text", text: keep });
       if (ns.length) parts.push({ kind: "cite", ns });
     }
     last = start + m[0].length;
+    if (!ns.length) last += text.slice(last).match(/^\s+(?=[.,;:!?)。！？])/)?.[0].length ?? 0;
   }
   if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
 
@@ -80,7 +81,7 @@ function inline(text: string, active: number | null, onCite?: (n: number) => voi
     let punct = "";
     const next = parts[i + 1];
     if (next?.kind === "text") {
-      const m = next.text.match(/^\s*([.,;:!?)\]]+)/);
+      const m = next.text.match(/^\s*([.,;:!?)\]。！？]+)/);
       if (m) {
         punct = m[1];
         next.text = next.text.slice(m[0].length);
@@ -89,8 +90,8 @@ function inline(text: string, active: number | null, onCite?: (n: number) => voi
     nodes.push(
       <span key={`g${key++}`} className="whitespace-nowrap">
         {word && bold(word, key++)}
-        {citeButtons(part.ns, `c${key++}`, active, onCite)}
         {punct}
+        {citeButtons(part.ns, `c${key++}`, active, onCite)}
       </span>,
     );
   }

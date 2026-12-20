@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1 · citation-punctuation
+
+Place sentence punctuation before citation buttons.
+
 ## Phase 8 — Highlighter
 
 - Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
