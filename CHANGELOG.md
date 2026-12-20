@@ -33,6 +33,10 @@
 - Restricted hosted inference to direct Workers AI and Groq with operator-confirmed zero data retention. Saved results rebuild on next use.
 - Five mandatory cases now pass. C3 remains release-blocking until verified streaming ships.
 
+## v2.1 · project-start
+
+Avoid redundant project startup requests.
+
 ## Phase 2 — Research evaluation baseline
 
 - Added a checksum-pinned public paper downloader, 55 core questions, 15 paraphrase families, 15 conversations and 52 labelled routing examples.
