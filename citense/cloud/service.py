@@ -672,13 +672,14 @@ class CloudCitense:
         question = " ".join((question or "").split())
         if len(question) > 1000:
             raise ServiceError("Please keep questions under 1000 characters.", 422)
+        project = None
         if paper_ids:
             self.require_papers(paper_ids)
             scope = list(dict.fromkeys(str(p) for p in paper_ids))
             if not project_id:
                 project_id = str(self.store.paper(scope[0])["project_id"])
         elif project_id:
-            self.require_project(project_id, writable=False)
+            project = self.require_project(project_id, writable=False)
             scope = self.project_paper_ids(project_id)
         else:
             raise ServiceError("Choose a project or papers to ask about.", 422)
@@ -690,7 +691,12 @@ class CloudCitense:
                 raise ServiceError("Unknown conversation.", 404)
             history = self._history(conversation_id)
         start = time.perf_counter()
-        route = classify(question, self.rt.llm, bool(history))
+        prepared = None
+        if project and project.get("is_public") and project.get("name") == DEMO_PROJECT and not conversation_id:
+            from .demo_answers import ANSWERS, prepared_answer
+            if question in ANSWERS and len(scope) == len(DEMO_ARXIV):
+                prepared = prepared_answer(question, self.require_papers(scope), self.sb)
+        route = "paper" if prepared else classify(question, self.rt.llm, bool(history))
         if route == "general" and scope and overlaps_sources(question, scope, self.store):
             route = "paper"
         route_ms = round((time.perf_counter() - start) * 1000, 2)
@@ -714,7 +720,11 @@ class CloudCitense:
         yield {"event": "meta", "data": {"conversation_id": conversation_id, "papers": len(scope), "route": route}}
         self.sb.insert("messages", {"conversation_id": conversation_id, "role": "user", "content": question},
                        returning=False)
-        if route != "paper":
+        if prepared:
+            final = prepared
+            yield {"event": "status", "data": {"stage": "checked"}}
+            yield {"event": "token", "data": final.answer}
+        elif route != "paper":
             docs = list(self.store.documents_for(scope).values()) if route == "library" and scope else []
             final = GroundedAnswer(question=question, answer=reply(route, question, docs, self.rt.llm), status="ok")
         else:
@@ -922,12 +932,13 @@ class CloudCitense:
     def literature_review(self, topic: str, project_id: Optional[str] = None, paper_ids: Optional[list[str]] = None,
                           max_sections: int = 4, notes: bool = False, on_event: EventSink = None,
                           progress: Optional[Callable[[str, float], None]] = None) -> dict:
+        project = None
         if paper_ids:
             self.require_papers(paper_ids)
             scope = list(dict.fromkeys(str(p) for p in paper_ids))
             project_id = project_id or str(self.store.paper(scope[0])["project_id"])
         elif project_id:
-            self.require_project(project_id, writable=False)
+            project = self.require_project(project_id, writable=False)
             scope = self.project_paper_ids(project_id)
         else:
             raise ServiceError("Choose a project or papers for the review.", 422)
