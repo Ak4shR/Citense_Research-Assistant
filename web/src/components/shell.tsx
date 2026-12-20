@@ -23,7 +23,7 @@ export function Workspace({ children }: { children: ReactNode }) {
 
   if (!ready || !session) return <FullPageSpinner />;
   return (
-    <ProjectsProvider>
+    <ProjectsProvider key={session.user.id}>
       <Frame>{children}</Frame>
     </ProjectsProvider>
   );

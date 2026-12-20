@@ -27,7 +27,9 @@ type Tab = "papers" | "ask" | "review" | "discover";
 
 export function ProjectView({ id }: { id: string }) {
   const { user } = useAuth();
-  const project = useAsync(`project:${id}`, () => getProject(id));
+  const { projects } = useProjects();
+  const listed = projects.find((item) => item.id === id);
+  const project = useAsync(listed ? null : `project:${id}`, () => getProject(id));
   const papers = useAsync(`papers:${id}`, () => listPapers(id));
   const [draft,setDraft]=useState("");
   const [tab, setTab] = useState<Tab>("papers");
@@ -38,7 +40,7 @@ export function ProjectView({ id }: { id: string }) {
   const [source, setSource] = useState<{ c: Citation; evidence?: string } | null>(null);
   const router = useRouter();
 
-  const p = project.data;
+  const p = listed ?? project.data;
   const own = Boolean(p && user && p.owner === user.id);
   const list = useMemo(() => papers.data ?? [], [papers.data]);
   const ready = list.filter((x) => x.status === "ready");
@@ -53,6 +55,7 @@ export function ProjectView({ id }: { id: string }) {
       </div>
     );
   }
+  if (project.error) return <ErrorNote error={project.error} onRetry={project.reload} />;
   if (!p) return <EmptyState title="This project doesn't exist or isn't shared with you." action={<Link href="/library" className="font-medium text-pen">Back to projects</Link>} />;
 
   const selectedIds = [...selected].filter((x) => ready.some((r) => r.id === x));
