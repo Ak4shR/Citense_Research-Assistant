@@ -18,6 +18,7 @@
 ## Phase 5 — Regression coverage
 
 - Add generated citation cases, PDF ingestion and quota tests, an Ask stream contract check, account flows, keyboard checks, axe and responsive screenshots.
+- v2.1 · Exercise private projects and keyboard comparison journeys.
 - Gate CI on offline metrics, dependency audits and aggregate line coverage. Restrict HTTP load checks to loopback.
 
 ## Phase 4 — Research workspace
