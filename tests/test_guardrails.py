@@ -45,6 +45,25 @@ def test_well_grounded_answer_is_ok():
     assert rep.citations[0].doc_id == "d0"
 
 
+def test_citation_preview_preserves_late_evidence_without_another_sources_text():
+    lead = "The opening paragraph describes the collection process in detail. " * 12
+    fact = "The pilot study included 427 volunteers from three hospitals."
+    source = ctx(lead + fact)
+    other = ctx("The survey took place in the winter of 1993.", 1)
+    report = check_answer(fact[:-1] + " [1]. The survey took place in the winter of 1993 [2].",
+                          [source, other], strict=True)
+    assert report.citations[1].snippet == other.chunk.text
+    assert fact in report.citations[0].snippet
+    assert len(report.citations[0].snippet) <= 400
+    assert "opening paragraph" not in report.citations[0].snippet
+
+
+def test_long_checked_sentence_is_not_clipped_before_its_result():
+    fact = "The station recorded data " + "during the full observation period " * 13 + "across 42 sites."
+    result = check_answer(fact[:-1] + " [1].", [ctx(fact)], strict=True)
+    assert "42 sites" in result.citations[0].snippet
+
+
 def test_unsupported_and_uncited_sentences_lower_faithfulness():
     rep = check_answer("HyRAG reaches 45.8 EM on Natural Questions [1]. Quantum gravity explains transformer "
                        "attention patterns perfectly [2].\n\nAlso, GPUs are expensive in many regions today.", CONTEXTS)
@@ -155,22 +174,3 @@ def test_uncited_distractor_does_not_supply_a_missing_qualifier():
         ctx("Italian bibliography.", 1),
     ]
     assert extractive_answer("What is Atlas's accuracy for Italian?", sources) == INSUFFICIENT
-
-
-def test_citation_preview_preserves_late_evidence_without_another_sources_text():
-    lead = "The opening paragraph describes the collection process in detail. " * 12
-    fact = "The pilot study included 427 volunteers from three hospitals."
-    source = ctx(lead + fact)
-    other = ctx("The survey took place in the winter of 1993.", 1)
-    report = check_answer(fact[:-1] + " [1]. The survey took place in the winter of 1993 [2].",
-                          [source, other], strict=True)
-    assert report.citations[1].snippet == other.chunk.text
-    assert fact in report.citations[0].snippet
-    assert len(report.citations[0].snippet) <= 400
-    assert "opening paragraph" not in report.citations[0].snippet
-
-
-def test_long_checked_sentence_is_not_clipped_before_its_result():
-    fact = "The station recorded data " + "during the full observation period " * 13 + "across 42 sites."
-    result = check_answer(fact[:-1] + " [1].", [ctx(fact)], strict=True)
-    assert "42 sites" in result.citations[0].snippet
