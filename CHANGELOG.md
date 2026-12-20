@@ -37,6 +37,7 @@
 
 - Added a checksum-pinned public paper downloader, 55 core questions, 15 paraphrase families, 15 conversations and 52 labelled routing examples.
 - Recorded the [offline baseline](evals/baseline/results.md) for the five demo papers, including report citation relevance and confidence intervals.
+- v2.1 · Keep checked passages visible in citation previews.
 - Added six mandatory verification checks and a pull request evaluation job. All six checks currently fail on the audited application.
 
 ## Phase 1 — Audit
