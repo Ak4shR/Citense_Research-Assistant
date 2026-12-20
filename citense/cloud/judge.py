@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 from contextlib import contextmanager
 from typing import Optional
 
@@ -166,7 +167,9 @@ class JudgedPipeline(RAGPipeline):
         if isinstance(self.nli, JudgedNLI) and getattr(self.nli._local, "contexts", None) is prepared.contexts:
             return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
         if isinstance(self.nli, JudgedNLI):
+            t = time.perf_counter()
             self.nli.judge(raw_answer, prepared.contexts)
+            prepared.timings["judge"] = (time.perf_counter() - t) * 1000
         try:
             return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
         finally:

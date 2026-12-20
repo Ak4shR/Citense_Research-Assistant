@@ -48,7 +48,9 @@ class SupabaseRetriever:
         ids = [str(d) for d in (doc_ids or []) if d and str(d) != "__none__"]
         if not ids:  # the cloud API always searches an explicit set of papers (a project or a selection)
             return RetrievalResult([], timings)
+        t = time.perf_counter()
         docs = self.documents(ids)
+        timings["metadata"] = (time.perf_counter() - t) * 1000
         if year_range:
             lo, hi = year_range
             ids = [d for d in ids if d in docs and (docs[d].year is None or lo <= docs[d].year <= hi)]
@@ -69,17 +71,23 @@ class SupabaseRetriever:
         t = time.perf_counter()
         ranked_lists: list[list[str]] = []
         rows: dict[str, dict] = {}
+        def measured_search(vec, text):
+            started = time.perf_counter()
+            result = self._search(vec, text, ids, n)
+            timings[f"search_{len(ranked_lists) + 1}"] = (time.perf_counter() - started) * 1000
+            return result
+
         for i, q in enumerate(queries):
             vec = vecs[i] if cfg.mode != "bm25" else None
             text = q if cfg.mode != "dense" else ""
-            res = self._search(vec, text, ids, n)
+            res = measured_search(vec, text)
             ranked_lists.append([r["id"] for r in res])
             for r in res:
                 rows.setdefault(r["id"], r)
         for j, _ in enumerate(hyde):  # hypothetical answer: semantic side only
             vec = vecs[len(queries) + j]
             if vec is not None:
-                res = self._search(vec, "", ids, n)
+                res = measured_search(vec, "")
                 ranked_lists.append([r["id"] for r in res])
                 for r in res:
                     rows.setdefault(r["id"], r)

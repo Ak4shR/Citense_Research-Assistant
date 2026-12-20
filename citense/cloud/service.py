@@ -739,6 +739,7 @@ class CloudCitense:
         slim = _slim_answer(final)
         slim["route"] = route
         slim["latency_ms"]["route"] = route_ms
+        saving = time.perf_counter()
         try:
             self.sb.insert("messages", {"conversation_id": conversation_id, "role": "assistant",
                                         "content": final.answer, "answer": slim}, returning=False)
@@ -746,6 +747,7 @@ class CloudCitense:
                            [("id", "eq", conversation_id)], returning=False)
         except SupabaseError as e:
             log.warning("Could not save the answer")
+        slim["latency_ms"]["save"] = round(1000 * (time.perf_counter() - saving), 2)
         yield {"event": "answer", "data": slim}
 
     # ==================================================================== agents

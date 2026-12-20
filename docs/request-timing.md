@@ -7,3 +7,13 @@ Group by route template and status. Count stream_error separately because SSE ma
 Successful Ask responses include stages_ms with available routing, rewrite, retrieval, generation and verification measurements. Missing stages are unknown, not zero. No prompt, answer, PDF, caller ID, token, IP, request path or query string is required. These guarantees apply to this timing record only. Platform access logs are configured separately.
 
 For endpoint percentiles use a representative window of ordinary traffic, separate cached and generated work where supported, and report sample counts. Do not send load against production to populate this series.
+
+## Ask latency
+
+Pipe one sanitized JSON object per line into `python -m scripts.ask_percentiles`. Keep only route template, status, first_request, numeric timings and stream outcome flags. Split first-request records from warm traffic before computing percentiles. The command includes completed paper responses with local verification, including refusals. Count errors separately. Missing measurements stay absent.
+
+- checked_ms measures time to the first checked token event queued for streaming. Browser buffering and rendering are separate. generate_first measures the first nonempty private model fragment inside generate.
+- query_transform includes rewrite and hyde. retrieve_search includes the numbered RPCs. Do not add those durations together. judge measures the hosted verdict stage including fallback handling. verify measures subsequent local checks. save measures the final writes. Earlier builds omitted the judge from verify and dropped cloud search and embedding timings.
+- first_request flags the first HTTP request in the process. It excludes platform queueing and module imports. Use host observations for actual cold start. Never infer that overhead from first_request alone.
+
+Reproduce the serial sensitivity check with `python -m scripts.ask_benchmark`. It uses local fixtures with 25 ms per generation call, 15 ms per search and two private fragments delayed by 15 and 25 ms. It neither queries nor models production traffic.

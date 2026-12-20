@@ -112,7 +112,7 @@ class RAGPipeline:
         timings: dict[str, float] = {}
         t = time.perf_counter()
         search_q = self.condense(q, history)
-        if search_q != q:
+        if history:
             timings["condense"] = (time.perf_counter() - t) * 1000
         use_rw = retrieval_overrides.pop("use_query_rewriting", None)
         use_hyde = retrieval_overrides.pop("use_hyde", None)
@@ -135,6 +135,7 @@ class RAGPipeline:
             t = time.perf_counter()
             with self.tracer.span("query_transform", "llm", inputs={"query": search_q}) as sp:
                 tq = transform_query(self.llm, search_q, use_rw, use_hyde, self.settings.n_query_rewrites)
+                timings.update(tq.timings)
                 rewrites, hyde = tq.rewrites, [tq.hyde_passage] if tq.hyde_passage else []
                 warnings += tq.warnings
                 sp.outputs = {"rewrites": rewrites, "hyde": bool(hyde)}
@@ -248,6 +249,8 @@ class RAGPipeline:
                         if piece is None:
                             continue
                         piece = piece if isinstance(piece, str) else str(piece)
+                        if piece and "generate_first" not in prepared.timings:
+                            prepared.timings["generate_first"] = (time.perf_counter() - t) * 1000
                         pieces.append(piece)
                         if not progress_only:
                             yield piece
