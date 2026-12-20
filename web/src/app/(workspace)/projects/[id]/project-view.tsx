@@ -61,7 +61,7 @@ export function ProjectView({ id }: { id: string }) {
 
   const selectedIds = [...selected].filter((x) => ready.some((r) => r.id === x));
   return (
-    <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-8 lg:px-10">
+    <div data-view={tab} className="project-space mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-8 lg:px-10">
       <header className="flex flex-wrap items-start justify-between gap-4 project-mast">
         <div className="min-w-0 lg:max-w-[66%]">
           <div className="flex flex-wrap items-center gap-2">
@@ -73,8 +73,13 @@ export function ProjectView({ id }: { id: string }) {
               </button>
             )}
           </div>
-          {p.description && <p className="mt-1 max-w-[70ch] text-ink-2">{p.description}</p>}
+          {tab !== "ask" && p.description && <p className="mt-1 max-w-[70ch] text-ink-2">{p.description}</p>}
         </div>
+        {tab === "papers" && !selectedIds.length && ready.length >= 2 && ready.length <= 6 && (
+          <Button variant="ghost" onClick={() => setSelected(new Set(ready.map(x => x.id)))}>
+            <Columns3 size={16} /> Select all to compare
+          </Button>
+        )}
         {own && (
           <Button onClick={() => setAdding(true)}>
             <Plus className="size-4" /> Add papers
@@ -115,7 +120,7 @@ export function ProjectView({ id }: { id: string }) {
         )}
         {tab === "ask" &&
           (ready.length ? (
-            <div className="h-[calc(100vh-13rem)] min-h-[420px]">
+            <div className="ask-desk flex flex-col h-[calc(100dvh-16rem)] min-h-[420px]">
               {selectedIds.length > 0 && (
                 <p className="mb-2 text-sm text-ink-3">
                   Asking about {selectedIds.length} selected {selectedIds.length === 1 ? "paper" : "papers"}.{" "}

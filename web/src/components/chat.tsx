@@ -165,7 +165,7 @@ export function Chat({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="question-thread flex h-full min-h-0 flex-col">
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="relative">
           <Button variant="ghost" size="sm" onClick={() => setShowHistory((s) => !s)} disabled={!history.length} aria-expanded={showHistory}>
@@ -197,7 +197,7 @@ export function Chat({
               don&apos;t support are removed.
             </p>
             {suggestions.length > 0 && (
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="starter-set mt-5 flex flex-wrap gap-2">
                 {suggestions.map((s) => (
                   <button key={s} onClick={() => ask(s)} className="rounded-full border border-rule-2 bg-sheet px-3 py-1.5 text-left text-sm text-ink-2 hover:border-pen hover:text-pen">
                     {s}

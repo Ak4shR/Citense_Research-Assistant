@@ -1,0 +1,125 @@
+.reading-room {
+  --rail: 14.5rem;
+  --lift: 0 12px 26px -18px light-dark(#09246152, #000b);
+  --folio-edge: 1px solid var(--color-rule);
+  --inset: clamp(1rem, 2vw, 1.6rem);
+}
+.reading-rail { display: none }
+.reading-room .workbar { backdrop-filter: none }
+@media (min-width: 1100px) {
+  .reading-room[data-compact=true] { --rail: 4.5rem }
+  .reading-room { padding-inline-start: var(--rail) }
+  .reading-rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    z-index: 31;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+    background: light-dark(#0b2146, #081832);
+    color: #e6efff;
+    font-size: .9rem;
+    border-right: 1px solid #ffffff19;
+  }
+  .reading-rail .wordmark { color: white; padding-left: .5rem }
+  .reading-rail :focus-visible { outline-color: var(--marker); outline-offset: -2px }
+  .reading-rail a:not(.wordmark), .reading-rail button {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .625rem;
+    min-height: 2.5rem;
+    border-radius: var(--radius-control);
+  }
+  .reading-rail svg { flex: none }
+  .reading-rail :is(a,button):hover { background: #ffffff15 }
+  .reading-rail a[aria-current] { color: white; background: #1b417b; box-shadow: inset 3px 0 var(--marker) }
+  .rail-list { overflow-y: auto; border-top: 1px solid #ffffff29 }
+  .rail-list p { margin: 1.25rem .625rem .5rem; color: #aabfe2; font-size: .825rem; font-weight: 600 }
+  .workbar .wordmark, .workbar .wordmark + span { display: none }
+  .reading-room .workbar {
+    background: color-mix(in srgb, var(--color-sheet) 91%, transparent);
+    backdrop-filter: blur(12px);
+  }
+}
+.project-shelf { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)) }
+.library-index .project-shelf a {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  padding: var(--inset);
+  background: var(--color-sheet);
+  box-shadow: var(--lift);
+  border: var(--folio-edge);
+  border-radius: var(--radius-panel);
+}
+.project-shelf a > span:first-child {
+  padding: .75rem;
+  background: var(--color-pen-wash);
+  color: var(--color-pen);
+  border-radius: var(--radius-panel);
+}
+.project-shelf a[data-public=true] > span:first-child { color: var(--marker); background: #102f60 }
+.project-shelf a > span:last-child { grid-column: 1/-1; display: flex; justify-content: space-between; padding-top: 1rem; border-top: var(--folio-edge) }
+.library-index .project-shelf a:hover { border-color: var(--color-pen) }
+.project-space .project-mast { padding: 0; gap: .75rem }
+.project-mast h1 { overflow-wrap: anywhere }
+.project-space .project-tabs {
+  border: var(--folio-edge);
+  padding: .25rem;
+  background: var(--color-sheet);
+  border-radius: var(--radius-panel);
+  gap: .125rem;
+  box-shadow: var(--lift);
+}
+.project-tabs button[role=tab] { flex: auto; border: none; border-radius: var(--radius-control); min-height: 2.625rem; margin: 0 }
+.project-tabs button[aria-selected=true] { background: var(--color-pen-wash); color: var(--color-pen); box-shadow: inset 0 -2px var(--color-pen) }
+.project-space .project-ask { padding: var(--inset); background: light-dark(#103572, #18345d); border-radius: 1rem }
+.project-ask button[type=button] { text-align: left; overflow-wrap: anywhere; min-height: 2rem }
+.project-space aside.folio { border-top: 3px solid var(--color-pen); border-radius: var(--radius-panel) }
+.project-space[data-view=ask] { padding-top: 1rem }
+.project-space[data-view=ask] h1 { font-size: 1.55rem }
+.project-space[data-view=ask] .project-tabs { margin-top: 1rem }
+.question-thread { max-width: 48rem; width: 100%; margin-inline: auto }
+.question-thread article, .account-desk > section, .report-grid .folio {
+  background: var(--color-sheet);
+  border: var(--folio-edge);
+  padding: var(--inset);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--lift);
+}
+.question-thread article h3 { font: 540 1.6rem/1.18 var(--font-read), serif; letter-spacing: -.025em; overflow-wrap: anywhere }
+.question-thread .starter-set { display: grid }
+.starter-set button { padding: .85rem 1rem; border-radius: var(--radius-panel) }
+.starter-set button::after { content: "↗"; float: right; color: var(--color-pen) }
+.question-thread textarea { box-shadow: var(--lift); border-radius: 1rem }
+.question-thread textarea:focus { outline: 2px solid var(--color-pen); outline-offset: -2px }
+.reading-room .comparison-desk > ol {
+  padding: 1rem;
+  background: var(--color-pen-wash);
+  border-radius: var(--radius-panel);
+  row-gap: .625rem;
+}
+.comparison-desk > ol li > span:first-child {
+  background: var(--color-sheet);
+  color: var(--color-pen);
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: .45rem;
+}
+.comparison-desk thead th { background: var(--color-pen-wash); color: var(--color-ink) }
+.comparison-desk tbody th { color: var(--color-pen) }
+.reading-room .report-grid { background: transparent; gap: 1rem }
+.reading-room .account-desk h1 { font-size: 2.35rem }
+@media (prefers-reduced-motion: no-preference) {
+  .reading-rail a, .starter-set button, .project-tabs button, .project-shelf a { transition: background-color .15s, border-color .15s, transform .15s }
+  .library-index .project-shelf a:hover { transform: translateY(-2px) }
+}
+@media (max-width: 480px) {
+  .project-space .project-tabs button { font-size: .8rem; padding-inline: 0 }
+  .reading-room .comparison-desk, .reading-room .library-index { padding-inline: 1rem }
+  .question-thread > div:first-child { flex-wrap: wrap }
+}
