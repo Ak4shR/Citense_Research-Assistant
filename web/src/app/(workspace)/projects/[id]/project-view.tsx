@@ -29,7 +29,7 @@ export function ProjectView({ id }: { id: string }) {
   const { user } = useAuth();
   const project = useAsync(`project:${id}`, () => getProject(id));
   const papers = useAsync(`papers:${id}`, () => listPapers(id));
-  const [draft,setDraft]=useState("");
+  const [draft, setDraft] = useState<{ question: string; submit: boolean } | null>(null);
   const [tab, setTab] = useState<Tab>("papers");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -81,7 +81,7 @@ export function ProjectView({ id }: { id: string }) {
       <Tabs
         className="mt-6 project-tabs"
         value={tab}
-        onChange={v=>{setDraft("");setTab(v)}}
+        onChange={v=>{setDraft(null);setTab(v)}}
         items={[
           { value: "papers", label: "Overview" },
           { value: "ask", label: "Ask" },
@@ -92,7 +92,11 @@ export function ProjectView({ id }: { id: string }) {
 
       <div className={cx("flex-1 py-6", tab === "ask" && "flex min-h-0 flex-col")}>
         {tab === "papers" && (
-          <Overview key={id+ready.map(x=>x.id).join()} project={p} papers={list} open={c=>setSource({c})} ask={q=>{setDraft(q);setSelected(new Set());setTab("ask")}}>
+          <Overview key={id+ready.map(x=>x.id).join()} project={p} papers={list} open={c=>setSource({c})} ask={(question, submit = false) => {
+            setDraft({ question, submit });
+            setSelected(new Set());
+            setTab("ask");
+          }}>
           {items=><PapersTab
             papers={items}
             loading={papers.loading && !papers.data}
@@ -116,7 +120,9 @@ export function ProjectView({ id }: { id: string }) {
                   </button>
                 </p>
               )}
-              <Chat initialQuestion={draft}
+              <Chat
+                initialQuestion={draft?.question}
+                onSubmitted={draft?.submit ? () => setDraft(null) : undefined}
                 key={selectedIds.join(",")}
                 projectId={id}
                 paperIds={selectedIds}

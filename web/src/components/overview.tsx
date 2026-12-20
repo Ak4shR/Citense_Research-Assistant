@@ -20,7 +20,7 @@ export function Overview({
 }: {
   project: Project;
   papers: Paper[];
-  ask: (q: string) => void;
+  ask: (q: string, submit?: boolean) => void;
   open: (c: Citation) => void;
   children: (p: Paper[]) => ReactNode;
 }) {
@@ -124,7 +124,7 @@ export function Overview({
             className="folio project-ask space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              ask(draft);
+              if (draft.trim()) ask(draft.trim(), true);
             }}
           >
             <label className="font-semibold" htmlFor="across">

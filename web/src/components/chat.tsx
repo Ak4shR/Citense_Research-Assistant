@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrowUp, History, Plus, Square } from "lucide-react";
 import { ApiError, apiStream } from "@/lib/api";
 import { listConversations, listMessages } from "@/lib/data";
@@ -30,7 +30,8 @@ const STAGE: Record<string, string> = {
  * sentences are removed and each citation opens its passage. Give it a `key` per scope to start afresh.
  */
 export function Chat({
-  initialQuestion="",
+  initialQuestion = "",
+  onSubmitted,
   projectId,
   paperIds,
   paperId,
@@ -40,6 +41,7 @@ export function Chat({
   showTitles = true,
 }: {
   initialQuestion?: string;
+  onSubmitted?: () => void;
   projectId?: string;
   paperIds?: string[];
   paperId?: string;
@@ -95,6 +97,18 @@ export function Chat({
     setTurns(out);
     setConversation(id);
   }
+
+  // Only explicit form submissions carry a callback. A history item is an editable draft.
+  const sendInitial = useEffectEvent(() => {
+    if (!onSubmitted || !initialQuestion.trim()) return;
+    onSubmitted();
+    void ask(initialQuestion);
+  });
+  useEffect(() => {
+    if (!onSubmitted) return;
+    const timer = window.setTimeout(sendInitial, 0);
+    return () => window.clearTimeout(timer);
+  }, [onSubmitted]);
 
   async function ask(question: string) {
     question = question.trim();

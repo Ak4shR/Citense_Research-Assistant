@@ -27,6 +27,10 @@
 - Maintain separate Linux visual baselines after CI showed platform rendering differences. Preserve the 2.5% tolerance, include direct keyboard access to the PDF scroller and rerun browser checks on both platforms.
 - Keep the 55-question hosted run manual. Use only the existing 17-case panel for the historical diagnosis. Four misses lacked visible gold passages and two had visible evidence but failed generation or grading.
 
+## v2.1 · dashboard-ask
+
+The dashboard only passed a draft to Chat. Carry a one-shot submission from the explicit form through the existing stream, consuming it on mount and cancelling pending work on cleanup. Sending every initial question would spend quota when reopening history. Keep history and suggestions editable.
+
 ## Bounded research jobs
 - A poll claims one paper or one report/review section. A FastAPI background task finishes that unit after the response. The browser drives subsequent polls, so closing it pauses scheduling after the current unit. Repeat the same action to resume. A 120-second lease recovers an interrupted worker. Checkpoints are pruned on new work after one day and removed on paper or account deletion.
 - Hosted work requires the new SQL migration and existing service role. Only checkpoint and budget operations use elevated access. Paper access is rechecked with the caller's token. Deploy the migration to an isolated preview database before testing, then obtain operator approval before production rollout.
