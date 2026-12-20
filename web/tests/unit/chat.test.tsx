@@ -1,3 +1,5 @@
+import { StrictMode } from "react";
+import { cleanup, waitFor } from "@testing-library/react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { Chat } from "@/components/chat";
@@ -19,4 +21,21 @@ it("announces paper count and never paints an intermediate draft", async () => {
   fireEvent.keyDown(input, { key: "Enter" });
   expect(screen.queryByText("Unverified draft")).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("Searching 5 papers");
+});
+
+it("sends a dashboard submission once under strict effects and leaves history editable", async () => {
+  cleanup();
+  Element.prototype.scrollIntoView = vi.fn();
+  const consume = vi.fn();
+  const view = render(
+    <StrictMode>
+      <Chat projectId="demo" initialQuestion="What did they test?" onSubmitted={consume} onOpenSource={vi.fn()} />
+    </StrictMode>,
+  );
+  await waitFor(() => expect(consume).toHaveBeenCalledTimes(1));
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  view.unmount();
+  render(<Chat projectId="demo" initialQuestion="Saved" onOpenSource={vi.fn()} />);
+  expect(screen.getByLabelText("Your question")).toHaveValue("Saved");
+  expect(screen.queryByRole("status")).toBeNull();
 });

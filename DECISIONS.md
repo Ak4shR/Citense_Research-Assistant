@@ -40,6 +40,10 @@ Cached comparisons can return the same papers in a different order. Use the resu
 - v2.1 · Generic topic overlap accepted a checklist about compute when the user asked for a measurement. For direct English count questions, require the counted item in a cited statement. A broad increase in overlap thresholds risks rejecting valid paraphrases. No named unit, paper or benchmark is special-cased. The heuristic cannot resolve arbitrary aliases.
 - Keep the 55-question hosted run manual. Use only the existing 17-case panel for the historical diagnosis. Four misses lacked visible gold passages and two had visible evidence but failed generation or grading.
 
+## v2.1 · dashboard-ask
+
+The dashboard only passed a draft to Chat. Carry a one-shot submission from the explicit form through the existing stream, consuming it on mount and cancelling pending work on cleanup. Sending every initial question would spend quota when reopening history. Keep history and suggestions editable.
+
 ## Bounded research jobs
 - v2.1 · Polling can start a new server step. Pause before the next request and reuse the exact scope, refresh flag and review settings on resume. Aborting an in-flight client request cannot guarantee cancellation on the server. Stop waiting is separate and explicitly leaves saved work available.
 - A poll claims one paper or one report/review section. A FastAPI background task finishes that unit after the response. The browser drives subsequent polls, so closing it pauses scheduling after the current unit. Repeat the same action to resume. A 120-second lease recovers an interrupted worker. Checkpoints are pruned on new work after one day and removed on paper or account deletion.

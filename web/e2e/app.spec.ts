@@ -178,9 +178,15 @@ test("project controls and opt-in notes @mobile", async ({ page }) => {
   await page.getByRole("button", { name: "Start generation" }).click();
   await expect(page.getByRole("heading", { name: "Shared themes" })).toBeVisible();
   expect(calls).toBe(1);
+  const questions: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().endsWith("/v1/ask")) questions.push(req.postDataJSON().question);
+  });
   await page.getByLabel("Ask across this project").fill("Which methods do the papers use?");
   await page.getByLabel("Ask across this project").press("Enter");
-  await expect(page.getByLabel("Your question")).toHaveValue("Which methods do the papers use?");
+  await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
+  await expect(page.getByLabel("Your question")).toHaveValue("");
+  expect(questions).toEqual(["Which methods do the papers use?"]);
 });
 
 test("a failed report can be retried after receiving progress", async ({ page }) => {

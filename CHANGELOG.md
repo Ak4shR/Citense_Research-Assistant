@@ -9,6 +9,10 @@ Place sentence punctuation before citation buttons.
 - Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
 - Publish [before and after screenshots](docs/highlighter/README.md), local measurements and updated visual checks.
 
+## v2.1 · dashboard-ask
+
+Submit explicit project questions once.
+
 ## Phase 7 — Research job performance
 
 - Persist one paper or section per step. Reuse report sources, batch comparison checks and reserve fallback capacity before sending requests.
