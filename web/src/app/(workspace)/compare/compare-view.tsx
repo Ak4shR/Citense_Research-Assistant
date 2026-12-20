@@ -1,5 +1,7 @@
 "use client";
 
+import "./matrix.css";
+import { comparisonCSV } from "@/lib/comparison-export";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -132,38 +134,11 @@ function Dashboard({
   papers: Map<string, Paper>;
   onOpen: (c: Citation) => void;
 }) {
+  const [aspect, setAspect] = useState("");
   const letter = (id: string) => String.fromCharCode(65 + comp.doc_ids.indexOf(id));
   const name = (id: string) => shortName(comp.titles[id] ?? papers.get(id)?.title ?? id);
   return (
     <div className="comparison mt-8 space-y-12">
-      <section className="folio">
-        <h2 className="font-serif text-2xl">Timeline of approaches</h2>
-        <ol className="mt-4 grid gap-4 md:grid-cols-2">
-          {[...comp.doc_ids]
-            .sort((a, b) => (comp.years[a] ?? Infinity) - (comp.years[b] ?? Infinity))
-            .map((id) => {
-              const cell = comp.cells.find(
-                (c) => c.doc_id === id && c.aspect === "Approach & architecture" && c.status === "verified",
-              );
-              return (
-                <li className="border-l-2 border-pen pl-4" key={id}>
-                  <Link href={"/papers/" + id} className="font-medium text-pen">
-                    {comp.years[id] ?? "Undated"} · {name(id)}
-                  </Link>
-                  {cell && (
-                    <CitedText
-                      text={cell.text}
-                      onCite={(n) => {
-                        const ref = cell.citations.find((c) => c.marker === n);
-                        if (ref) onOpen(ref);
-                      }}
-                    />
-                  )}
-                </li>
-              );
-            })}
-        </ol>
-      </section>
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">Side by side</h2>
@@ -171,7 +146,20 @@ function Dashboard({
             Average support {percent(comp.overall_faithfulness)}
           </StatusPill>
         </div>
-        <div className="mt-3 overflow-x-auto rounded-[var(--radius-panel)] border border-rule bg-sheet">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Focus on
+            <select value={aspect} onChange={(e) => setAspect(e.target.value)}
+              className="max-w-full rounded border border-rule-2 bg-sheet px-3 py-2">
+              <option value="">All aspects</option>
+              {comp.aspects.map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </label>
+          <Button variant="secondary" size="sm" onClick={() => download("comparison.csv", comparisonCSV(comp, aspect), "text/csv;charset=utf-8")}>
+            <Download size={15} /> Export CSV
+          </Button>
+        </div>
+        <div className="matrix-frame" tabIndex={0} role="region" aria-label="Comparison matrix">
           <table
             className="w-full min-w-[720px] table-fixed text-left"
             style={{ minWidth: 144 + comp.doc_ids.length * 255 }}
@@ -188,7 +176,7 @@ function Dashboard({
               </tr>
             </thead>
             <tbody>
-              {comp.aspects.map((a) => (
+              {comp.aspects.filter((a) => !aspect || a === aspect).map((a) => (
                 <tr key={a} className="border-b border-rule align-top last:border-0">
                   <th scope="row" className="px-4 py-4 text-sm font-medium">
                     {a}
@@ -198,9 +186,11 @@ function Dashboard({
                     const refs = new Map((cell?.citations ?? []).map((c) => [c.marker, c]));
                     return (
                       <td key={d} className="px-4 py-4">
-                        {cell?.status === "verified" && cell.text && cell.citations.length ? (
+                        <div className="matrix-study" aria-hidden="true">{letter(d)} · {name(d)}</div>
+                        {cell?.status === "verified" && cell.text && cell.citations.length && cell.citations.every(c => c.doc_id === d) ? (
                           <CitedText
                             text={cell.text}
+                            markers={[...refs.keys()]}
                             className="text-[15px] leading-relaxed"
                             onCite={(n) => refs.get(n) && onOpen(refs.get(n)!)}
                           />
@@ -244,6 +234,34 @@ function Dashboard({
         {!comp.cells.some((c) => c.aspect === "Key results" && c.status === "verified") && (
           <p>No verified results to compare.</p>
         )}
+      </section>
+      <section className="folio timeline">
+        <h2 className="font-serif text-2xl">Timeline of approaches</h2>
+        <ol className="mt-4 grid gap-4 md:grid-cols-2">
+          {[...comp.doc_ids]
+            .sort((a, b) => (comp.years[a] ?? Infinity) - (comp.years[b] ?? Infinity))
+            .map((id) => {
+              const cell = comp.cells.find(
+                (c) => c.doc_id === id && c.aspect === "Approach & architecture" && c.status === "verified",
+              );
+              return (
+                <li className="border-l-2 border-pen pl-4" key={id}>
+                  <Link href={"/papers/" + id} className="font-medium text-pen">
+                    {comp.years[id] ?? "Undated"} · {name(id)}
+                  </Link>
+                  {cell && (
+                    <CitedText
+                      text={cell.text}
+                      onCite={(n) => {
+                        const ref = cell.citations.find((c) => c.marker === n);
+                        if (ref) onOpen(ref);
+                      }}
+                    />
+                  )}
+                </li>
+              );
+            })}
+        </ol>
       </section>
       {comp.similarity.length > 1 && (
         <section>

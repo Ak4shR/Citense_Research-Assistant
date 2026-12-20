@@ -200,9 +200,9 @@ aside.folio {border-radius:0;border:0;border-top:3px solid var(--color-ink);box-
 .report-grid .folio {box-shadow:none;border:0;border-radius:0;border-bottom:1px solid var(--color-rule)}
 .report-grid .folio:first-child {background:var(--color-pen-wash);border-left:5px solid var(--marker)}
 .report-grid h2,.comparison h2 {letter-spacing:-.03em;font-size:1.65rem}
-.comparison .folio:first-child {border:0;border-top:2px solid var(--color-ink);border-radius:0}
-.comparison ol li {position:relative}
-.comparison ol li:before {content:"";position:absolute;width:10px;height:10px;top:.45rem;left:-6px;background:var(--marker);border:2px solid var(--color-pen);border-radius:50%}
+.comparison .timeline {border:0;border-top:2px solid var(--color-ink);border-radius:0}
+.comparison .timeline > ol > li {position:relative}
+.comparison .timeline > ol > li:before {content:"";position:absolute;width:10px;height:10px;top:.45rem;left:-6px;background:var(--marker);border:2px solid var(--color-pen);border-radius:50%}
 .comparison tbody tr:hover {background:var(--color-pen-wash)}
 [aria-label="Citation network"] {background:var(--color-sheet);border-block:1px solid var(--color-rule)}
 [aria-label="Citation network"] g[role=button]:is(:hover,:focus-visible) {filter:drop-shadow(0 0 4px #f1c326)}

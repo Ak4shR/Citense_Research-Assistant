@@ -108,7 +108,7 @@ test("uploading a PDF to your own project makes it searchable", async ({ page })
   await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
 });
 
-test("comparing demo papers shows the side-by-side table and similarity", async ({ page }) => {
+test("comparing demo papers shows the side-by-side table and similarity @mobile", async ({ page }) => {
   await startAsGuest(page);
   await openDemo(page);
   for (const name of [/^Select HyRAG/, /^Select Sparse Still Matters/])
@@ -123,6 +123,16 @@ test("comparing demo papers shows the side-by-side table and similarity", async 
     maxDiffPixelRatio: 0.025,
   });
   await noSeriousA11yIssues(page);
+  const matrix = page.getByRole("region", { name: "Comparison matrix" });
+  await page.getByLabel("Focus on").selectOption({ index: 1 });
+  await expect(matrix.locator("tbody tr")).toHaveCount(1);
+  if (page.viewportSize()!.width < 800) {
+    expect(await matrix.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(matrix.locator(".matrix-study").first()).toBeVisible();
+  }
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect((await file).suggestedFilename()).toBe("comparison.csv");
 });
 
 test("finding papers on Semantic Scholar and adding one @mobile", async ({ page }) => {
