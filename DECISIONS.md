@@ -19,6 +19,7 @@ The Self-RAG page break left the subject on page 1. A caption on page 2 supplied
 - v2.1 · The opening 400 characters can hide the exact result the user wants to inspect. Select the first verified passage for that marker and chunk when clipped, after checking it occurs in the source. Expanding every preview to the entire chunk would obscure short answers and transfer more text.
 - Bump cached report and comparison results to cloud-5. Saved extracts are checked again against chunks. Regeneration can consume quota. Do not automatically reseed the live demo.
 - Project-scoped digest IDs deduplicate new PDF uploads through the existing primary key. Avoid replaying ambiguous non-idempotent writes. Failed imports can be claimed again. Legacy rows have random IDs, and storage cleanup for abandoned uploads remains separate.
+- v2.1 · The global session listener initialized account state even for privacy readers. Scope it to the login and workspace layouts. A pathname allowlist could drift and would still import the client. The callback already performs its own explicit exchange.
 - The 120-page cloud limit now rejects long PDFs before extraction to avoid silently losing evidence. Parser isolation and fully automatic recovery of interrupted cloud imports remain release risks.
 
 ## v2.1 · comparison-labels

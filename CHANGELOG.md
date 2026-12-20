@@ -44,6 +44,7 @@ Prevent captions from lending a model name to an unrelated claim.
 - v2.1 · Recover when an answer stream ends without a checked result.
 - Stream progress before checked answers. Redact operational details and reject malformed quota responses.
 - Add project activity, explicit notes, a reference map, appearance controls and a keyboard command menu.
+- v2.1 · Skip account initialization on public pages.
 - Connect result rows to passages and withhold unverified values. See [screenshots and measurements](docs/quality/README.md).
 
 ## v2.1 · shared-fixtures
