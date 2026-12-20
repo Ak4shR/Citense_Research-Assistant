@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { deleteProject, getProject, listPapers, listReviews, renameProject } from "@/lib/data";
 import { useAsync, useInterval } from "@/lib/hooks";
 import { PartialEvidence } from "@/components/partial-evidence";
+import { JobControls } from "@/components/job-controls";
 import { useAgentJob } from "@/lib/job";
 import { useProjects } from "@/lib/projects";
 import type { Citation, LiteratureReview, Paper, ScholarPaper } from "@/lib/types";
@@ -385,12 +386,12 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
           }}
         >
           <Field label="Review topic" hint={`Planned, written and fact-checked from ${selectedIds.length || papers.length} papers. Takes one to three minutes.`}>
-            <input className={inputClass} value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={300} placeholder={`e.g. ${/retrieval|rag/i.test(projectName) ? "How retrieval improves factuality in language models" : "Main approaches and open problems"}`} />
+            <input disabled={job.running} className={inputClass} value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={300} placeholder={`e.g. ${/retrieval|rag/i.test(projectName) ? "How retrieval improves factuality in language models" : "Main approaches and open problems"}`} />
           </Field>
           <div className="flex items-center gap-3">
             <label className="text-sm text-ink-2">
               Sections{" "}
-              <select value={sections} onChange={(e) => setSections(Number(e.target.value))} className="ml-1 rounded border border-rule-2 bg-sheet px-2 py-1">
+              <select disabled={job.running} value={sections} onChange={(e) => setSections(Number(e.target.value))} className="ml-1 rounded border border-rule-2 bg-sheet px-2 py-1">
                 {[2, 3, 4, 5, 6].map((n) => (
                   <option key={n}>{n}</option>
                 ))}
@@ -407,6 +408,7 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
           </div>
         )}
         <div className="mt-4">
+          <JobControls job={job} />
           <PartialEvidence parts={job.parts} open={setSource} />
           <ErrorNote error={job.error} />
         </div>

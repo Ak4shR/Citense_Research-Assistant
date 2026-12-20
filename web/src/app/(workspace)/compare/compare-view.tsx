@@ -8,6 +8,7 @@ import { ArrowLeft, CircleAlert, Download, RefreshCw } from "lucide-react";
 import { getPapers } from "@/lib/data";
 import { useAsync } from "@/lib/hooks";
 import { PartialEvidence } from "@/components/partial-evidence";
+import { JobControls } from "@/components/job-controls";
 import { useAgentJob } from "@/lib/job";
 import type { Citation, Comparison, Paper } from "@/lib/types";
 import { AgentFlow } from "@/components/agent-flow";
@@ -101,6 +102,7 @@ export function CompareView() {
 
       {job.running && (
         <div className="mt-6 space-y-3">
+          <JobControls job={job} />
           <AgentFlow kind="compare" state={job.flow} message={job.message} />
           <p className="text-sm text-ink-3">
             Each paper is saved after checking. Reopen this comparison to resume.

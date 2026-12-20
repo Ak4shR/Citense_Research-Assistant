@@ -8,6 +8,7 @@
 ## Phase 7 — Research job performance
 
 - Persist one paper or section per step. Reuse report sources, batch comparison checks and reserve fallback capacity before sending requests.
+- v2.1 · Pause and resume research jobs at saved checkpoints.
 - Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
 
 ## Phase 6 — Release review

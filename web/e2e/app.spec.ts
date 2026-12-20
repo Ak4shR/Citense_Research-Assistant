@@ -259,6 +259,11 @@ test("a checked section appears before a paused worker resumes", async ({ page }
   });
   await write.click();
   await expect(page.getByRole("heading",{name:"Checked section"})).toBeVisible();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByText(/No new steps/)).toBeVisible();
+  await page.waitForTimeout(1500); // Longer than the normal polling interval.
+  expect(polls).toBe(1);
+  await page.getByRole("button", { name: "Resume" }).click();
   await expect(page.getByText(/sections verified/)).toBeVisible();
   expect(polls).toBe(2);
 });
