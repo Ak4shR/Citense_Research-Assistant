@@ -153,28 +153,6 @@
   font-size: 0.8rem;
   border-top: 1px solid var(--color-rule);
 }
-.ed-bars button {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 8em 1fr 3em;
-  gap: 0.4rem;
-  width: 100%;
-  text-align: left;
-  padding: 0.75rem 0.2rem;
-  font-variant-numeric: tabular-nums;
-}
-.ed-bars button:hover,
-.ed-bars button[aria-pressed="true"] {
-  background: var(--color-pen-wash);
-}
-.ed-track {
-  height: 0.65rem;
-  background: var(--color-rule);
-  display: flex;
-}
-.ed-track i {
-  background: var(--color-pen);
-}
 .ed-chain li {
   padding: 0.62rem;
   border-bottom: 1px solid var(--color-rule);
@@ -210,4 +188,36 @@
       color: var(--color-ink);
     }
   }
+}
+
+.point-plot {
+  --col:clamp(6rem,12vw,8.5rem);
+  --val:3.5rem;
+  font-size:clamp(.85rem,1.3vw,.96rem);
+  font-variant-numeric:tabular-nums;
+}
+.point-plot>p {font-size:.85rem;margin:.8rem 0;color:var(--color-ink-2)}
+.point-plot>button {
+  display:grid;
+  grid-template-columns:var(--col) minmax(0,1fr) var(--val);
+  width:100%;
+  align-items:center;
+  padding:.82rem .5rem;
+  text-align:left;
+  border-radius:9px;
+}
+.point-plot>button b {text-align:right}
+.point-plot>button:hover,.point-plot>button[aria-pressed=true] {background:var(--color-pen-wash);color:var(--color-pen)}
+.point-axis {margin:0 calc(var(--val) + .5rem) 0 calc(var(--col) + .5rem);display:flex;justify-content:space-between;color:var(--color-ink-3);font-size:.8rem}
+.point-axis span:first-child {transform:translateX(-50%)}
+.point-axis span:last-child {transform:translateX(50%)}
+.point-track {display:block;position:relative;background:var(--color-rule-2);height:2px}
+.point-track:before {content:"";position:absolute;height:10px;width:1px;top:-4px;left:50%;background:var(--color-ink-3)}
+.point-track i {position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--color-pen);width:12px;height:12px;border-radius:50%}
+.point-plot>button[aria-pressed=true] i {border:3px solid var(--midnight);background:var(--marker);width:16px;height:16px;box-shadow:0 0 0 3px var(--color-sheet)}
+.point-plot summary {padding-block:.65rem;cursor:pointer;font-weight:550;color:var(--color-pen);font-size:.875rem}
+.point-plot table {width:100%;text-align:left}
+.point-plot .proof-link {color:var(--color-pen);padding:.5rem;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){
+  .point-track i {transition:width .15s,height .15s}
 }

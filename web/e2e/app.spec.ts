@@ -27,9 +27,11 @@ async function noSeriousA11yIssues(page: Page) {
 
 test("landing page explains the product and its citation example works", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare research papers. See the evidence.");
-  await page.getByRole("button", { name: "Show source 2" }).click();
-  await expect(page.locator("mark.evidence")).toContainText("sine and cosine functions");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare papers. See the evidence.");
+  await page.getByRole("button", { name: /Nucleus/ }).press("Enter");
+  await expect(page.locator("figure mark")).toContainText("23.06");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("complementary")).toContainText("reconstruct the original text");
   await noSeriousA11yIssues(page);
 });
 
@@ -41,7 +43,7 @@ test("a guest gets a first project and the shared demo library", async ({ page }
 });
 
 test("Explore five papers opens the public project directly @mobile", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/demo");
   await page.getByRole("button", { name: "Explore five papers" }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+$/);
   await expect(page.getByRole("heading", { name: /Retrieval-augmented generation/ })).toBeVisible();

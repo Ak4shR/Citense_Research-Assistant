@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { papers, controls, setting } from "./edition.json";
+import { ControlledPlot } from "../landing/specimen";
+import { papers, setting } from "./edition.json";
 import "./edition.css";
 
 type Paper = (typeof papers)[number];
@@ -19,7 +20,6 @@ function abstract(paper: Paper): Source {
 function scores(row: string) {
   return row.match(/\d+\.\d+/g) ?? [];
 }
-const experiments = [...controls, last.row];
 const questions = [
   { q: "How does BART learn?", a: papers[0].summary, source: abstract(papers[0]) },
   {
@@ -35,7 +35,7 @@ const questions = [
 ];
 
 export function Edition({ full = false }: { full?: boolean }) {
-  const proof = useRef<HTMLElement>(null);
+  const proofId = useId();
   const [tab, setTab] = useState<(typeof tabs)[number]>("Compare");
   const [source, setSource] = useState<Source | null>(reading(papers[0]));
   const [chart, setChart] = useState(false);
@@ -44,7 +44,7 @@ export function Edition({ full = false }: { full?: boolean }) {
   const selected = papers.filter((p) => ids.includes(p.id));
   const show = (s: Source | null) => {
     setSource(s);
-    if (window.matchMedia("(max-width: 780px)").matches) proof.current?.focus();
+    if (window.matchMedia("(max-width: 780px)").matches) document.getElementById(proofId)?.focus();
   };
   const cite = (s: Source, label: string) => (
     <button type="button" aria-pressed={source?.text === s.text} onClick={() => show(s)} className="proof-link">
@@ -91,41 +91,9 @@ export function Edition({ full = false }: { full?: boolean }) {
               {chart ? (
                 <>
                   <p>Adams et al. · CNN/DailyMail · ROUGE-2 F1</p>
-                  <div className="ed-bars">
-                    {experiments.map((row) => {
-                      const value = scores(row)[1];
-                      return (
-                        <button key={row} aria-pressed={source?.text === row} onClick={() => show(reading(last, row))}>
-                          <span>{row.split(/[†‡]| \d/)[0]}</span>
-                          <span className="ed-track">
-                            <i style={{ width: value + "%" }} />
-                          </span>
-                          <b>{value}</b>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <details>
-                    <summary>View as table</summary>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Decoding</th>
-                          <th>ROUGE-2 F1</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {experiments.map((row) => (
-                          <tr key={row}>
-                            <th>{row.split(/[†‡]| \d/)[0]}</th>
-                            <td>{cite(reading(last, row), scores(row)[1])}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </details>
+                  <ControlledPlot active={source?.text} select={(row) => show(reading(last, row))} />
                   <p>
-                    Scale 0–100. {cite({ ...reading(last), text: setting }, "Same BRIO re-rankers")} across these four
+                    {cite({ ...reading(last), text: setting }, "Same BRIO re-rankers")} across these four
                     runs.
                   </p>
                 </>
@@ -252,7 +220,7 @@ export function Edition({ full = false }: { full?: boolean }) {
             </>
           )}
         </div>
-        <aside ref={proof} tabIndex={-1} aria-live="polite" aria-label="Original evidence" className="ed-sheet">
+        <aside id={proofId} tabIndex={-1} aria-live="polite" aria-label="Original evidence" className="ed-sheet">
           {source ? (
             <div key={source.text}>
               <p>
