@@ -13,6 +13,10 @@ Focus comparisons on a single aspect across screen sizes.
 
 - Publish [before and after screenshots](docs/highlighter/README.md), local measurements and updated visual checks.
 
+## v2.2 · query-planning
+
+Overlap independent rewrite and HyDE calls.
+
 ## v2.1 · dashboard-ask
 
 Submit explicit project questions once.

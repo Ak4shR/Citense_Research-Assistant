@@ -16,6 +16,8 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
 
 from ..ingest.text_utils import tokenize
 from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
@@ -82,8 +84,31 @@ def hyde_passage(llm: LLMClient, question: str) -> str:
     return " ".join(words[:140]) if len(words) >= 15 else ""
 
 
+# One overlapping pair per process. Saturation keeps the serial path.
+_overlap = BoundedSemaphore(1)
+
+
 def transform_query(llm: LLMClient, question: str, use_rewriting: bool = True, use_hyde: bool = True,
                     n_rewrites: int = 3) -> TransformedQuery:
+    if (use_rewriting and use_hyde and getattr(llm, "parallel_queries", False)
+            and _overlap.acquire(blocking=False)):
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(_transform, llm, question, False, True, n_rewrites)
+                primary = _transform(llm, question, True, False, n_rewrites)
+                additional = pending.result()
+            primary.hyde_passage = additional.hyde_passage
+            primary.warnings.extend(additional.warnings)
+            if hasattr(primary, "timings"):
+                primary.timings.update(additional.timings)
+            return primary
+        finally:
+            _overlap.release()
+    return _transform(llm, question, use_rewriting, use_hyde, n_rewrites)
+
+
+def _transform(llm: LLMClient, question: str, use_rewriting: bool, use_hyde: bool,
+               n_rewrites: int) -> TransformedQuery:
     tq = TransformedQuery(original=question)
     if use_rewriting:
         try:

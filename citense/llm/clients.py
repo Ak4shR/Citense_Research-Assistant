@@ -263,6 +263,13 @@ class RouterClient:
     def model_label(self) -> str:
         return self.last_used or self.providers[0][0]
 
+    @property
+    def parallel_queries(self) -> bool:
+        """Keep query planning serial on fallback and cooled-down providers."""
+        label, client = self.providers[0]
+        with self._lock:
+            return label == "Cloudflare Workers AI" and self._until.get(client.name, 0) <= time.time()
+
     def _available(self) -> list[tuple[str, OpenAICompatibleClient]]:
         now = time.time()
         with self._lock:

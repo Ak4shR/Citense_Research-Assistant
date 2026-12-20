@@ -28,6 +28,10 @@ The Self-RAG page break left the subject on page 1. A caption on page 2 supplied
 
 Cached comparisons can return the same papers in a different order. Use the result order for the legend and links, keeping the matrix and similarity axes intact. Reset state on selection changes to avoid displaying a stale result. Reordering each matrix and export independently could detach values from their sources.
 
+## v2.2 · query-planning
+
+The transform stage waited for two independent responses. Keep both prompts and their fallbacks to avoid changing what reaches retrieval. Permit one overlapping pair per process on an available Cloudflare primary. Keep fallback-first and saturated requests serial. A combined prompt would require new model quality validation.
+
 ## Phase 5
 
 - Keep CI on pull requests, main and manual dispatch. Cancel superseded runs to avoid duplicate work. The 85% gate measures aggregate lines across both Python packages. Publish every module, including those below 85%.
