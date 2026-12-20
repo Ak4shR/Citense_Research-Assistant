@@ -1,0 +1,10 @@
+id|paper|page|answer|question
+N1|BART|7|21.28|Which ROUGE-2 result does BART report on CNN/DailyMail?
+N2|GSum|6|45.94|What is the CNN/DM ROUGE-1 score for BART with MatchSum guidance?
+N3|SimCLS|3|43.54|What is SimCLS's ROUGE-L on CNNDM?
+N4|BRIO|5|23.55|Which ROUGE-2 score is listed for BRIO-Mul on CNNDM?
+N5|PGA|7|23.81|What ROUGE-2 score does PGA get on the CNN/DM test set?
+N6|BART,GSum|7,6|21.28,22.32|Give the reported CNN/DailyMail ROUGE-2 numbers for BART and GSum with MatchSum guidance.
+N7|BRIO,PGA|5,7|23.55,23.81|What CNN/DM ROUGE-2 values appear in the BRIO-Mul and PGA rows?
+N8|PGA|||How many kilowatt-hours of electricity were used for this experiment?
+N9|SimCLS|||What is the reported carbon footprint of training SimCLS in kilograms of CO2?
