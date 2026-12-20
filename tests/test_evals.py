@@ -84,3 +84,16 @@ def test_section_filter_and_intervals():
     assert not relevant("Key results", 8, "Related work", [8])
     assert not relevant("Key results", 7, "Main Results", [8])
     assert estimate([(0, 1)] * 10, np.random.default_rng(1))["high"] > 0
+
+
+@pytest.mark.parametrize(("name", "regression"), [("Correct refusal", 9/10), ("Over-refusal", 3/45)])
+def test_quote_refusal_gates_protect_both_directions(name, regression):
+    from evals.regression import FLOORS, check
+    metrics = {key: {"value": value} for key, value in FLOORS.items()}
+    metrics.update({"Paper questions sent away": {"value": 0}, "Correct refusal": {"value": 1},
+                    "Over-refusal": {"value": 2/45}})
+    result = {"summary": {"metrics": metrics}, "blockers": dict.fromkeys("C1 C2 C3 H1 H2 H3".split(), True)}
+    check(result)
+    metrics[name]["value"] = regression
+    with pytest.raises(SystemExit, match=name):
+        check(result)

@@ -114,3 +114,44 @@ def test_grounded_answer_model_dedupes_citations():
     c = Citation(marker=2, chunk_id="x", doc_id="d", title="t")
     a = GroundedAnswer(question="q", answer="a", citations=[c, c, c.model_copy(update={"marker": 1})])
     assert [x.marker for x in a.citations] == [1, 2]
+
+
+@pytest.mark.parametrize("question", [
+    "What is Atlas's accuracy for Italian?",
+    "How much was Atlas training billed in yen?",
+    "How did Atlas perform on the 2024 benchmark?",
+    "How does Atlas compare with Vector-9 on speech recognition?",
+    "Which university funded the Atlas field expedition?",
+])
+def test_quotes_require_more_than_a_related_topic(question):
+    source = ctx("Atlas achieves excellent accuracy for French speech recognition. "
+                 "Atlas training was billed in dollars on the 2023 benchmark.")
+    assert extractive_answer(question, [source]) == INSUFFICIENT
+
+
+@pytest.mark.parametrize("question", [
+    "What is Atlas's accuracy for French?",
+    "How does Atlas compare with Vector-9 on speech recognition?",
+    "How much was Atlas training billed in yen?",
+    "How did Atlas perform on the 2024 benchmark?",
+])
+def test_quotes_keep_supported_qualifiers(question):
+    source = ctx("Atlas beats Vector-9 in accuracy for French speech recognition on the 2024 benchmark. "
+                 "Atlas training was billed in yen at a fixed price.")
+    assert extractive_answer(question, [source]) != INSUFFICIENT
+
+
+def test_unrelated_number_is_not_a_device_model():
+    question = "What is the measured throughput on a Nova 12?"
+    source = ctx("Measured throughput on a Nova 11 is 12 requests per second.")
+    assert extractive_answer(question, [source]) == INSUFFICIENT
+    matched = ctx("Measured throughput on a Nova 12 is 17 requests per second.")
+    assert extractive_answer(question, [matched]) != INSUFFICIENT
+
+
+def test_uncited_distractor_does_not_supply_a_missing_qualifier():
+    sources = [
+        ctx("Atlas achieves excellent accuracy for French speech recognition."),
+        ctx("Italian bibliography.", 1),
+    ]
+    assert extractive_answer("What is Atlas's accuracy for Italian?", sources) == INSUFFICIENT

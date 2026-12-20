@@ -195,7 +195,7 @@ class LiteratureReviewAgents:
             if not prep.contexts:
                 return i, INSUFFICIENT
             if self.llm.is_extractive:
-                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5)
+                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5, check_question=False)
             task = PreparedQuery(
                 question=self.writer_instruction(sections[i]),
                 search_query=prep.search_query, contexts=prep.contexts, messages=[],
@@ -208,7 +208,7 @@ class LiteratureReviewAgents:
                 return i, self.pipeline._generate(task)
             except LLMError as e:
                 log.warning("Writer failed")
-                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5)
+                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5, check_question=False)
 
         with self.tracer.span("writer", "llm", inputs={"sections": len(todo)}):
             for i, text in _parallel(run, todo):

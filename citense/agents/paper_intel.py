@@ -507,7 +507,7 @@ class PaperComparisonAgents:
         if not ctx:
             return {a: INSUFFICIENT for a in self.aspects}
         if self.llm.is_extractive:
-            return {a: extractive_answer(q, ctx, max_sentences=2) for a, q in COMPARE_ASPECTS}
+            return {a: extractive_answer(q, ctx, max_sentences=2, check_question=False) for a, q in COMPARE_ASPECTS}
         guide = "\n".join(f"- {a}: {q}" for a, q in COMPARE_ASPECTS)
         user = f"PASSAGES:\n{format_context(ctx, 1400)}\n\nASPECTS:\n{guide}"
         try:
@@ -522,7 +522,7 @@ class PaperComparisonAgents:
             return out
         except (LLMError, ValueError, AttributeError, TypeError) as e:
             log.warning("Analyst failed, using extractive cells")
-            return {a: extractive_answer(q, ctx, max_sentences=2) for a, q in COMPARE_ASPECTS}
+            return {a: extractive_answer(q, ctx, max_sentences=2, check_question=False) for a, q in COMPARE_ASPECTS}
 
     def analyst(self, state: CompareState) -> dict:
         t0 = time.perf_counter()
