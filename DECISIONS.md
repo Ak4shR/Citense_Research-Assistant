@@ -39,3 +39,7 @@
 - Use the existing self-hosted Source Serif 4 and Schibsted Grotesk. Reserve saturated yellow for evidence, the primary invitation and active controls. Use a darker marker under light text in dark mode. The animated connector tracks the citation button and the source line, with movement disabled on reduced motion.
 - Capture the marketing visuals from working components with the public PDFs. Pair the previous and current local builds on identical browser fixtures, then add a second gallery showing the actual five-paper edition.
 - Keep database access bounded in worker requests. Three failed attempts on the same step require a new quota check before another attempt. Keep the partial results when the check fails.
+
+## v2.1 · shared-fixtures
+
+A Windows CI run selected a private copy from the admin listing after two visitor uploads. Use a known public text and assert exact reuse, ownership and visibility. Sorting by time would still allow ties. This tightens a check that formerly allowed a duplicate.

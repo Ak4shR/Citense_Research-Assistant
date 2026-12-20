@@ -198,7 +198,8 @@ NOTE = "## Results\nThe private method reaches 91.7 accuracy on the Zeta benchma
 
 def test_visitors_have_private_libraries(shared_app):
     alice, bob = shared_app.for_session("alice-session-0001"), shared_app.for_session("bob-session-00001")
-    n_shared = len(shared_app.documents())
+    shared = shared_app.documents()
+    n_shared = len(shared)
     doc, new = alice.ingest_text(NOTE, title="Alice private note")
     assert new and shared_app.db.document_owner(doc.doc_id) == "alice-session-0001"
     assert len(alice.documents()) == n_shared + 1 and len(bob.documents()) == n_shared
@@ -212,7 +213,7 @@ def test_visitors_have_private_libraries(shared_app):
     assert bob.get_file(doc.doc_id) is None
     assert not bob.delete_document(doc.doc_id) and shared_app.db.get_document(doc.doc_id) is not None
     # nobody can delete the shared library from a visitor view
-    shared_id = shared_app.documents()[-1].doc_id
+    shared_id = shared[0].doc_id
     assert not alice.can_modify(shared_id) and not alice.delete_document(shared_id)
     assert alice.delete_document(doc.doc_id) and len(alice.documents()) == n_shared
 
@@ -224,11 +225,15 @@ def test_same_paper_uploaded_by_two_visitors_stays_private(shared_app):
     assert new_a and new_b and a.doc_id != b.doc_id
     assert {d.doc_id for d in alice.my_documents()} == {a.doc_id}
     # uploading something already in the shared library just points at the shared copy
-    sample = (shared_app.documents()[0])
-    text = shared_app.db.get_full_text(sample.doc_id)
-    again, new = alice.ingest_text(text.replace("\f", "\n\n"), title=sample.title)
-    assert (again.doc_id, new) == (sample.doc_id, False) or new  # never a second visible duplicate
-    assert len({d.title for d in alice.documents() if d.title == sample.title}) == 1
+    # The admin listing also contains both private uploads, in no guaranteed order.
+    text = "Shared control paper for duplicate detection. " * 10
+    sample, created = shared_app.ingest_text(text, title="Public control")
+    assert created and not alice.can_modify(sample.doc_id)
+    again, new = alice.ingest_text(text, title=sample.title)
+    assert (again.doc_id, new) == (sample.doc_id, False)
+    assert [d.doc_id for d in alice.documents() if d.title == sample.title] == [sample.doc_id]
+    assert {d.doc_id for d in alice.my_documents()} == {a.doc_id}
+    assert {d.doc_id for d in bob.my_documents()} == {b.doc_id}
 
 
 def test_uploads_expire_and_leave_the_index(shared_app):
