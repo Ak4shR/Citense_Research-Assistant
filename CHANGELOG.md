@@ -4,6 +4,10 @@
 
 Place sentence punctuation before citation buttons.
 
+## v2.2 · concurrent-search
+
+Overlap bounded database searches in query order.
+
 ## Phase 8 — Highlighter
 
 - Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
