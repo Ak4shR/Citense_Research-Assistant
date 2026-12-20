@@ -27,6 +27,10 @@ Submit explicit project questions once.
 
 Open the public demo directly from the landing page.
 
+## v2.2 · design-direction
+
+Plan the reading workspace in both themes.
+
 ## Phase 6 — Release review
 
 - v2.1 · Record [redacted API and streaming timings](docs/request-timing.md).

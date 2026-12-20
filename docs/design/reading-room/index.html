@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Citense · Reading room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 'Schibsted Grotesk',Arial;color:var(--ink);background:var(--paper);--ink:#102443;--paper:#f1f5fa;--sheet:white;--rule:#d7e1ef;--blue:#284fc9;--wash:#eaf0ff;--dim:#475c78}
+body.dark{--ink:#f1f6ff;--paper:#08162a;--sheet:#112542;--rule:#2c4263;--blue:#a9c5ff;--wash:#1e3765;--dim:#b1c3dd}
+section{width:1200px;height:760px;display:grid;grid-template-columns:226px 1fr;overflow:hidden}
+nav{background:#10294f;color:white;padding:28px 18px}strong{font: bold 27px Georgia;letter-spacing:-1.3px}strong:before{content:"";display:inline-block;width:23px;height:19px;transform:skew(-13deg);background:linear-gradient(#ffed66 42%,transparent 42% 56%,#ffed66 56%);margin:0 10px 0 5px}main{padding:0 42px}nav div{margin:22px 0;color:#c3d3f0;padding:0 12px}nav .lit{background:#25477a;padding:11px;color:white;border-left:3px solid #ffeb5d;border-radius:4px}
+header,.row{display:flex;gap:20px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding:18px 0}
+h1,h2{font:500 47px/1.06 Georgia;letter-spacing:-2px;margin:42px 0 16px}h2{font-size:30px;margin:4px 0 20px;letter-spacing:-1px}p,header,.muted{color:var(--dim)}b{color:var(--blue)}article{background:var(--sheet);border:1px solid var(--rule);border-radius:18px;padding:26px;box-shadow:0 14px 42px -28px #01163377}mark{background:#ffea60;color:#0c2348;padding:0 3px}
+em{font:21px/1.6 Georgia}button{background:#224ac5;color:white;padding:14px 20px;border:0;border-radius:11px;font:bold 16px Arial}.actions{margin:20px 0;display:flex;gap:25px}.row:has(.line){display:grid;grid-template-columns:1fr 165px 53px;gap:9px}.line{background:var(--rule);height:2px;width:165px;position:relative}.line:after{content:'';background:var(--blue);width:14px;height:14px;border-radius:50%;position:absolute;left:var(--x);top:-6px}
+.hero{display:block;padding:0 64px;background:radial-gradient(ellipse at 90% 45%,#689aff22,transparent 55%),var(--paper)}.hero h1{font-size:68px;letter-spacing:-4px}.split{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}.hero .split{margin-top:76px}.hero p{font-size:19px;margin-bottom:32px}.hero article{transform:translateY(8px)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}.grid article{min-height:176px}small{font-size:14px;color:var(--dim)}.question{padding:20px;border-radius:13px;background:var(--sheet);border:1px solid var(--rule);margin:26px 0}.ink{background:#133568;color:white}
+</style><body>
+<script>
+const data=[["Beam search","22.04"],["Diverse beam","22.90"],["Nucleus","23.06"],["PGA","23.81"]]
+const chart='<article><small>Adams et al. · CNN/DailyMail</small><h2>Decoding methods</h2>'+data.map(([k,v])=>'<div class="row">'+k+'<span class="line" style="--x:'+((v-22)*50)+'%"></span><b>'+v+'</b></div>').join('')+'<p>ROUGE-2 F1 · Range 22–24</p><mark>PGA (ours) 47.59‡ 23.81‡ 44.33‡</mark>　 Table 2 · p. 7</article>'
+const nav='<nav><strong>Citense</strong><div>⌕　 Search　 ⌘ K</div><div class="lit">▤　 Projects</div><div>＋　 New project</div><hr><div>News summaries</div><div>Retrieval models</div><div>Translation</div><div style="margin-top:250px">⚙　 Account</div></nav>'
+const tabs='<div class="actions"><b>Overview</b> Ask　 Compare　 Literature review　 Find papers</div>'
+const docs=['BART','SimCLS','BRIO','PGA']
+const pages={
+landing:'<header><strong>Citense</strong><span>Sign in　　 <button>Try it free</button></span></header><div class="split"><div><h1>Compare papers.<br>See the <mark>evidence.</mark></h1><p>For researchers and students. Check every result against the original source, side by side.</p><button>Try the demo　 ↗</button>　 Upload a paper</div>'+chart+'</div>',
+shell:'<h1>Your projects</h1><div class="row">Your research library <button>＋ New project</button></div><br><div class="grid">'+['News summaries','Retrieval models','Translation'].map(x=>'<article><b>▥</b><h2>'+x+'</h2>Open project　 →</article>').join('')+'</div>',
+project:'<h1>News summaries</h1>'+tabs+'<div class="question ink">Ask across this project　　　　　　　　　　　　　　　　　　　　↗</div><article><h2>Papers</h2>'+docs.map(x=>'<div class="row">□　'+x+'<b>Open paper　 →</b></div>').join('')+'</article>',
+comparison:'<h1>Compare papers</h1><div class="actions"><b>Results</b>　 Method　 Datasets　 Limitations　　　 Export ↓</div><div class="split">'+chart+'<article><small>Selected evidence</small><h2>Adams et al.</h2><p>Table 2 · Page 7</p><em>Same BRIO re-rankers</em><p><mark>PGA　47.59　23.81　44.33</mark></p><b>Open in PDF　 ↗</b></article></div>',
+ask:'<h1>Ask your papers</h1>'+tabs+'<div class="split"><article><h2>How does BART learn?</h2><em>It reconstructs text from a corrupted input. <mark>1</mark></em><p>✓ Supported by a passage</p><div class="question">Ask a follow-up　　　 ↑</div></article><article><small>Original passage</small><h2>BART · Page 1</h2><em>… learning a model to <mark>reconstruct the original text</mark>.</em><p><b>Open in PDF　 ↗</b></p></article></div>'}
+for (const [key,body] of Object.entries(pages)){
+ document.body.insertAdjacentHTML('beforeend','<section id="'+key+'" class="'+(key==='landing'?'hero':'')+'">'+(key==='landing'?body:nav+'<main><header>Projects　 /　 News summaries <span>Appearance　　 Profile</span></header>'+body+'</main>')+'</section>')
+}
+</script></body></html>
