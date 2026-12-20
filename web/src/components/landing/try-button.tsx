@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { supabase, supabaseConfigured } from "@/lib/supabase";
-import { listProjects } from "@/lib/data";
 import { Button } from "../ui";
 
 /** Starts a guest session and opens the workspace; if guest sessions are unavailable, says so and offers email sign-in. */
@@ -26,11 +24,12 @@ export function TryButton({
         variant={variant}
         busy={busy}
         onClick={async () => {
-          if (!supabaseConfigured()) return router.push("/login");
           setBusy(true);
           setFailed(null);
           let stage: "auth" | "demo" = "auth";
           try {
+            const { supabase, supabaseConfigured } = await import("@/lib/supabase");
+            if (!supabaseConfigured()) return router.push("/login");
             const sb = supabase();
             const { data, error } = await sb.auth.getSession();
             if (error) throw error;
@@ -40,6 +39,7 @@ export function TryButton({
             }
             if (destination === "library") return router.push("/library");
             stage = "demo";
+            const { listProjects } = await import("@/lib/data");
             const project = (await listProjects()).find(
               (p) => p.is_public && p.name === "Retrieval-augmented generation (demo)",
             );
