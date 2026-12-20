@@ -364,8 +364,45 @@ _METADATA_LINE = re.compile(r"^\s*(authors?|year|keywords?|doi|arxiv|affiliation
                             re.IGNORECASE)
 
 
-def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentences: int = 4) -> str:
-    """Compose an answer purely from verbatim evidence sentences (no LLM)."""
+def _addresses_question(question: str, contexts: list[RetrievedChunk], cited: set[int]) -> bool:
+    """Cheap abstention check for a quote writer, which has no semantic answerability judge."""
+    terms = set(tokenize(question))
+    # Use the whole retrieval for topic coverage: a multi-paper question may
+    # name several concepts whose wording differs from the selected quotes.
+    # The English tokenizer splits accented words into spurious fragments.
+    if len(terms) >= 4 and all(c.isascii() for c in question if c.isalpha()):
+        passages = " ".join(f"{rc.title} {rc.chunk.section} {rc.chunk.text}" for rc in contexts)
+        if content_overlap(" ".join(terms), passages) < 0.5:
+            return False
+
+    # Explicit constraints must appear in a cited chunk. Match a label and
+    # version together so an unrelated measurement cannot supply the number.
+    evidence = [contexts[i - 1].chunk.text for i in cited]
+    tokens = set(tokenize(" ".join(evidence), remove_stopwords=False))
+    for term in tokenize(question, remove_stopwords=False):
+        if any(c.isdigit() for c in term) and term not in tokens:
+            return False
+    for label in re.findall(r"\b[a-z]*[A-Z][a-zA-Z]*\s+\d+\b", question):
+        pattern = r"\b" + r"\s+".join(label.split()) + r"\b"
+        if not any(re.search(pattern, text, re.I) for text in evidence):
+            return False
+
+    # A short trailing qualifier can change the answer (e.g. "in yen").
+    # After "to", require a capitalized destination to avoid infinitives.
+    match = re.search(r"\b(in|on|for|to|with|against|at)\s+(\w+)\s*[?.!]*$", question, re.I)
+    if match:
+        prep, word = match.groups()
+        if word.lower() in terms and (prep.lower() != "to" or word[0].isupper()):
+            return any(re.search(r"\b" + word + r"\b", text, re.I) for text in evidence)
+    return True
+
+
+def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentences: int = 4,
+                      *, check_question: bool = True) -> str:
+    """Compose a verbatim answer. Only Ask checks the question as a whole.
+
+    Report and comparison templates contain optional search hints, not user constraints.
+    """
     if not contexts:
         return INSUFFICIENT
     # Report/comparison questions end with "(hint, hint, ...)": the paper's own section headings and typical phrasing
@@ -397,7 +434,7 @@ def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentenc
             continue  # prefer diversity across sources for the first sentences
         picked.append((rank, s))
         seen_ranks.add(rank)
-    if not picked:
+    if not picked or (check_question and not _addresses_question(question, contexts, seen_ranks)):
         return INSUFFICIENT
     lines = [f"- {s.rstrip()} [{rank}]" for rank, s in picked]
     return "Most relevant evidence from your library:\n\n" + "\n".join(lines)

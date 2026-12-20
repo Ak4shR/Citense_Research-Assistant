@@ -103,3 +103,14 @@ def test_retrieval_overrides_are_applied(sample_app):
     prepared = pipe.prepare("hybrid retrieval", top_k=2, mode="bm25", use_reranker=False)
     assert len(prepared.contexts) == 2
     assert all(c.dense_rank is None for c in prepared.contexts)
+
+
+def test_quote_refusal_with_related_context_in_both_ask_paths(sample_app):
+    question = "What exact match does HyRAG reach on Natural Questions in 2097?"
+    pipe = _pipeline(sample_app, sample_app.llm)
+    answer = pipe.ask(question)
+    streamed = list(pipe.ask_stream(question))
+    for result in (answer, streamed[-1]):
+        assert result.contexts
+        assert result.status == "insufficient_evidence"
+        assert not result.citations
