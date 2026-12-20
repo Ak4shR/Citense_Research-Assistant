@@ -217,6 +217,20 @@ def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_thre
             "reason": reason}
 
 
+def _citation_preview(rc: RetrievedChunk, marker: int, claims: list[SentenceSupport]) -> str:
+    """Prefer the first checked passage if the default opening clips it."""
+    opening = truncate(rc.chunk.text, 400)
+    for claim in claims:
+        if (claim.supported and not claim.removed and marker in claim.markers
+                and claim.best_chunk_id == rc.chunk.chunk_id and claim.evidence):
+            passage = " ".join(claim.evidence.split())
+            if passage in " ".join(opening.split()):
+                break
+            if passage and passage in " ".join(rc.chunk.text.split()):
+                return passage
+    return opening
+
+
 def check_answer(
     answer: str,
     contexts: list[RetrievedChunk],
@@ -377,7 +391,7 @@ def check_answer(
             rc = contexts[mk - 1]
             citations.append(Citation(marker=mk, chunk_id=rc.chunk.chunk_id, doc_id=rc.chunk.doc_id, title=rc.title,
                                       page=rc.chunk.page, section=rc.chunk.section,
-                                      snippet=truncate(rc.chunk.text, 400), year=rc.year))
+                                      snippet=_citation_preview(rc, mk, sentences), year=rc.year))
     if not citations:
         warnings.append("The answer contains no valid citations.")
 
