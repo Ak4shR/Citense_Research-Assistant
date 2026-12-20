@@ -29,6 +29,7 @@
 ## Phase 3 — Verification and retrieval
 
 - Added [metered Workers AI evaluations and paired results](evals/PHASE3.md) on public demo papers.
+- v2.1 · Require evidence of the counted item in quote mode.
 - Tightened source checks, routed non-research requests, improved follow-up and report ranking, and skipped unnecessary refusal checks.
 - Restricted hosted inference to direct Workers AI and Groq with operator-confirmed zero data retention. Saved results rebuild on next use.
 - Five mandatory cases now pass. C3 remains release-blocking until verified streaming ships.

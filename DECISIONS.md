@@ -25,6 +25,7 @@
 - Keep the release on hold. A successful build does not exercise protected previews, hosted inference or production configuration. Vercel authentication redirects and the connector's unavailable deployment blocked application-level smoke checks. Keep protection intact.
 - Require the 13 GitHub Actions contexts on main via the Citense release checks ruleset. It applies only to main. Merge the stack into its preceding branches before the final main review so the final PR includes the workflow definitions. No branch was merged by the assistant.
 - Maintain separate Linux visual baselines after CI showed platform rendering differences. Preserve the 2.5% tolerance, include direct keyboard access to the PDF scroller and rerun browser checks on both platforms.
+- v2.1 · Generic topic overlap accepted a checklist about compute when the user asked for a measurement. For direct English count questions, require the counted item in a cited statement. A broad increase in overlap thresholds risks rejecting valid paraphrases. No named unit, paper or benchmark is special-cased. The heuristic cannot resolve arbitrary aliases.
 - Keep the 55-question hosted run manual. Use only the existing 17-case panel for the historical diagnosis. Four misses lacked visible gold passages and two had visible evidence but failed generation or grading.
 
 ## Bounded research jobs

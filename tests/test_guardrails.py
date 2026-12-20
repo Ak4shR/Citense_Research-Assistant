@@ -155,3 +155,22 @@ def test_uncited_distractor_does_not_supply_a_missing_qualifier():
         ctx("Italian bibliography.", 1),
     ]
     assert extractive_answer("What is Atlas's accuracy for Italian?", sources) == INSUFFICIENT
+
+
+def test_count_questions_need_evidence_of_the_counted_item():
+    question = "How many volunteers were recruited for the experiment?"
+    source = ctx("Many hours were devoted to the experiment and new staff were recruited for training.")
+    assert extractive_answer(question, [source]) == INSUFFICIENT
+    assert extractive_answer(question, [ctx("The experiment recruited 37 volunteers from two cities.")]) != INSUFFICIENT
+
+
+def test_questionnaire_is_not_a_measurement():
+    question = "How many liters of water were used for this experiment?"
+    assert extractive_answer(question, [ctx("Did you report how many GPU hours the experiment used?")]) == INSUFFICIENT
+    assert extractive_answer(question, [ctx("This experiment used 14 liters of water for cooling.")]) != INSUFFICIENT
+
+
+def test_count_prompt_alone_cannot_supply_an_answer():
+    q = "How many buildings were evaluated in the assessment?"
+    assert extractive_answer(q, [ctx("Did the assessment state how many buildings were evaluated?")]) == INSUFFICIENT
+    assert extractive_answer(q, [ctx("Only one building was evaluated in the assessment.")]) != INSUFFICIENT
