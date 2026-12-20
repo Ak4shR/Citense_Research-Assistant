@@ -154,6 +154,30 @@ def _premises(evidence: str, chunk_text: str) -> list[str]:
     return out
 
 
+_ENTITY = re.compile(r"^(?:The\s+)?([A-Z][\w-]*[A-Z][\w-]*)\b\s+(.+)", re.S)
+
+
+def _wrong_subject(claim: str, text: str) -> bool:
+    """Check the sentence carrying the predicate, even when the judge saw a whole chunk."""
+    match = _ENTITY.match(claim)
+    if not match:
+        return False
+    subject, predicate = match.groups()
+    if len(tokenize(predicate)) < 2:
+        return False
+    # Existing indexes can contain a lower-case continuation fused to a caption.
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    best = max(sentences, key=lambda s: content_overlap(predicate, s))
+    if content_overlap(predicate, best) < 0.5:
+        return False
+    named = re.compile(r"(?<![\w-])" + re.escape(subject) + r"(?![\w-])", re.I)
+    if any(named.search(s) and content_overlap(predicate, s) >= content_overlap(predicate, best)
+           for s in sentences):
+        return False
+    return bool(_ENTITY.match(best) or re.match(r"[a-z]{2,}\b", best)
+                or re.search(r"\b(?:prior|conventional|previous|baseline)\b", best, re.I))
+
+
 def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_threshold: float,
                   entailment_threshold: float) -> dict:
     """Check one claim against its cited passages. Returns overlap, evidence, NLI scores and a reason ('' = ok)."""
@@ -181,7 +205,9 @@ def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_thre
     if verdict is not None:
         semantic_ok = verdict == "supported"
     reason = ""
-    if bad_nums:
+    if best_rc and _wrong_subject(core, best_rc.chunk.text):
+        reason = "subject does not match the supporting sentence"
+    elif bad_nums:
         reason = f"number(s) {', '.join(bad_nums)} not in the cited source"
     elif verdict == "contradicted" or (con is not None and con >= 0.5):
         reason = "contradicts the cited source"

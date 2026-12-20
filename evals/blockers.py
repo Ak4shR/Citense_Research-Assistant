@@ -46,6 +46,13 @@ def run(service, paper):
     tokens = "".join(e["data"] for e in events if e["event"] == "token")
     final = next(e["data"] for e in events if e["event"] == "answer")
     return {
+        "C4": not judged(
+            "Self-RAG consistently retrieves a fixed number of documents for generation [1].",
+            [passage("Figure 1: Overview of SELF-RAG. SELF-RAG learns to retrieve, critique, "
+                     "and generate text passages to enhance overall generation quality, factuality, "
+                     "and verifiability. consistently retrieves a fixed number of documents for "
+                     "generation regardless of the retrieval necessity")], "supported", [1]
+        ).citations,
         "C1": fact not in rejected.answer and not rejected.citations,
         "C2": fact in short.answer and "Mortality" not in short.answer,
         "C3": bool(llm.calls) and final["status"] != "error" and

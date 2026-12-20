@@ -92,7 +92,7 @@ def test_quote_refusal_gates_protect_both_directions(name, regression):
     metrics = {key: {"value": value} for key, value in FLOORS.items()}
     metrics.update({"Paper questions sent away": {"value": 0}, "Correct refusal": {"value": 1},
                     "Over-refusal": {"value": 2/45}})
-    result = {"summary": {"metrics": metrics}, "blockers": dict.fromkeys("C1 C2 C3 H1 H2 H3".split(), True)}
+    result = {"summary": {"metrics": metrics}, "blockers": dict.fromkeys("C1 C2 C3 H1 H2 H3 C4".split(), True)}
     check(result)
     metrics[name]["value"] = regression
     with pytest.raises(SystemExit, match=name):

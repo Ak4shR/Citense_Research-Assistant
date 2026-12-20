@@ -51,6 +51,40 @@ class _Unit:
     section: str
 
 
+_CAPTION = re.compile(r"\b((?:Fig(?:ure)?\.?|Table)\s+\d+[a-z]?)\s*[:.]\s+", re.I)
+_CONTINUATION = re.compile(r"(?<=[a-z]{5}\.)\s+(?=[a-z]{3,}\b)")
+_RESUME = re.compile(r"[.!?](?:\s+(?=[A-Z])|\s*$)")
+
+
+def separate_captions(text: str) -> tuple[str, dict[str, str]]:
+    """Isolate captions interrupted by a subjectless page continuation.
+
+    Preserve the original PDF pages. Quarantine the orphan up to the next
+    complete sentence rather than inventing a subject or a page reference.
+    Works with both PDF newlines and already packed passages.
+    """
+    labels = {}
+    parts = []
+    cursor = 0
+    for match in _CAPTION.finditer(text):
+        if match.start() < cursor:
+            continue
+        # Only close-by transitions are credible caption boundaries.
+        orphan = _CONTINUATION.search(text, match.end(), match.end() + 500)
+        if not orphan or text[match.end():orphan.start()].count(". ") > 1:
+            continue
+        caption = text[match.start():orphan.start()].replace("\n", " ")
+        if "\n\n" in text[match.start():orphan.start()] or len(caption.split()) < 5:
+            continue
+        end = _RESUME.search(text, orphan.end())
+        if not end and len(text) - orphan.start() > 500:
+            continue
+        parts.extend((text[cursor:match.start()], "\n", caption, "\n"))
+        labels[caption] = match[1]
+        cursor = end.end() if end else len(text)
+    return "".join(parts) + text[cursor:], labels
+
+
 def _units(pages: list[str], drop_references: bool) -> list[_Unit]:
     """Turn pages into sentence units annotated with page + section."""
     units: list[_Unit] = []
@@ -73,8 +107,19 @@ def _units(pages: list[str], drop_references: bool) -> list[_Unit]:
                 units.append(_Unit("\n".join(table), page_no, section))
             table.clear()
 
+        # Split at indexing time only with evidence of an unfinished relative
+        # clause on the previous page. Footnotes may follow that clause.
+        previous = pages[page_no - 2][-600:] if page_no > 1 else ""
+        isolated = {}
+        if re.search(r"\b(?:which|that|who|where|whose)\s*(?:\n\d.*)?\Z", previous, re.I | re.S):
+            page, isolated = separate_captions(page)
         for raw in page.split("\n"):
             line = raw.strip()
+            if not in_refs and line in isolated:
+                flush_table()
+                flush()
+                units.append(_Unit(line, page_no, isolated[line]))
+                continue
             if line.count("|") >= 2:  # markdown / text table row: keep the table as one unit
                 flush()
                 table.append(line)
