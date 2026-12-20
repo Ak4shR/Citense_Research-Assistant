@@ -38,7 +38,7 @@ export default function Home() {
           <Link href="/login" className="rounded px-2 py-2 text-sm font-medium">
             Sign in
           </Link>
-          <TryButton>Try it free</TryButton>
+          <TryButton destination="library">Try it free</TryButton>
         </nav>
       </header>
       <main>

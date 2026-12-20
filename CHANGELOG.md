@@ -19,6 +19,10 @@ Submit explicit project questions once.
 - v2.1 · Pause and resume research jobs at saved checkpoints.
 - Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
 
+## v2.1 · direct-demo
+
+Open the public demo directly from the landing page.
+
 ## Phase 6 — Release review
 
 - v2.1 · Record [redacted API and streaming timings](docs/request-timing.md).

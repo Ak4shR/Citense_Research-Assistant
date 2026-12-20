@@ -40,6 +40,14 @@ test("a guest gets a first project and the shared demo library", async ({ page }
   await noSeriousA11yIssues(page);
 });
 
+test("Explore five papers opens the public project directly @mobile", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore five papers" }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  await expect(page.getByRole("heading", { name: /Retrieval-augmented generation/ })).toBeVisible();
+  await expect(page.getByText("Demo, read-only")).toBeVisible();
+});
+
 test("asking the demo library streams a cited, checked answer", async ({ page }) => {
   await startAsGuest(page);
   await openDemo(page);
