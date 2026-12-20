@@ -314,3 +314,13 @@ def test_composer_dedupes_evidence_across_sections(sample_app):
     body = review.report_markdown.split("## References")[0]
     bullets = [re.sub(r"\[\d+\]", "", l).strip() for l in body.splitlines() if l.startswith("- ")]
     assert bullets and len(bullets) == len(set(bullets))
+
+
+def test_exhausted_weak_review_is_never_verified(sample_app, monkeypatch):
+    llm, _ = _review_llm()
+    pipe = RAGPipeline(sample_app.retriever, llm, sample_app.settings, sample_app.tracer)
+    finalize = pipe.finalize
+    monkeypatch.setattr(pipe, "finalize", lambda *a, **kw: finalize(*a, **kw).model_copy(update={"faithfulness": 0.01}))
+    review = LiteratureReviewAgents(pipe, max_rounds=1).run("hybrid retrieval and reranking")
+    assert all(s.status == "insufficient" and not s.text and not s.citations for s in review.sections)
+    assert not review.references

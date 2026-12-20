@@ -139,7 +139,7 @@ class LiteratureReviewAgents:
                 sections = sections[: self.max_sections]
                 source = "llm"
             except (LLMError, ValueError, AttributeError, TypeError) as e:
-                log.info("Planner LLM failed, using template outline: %s", e)
+                log.info("Planner LLM failed, using template outline")
                 sections = []
         if len(sections) < 2:
             source = "template"
@@ -195,7 +195,7 @@ class LiteratureReviewAgents:
             if not prep.contexts:
                 return i, INSUFFICIENT
             if self.llm.is_extractive:
-                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5)
+                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5, check_question=False)
             task = PreparedQuery(
                 question=self.writer_instruction(sections[i]),
                 search_query=prep.search_query, contexts=prep.contexts, messages=[],
@@ -207,8 +207,8 @@ class LiteratureReviewAgents:
             try:
                 return i, self.pipeline._generate(task)
             except LLMError as e:
-                log.warning("Writer failed for section %s: %s", i, e)
-                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5)
+                log.warning("Writer failed")
+                return i, extractive_answer(sections[i].question, prep.contexts, max_sentences=5, check_question=False)
 
         with self.tracer.span("writer", "llm", inputs={"sections": len(todo)}):
             for i, text in _parallel(run, todo):
@@ -240,7 +240,9 @@ class LiteratureReviewAgents:
                 elif s.attempts < self.max_rounds:
                     s.status = "retry"
                 else:
-                    s.status = "verified" if ans.citations and ans.status != "insufficient_evidence" else "insufficient"
+                    s.status = "insufficient"
+                    s.text = ""
+                    s.citations = []
                 verdicts.append(f"{s.title}: {s.status} (faithfulness {ans.faithfulness:.2f})")
         return {"sections": sections, "steps": self._step(state, "Fact-checker", "verify", "; ".join(verdicts), t0)}
 
@@ -330,3 +332,23 @@ class LiteratureReviewAgents:
             root.outputs = {"sections": len(review.sections), "faithfulness": review.overall_faithfulness}
         self._report("Done", 1.0)
         return review
+
+
+class ResearchNotes(LiteratureReviewAgents):
+    """Two fixed questions avoid a planning request and keep the project overview predictable."""
+
+    strict = True
+
+    def planner(self, state: ReviewState) -> dict:
+        topic = state["topic"]
+        questions = [
+            ("Shared themes", f"Which specific methods or findings recur in at least two papers about {topic}? "
+             "Cite both papers for each shared observation."),
+            ("Open problems", f"Which limitations or future work do the authors explicitly identify for {topic}? "
+             "Attribute each to its own paper."),
+        ]
+        return {"sections": [ReviewSection(title=t, question=q) for t, q in questions],
+                "round": 0, "prepared": {}, "drafts": {}, "steps": []}
+
+    def writer_instruction(self, section: ReviewSection) -> str:
+        return section.question + " Write at most two concise sentences. Cite each sentence individually."

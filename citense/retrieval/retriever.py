@@ -40,6 +40,8 @@ class RetrievalConfig:
     dense_weight: float = 1.0
     bm25_weight: float = 1.0
     use_reranker: bool = True
+    conversation: Optional[list[tuple[str, str]]] = None
+    original_question: str = ""
 
 
 @dataclass

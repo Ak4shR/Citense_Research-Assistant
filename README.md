@@ -62,7 +62,39 @@ so that you never have to take its word for anything:
   </tr>
 </table>
 
+## Release evidence
+
+[Readiness and remaining work](docs/RELEASE.md) · [Screenshots and Lighthouse](docs/quality/README.md) · [Coverage by module](docs/quality/tests.md) · [Environment reference](docs/ENVIRONMENT.md) · [Rollback](docs/ROLLBACK.md)
+
+| Metric | Current offline benchmark | Historical hosted candidate |
+|---|---:|---:|
+| Recall@5 | 51.1% | 45.8% |
+| MRR@6 | 35.3% | 33.3% |
+| Answer correctness | 42.2% | 50.0% |
+| Citation precision | 90.3% | 30/32 |
+| Faithfulness | 90.3% | 29/30 |
+| Correct refusal | 0/10 | 5/5 |
+| Report citation relevance | 58.2% | Unmeasured |
+
+The [offline suite](docs/quality/offline.md) uses hashing, lexical ranking and quoted answers for 45 answerable questions and ten unanswerables. The [historical panel](evals/PHASE3.md) uses hosted models on 12 answerable questions and five unanswerables. Different questions and graders make these columns unsuitable for measuring a change. The six release cases pass locally. The current full hosted run remains outstanding.
+
 ## How it works
+
+```mermaid
+flowchart TD
+    Browser[Next.js workspace] --> Auth[Supabase Auth]
+    Browser -->|RLS and signed PDF access| Store[Supabase Postgres and Storage]
+    Browser -->|Bearer session| API[FastAPI]
+    API --> Limits[Account and IP checks]
+    Limits --> Route[Route and resolve scope]
+    Route -->|Paper question| Retrieve[Hybrid retrieval and reranking]
+    Route -->|App and library| Help[Help and scoped metadata]
+    Retrieve <--> Store
+    Retrieve --> Writer[Answer or section writer]
+    Writer --> Check[Sentence and citation checks]
+    Check -->|Checked answer and progress| Browser
+    Check --> Store
+```
 
 ```
 Browser (Next.js 16 on Vercel)
@@ -77,7 +109,7 @@ Citense API (FastAPI on Vercel) ── every DB call runs with the user's own to
   ├─ agents    LangGraph: ask · paper report · comparison · literature review
   ├─ checking  batched LLM judge + number/quote checks + citation repair → unsupported sentences removed
   ├─ discovery Semantic Scholar · arXiv
-  └─ models    Llama 4 Scout on Cloudflare Workers AI  →  Groq   (automatic fail-over; neither trains on your data)
+  └─ models    Llama 4 Scout on Cloudflare Workers AI  →  Groq   (optional backup with confirmed zero data retention)
 ```
 
 **The report agents**, as a LangGraph state machine. Sections are written in parallel; a section the fact-checker
@@ -127,7 +159,7 @@ tokens, floods of guest accounts) on every commit. Details are in [SECURITY.md](
 | API | FastAPI on Vercel (Python 3.12), server-sent events for live agent progress |
 | Agents | LangGraph `StateGraph`, LangChain LCEL |
 | Search | Supabase Postgres with pgvector + full-text search, Reciprocal Rank Fusion in SQL, cross-encoder reranking |
-| Models | Cloudflare Workers AI (Llama 4 Scout, bge-base-en-v1.5, bge-reranker-base); Groq as fail-over |
+| Models | Cloudflare Workers AI (Llama 4 Scout, bge-base-en-v1.5, bge-reranker-base); Groq with confirmed zero data retention as fail-over |
 | Data and auth | Supabase Auth, Storage and row-level security; Semantic Scholar and arXiv APIs |
 | Quality | pytest, Vitest, Playwright with axe accessibility checks, GitHub Actions |
 
@@ -158,6 +190,26 @@ free-tier limits are in [`docs/WEB_APP.md`](docs/WEB_APP.md).
 models, a command-line interface and an evaluation suite. It still works: see [`docs/STREAMLIT.md`](docs/STREAMLIT.md).
 
 ## Testing
+
+Use a clean checkout and disposable databases. In an isolated Python 3.12 virtual environment install the test extras and the project-local browser.
+
+```bash
+python -m pip install -e '.[analysis,cloud,dev]' uvicorn pip-audit
+python -m pytest --cov=citense --cov=api --cov-fail-under=85
+python -m evals && python -m evals.regression
+python -m pip_audit -r requirements.txt
+python scripts/loadtest.py --users 8 --duration 10
+cd web
+npm ci
+npx playwright install chromium
+npm run lint && npm run typecheck && npm test
+npm audit
+npm run e2e
+```
+
+The first offline evaluation downloads five public PDFs and verifies checksums. The [evaluation guide](evals/README.md) covers metrics. Hosted runs are manual only. The browser suite starts its own local fake services. For database checks, use a fresh local pgvector database. Apply supabase/tests/supabase_stub.sql followed by each SQL file in supabase/migrations in filename order. Point CITENSE_TEST_PG_DSN at this disposable database. Use a separate empty storage database for CITENSE_TEST_DATABASE_URL. The [workflow](.github/workflows/ci.yml) contains the exact database setup.
+
+### Individual suites
 
 ```bash
 pytest -q                                                # Python: agents, guardrails, API over in-memory Supabase fakes

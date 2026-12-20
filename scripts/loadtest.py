@@ -174,6 +174,10 @@ def run_service(args) -> dict:
 def run_http(args) -> dict:
     import requests
 
+    from urllib.parse import urlsplit
+    target = urlsplit(args.url)
+    if target.scheme != "http" or target.hostname not in ("127.0.0.1", "localhost", "::1") or target.username:
+        raise ValueError("HTTP load tests require a loopback server.")
     base = args.url.rstrip("/")
     paths = ["/_stcore/health", "/"]
     lat: list[float] = []
@@ -187,7 +191,7 @@ def run_http(args) -> dict:
             path = paths[i % len(paths)] if args.mixed else paths[0]
             t0 = time.perf_counter()
             try:
-                r = s.get(base + path, timeout=30)
+                r = s.get(base + path, timeout=30, allow_redirects=False)
                 code = r.status_code
             except Exception as e:
                 code = type(e).__name__
@@ -216,7 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mode", choices=["service", "http"], default="service")
     p.add_argument("--users", type=int, default=50, help="concurrent visitors / connections")
     p.add_argument("--duration", type=float, default=30, help="seconds")
-    p.add_argument("--url", default="http://localhost:8501", help="http mode: deployment URL")
+    p.add_argument("--url", default="http://localhost:8501", help="http mode: loopback URL")
     p.add_argument("--mixed", action="store_true", help="http mode: also fetch the page shell")
     p.add_argument("--llm-latency", type=float, default=1.5, help="service mode: simulated LLM seconds per call")
     p.add_argument("--provider-slots", type=int, default=8, help="service mode: concurrent calls the provider allows")

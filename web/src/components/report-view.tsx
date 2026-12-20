@@ -16,11 +16,27 @@ export function download(name: string, text: string, type = "text/markdown") {
 }
 
 export function slug(s: string) {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "citense";
+  return (
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "citense"
+  );
 }
 
 /** A paper's structured report. Every statement carries citations into the paper. */
-export function ReportView({ report, onOpen, onRefresh, refreshing }: { report: Report; onOpen: (c: Citation) => void; onRefresh?: () => void; refreshing?: boolean }) {
+export function ReportView({
+  report,
+  onOpen,
+  onRefresh,
+  refreshing,
+}: {
+  report: Report;
+  onOpen: (c: Citation) => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const refs = new Map(report.references.map((r) => [r.marker, r]));
   const ex = report.extraction;
@@ -40,7 +56,11 @@ export function ReportView({ report, onOpen, onRefresh, refreshing }: { report: 
         </StatusPill>
         <span className="text-sm text-ink-3">Average support {percent(report.overall_faithfulness)}</span>
         <div className="ml-auto flex gap-1">
-          <Button variant="ghost" size="sm" onClick={() => download(`${slug(report.title)}-report.md`, report.report_markdown)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => download(`${slug(report.title)}-report.md`, report.report_markdown)}
+          >
             <Download className="size-4" /> Markdown
           </Button>
           {onRefresh && (
@@ -61,82 +81,97 @@ export function ReportView({ report, onOpen, onRefresh, refreshing }: { report: 
         </div>
       )}
 
-      {report.sections.map((s) => (
-        <section key={s.title}>
-          <h3 className="mb-2 flex items-center gap-2 text-base font-semibold">
-            {s.title}
-            {s.status !== "verified" && <CircleAlert className="size-4 text-warn" aria-label="Not enough evidence" />}
-          </h3>
-          {s.text ? (
-            <CitedText text={s.text} active={active} onCite={open} />
-          ) : (
-            <p className="text-ink-3">The paper doesn&apos;t give enough evidence for this section.</p>
-          )}
-        </section>
-      ))}
-
-      {ex && (ex.results.length > 0 || ex.datasets.length > 0 || ex.methods.length > 0) && (
-        <section>
-          <h3 className="mb-3 text-base font-semibold">Methods, data and results</h3>
-          <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[8rem_1fr]">
-            {ex.methods.length > 0 && (
-              <>
-                <dt className="text-ink-3">Methods</dt>
-                <dd>{ex.methods.join(", ")}</dd>
-              </>
+      <div className="report-grid grid gap-4 xl:grid-cols-2">
+        {report.sections.map((s) => (
+          <section key={s.title} className={s.title === "Summary" ? "folio xl:col-span-2" : "folio"}>
+            <h2 className="mb-2 flex items-center gap-2 font-serif text-xl">
+              {s.title}
+              {s.status !== "verified" && <CircleAlert className="size-4 text-warn" aria-label="Not enough evidence" />}
+            </h2>
+            {s.status === "verified" && s.text ? (
+              <CitedText text={s.text} active={active} onCite={open} />
+            ) : (
+              <p className="text-ink-3">The paper doesn&apos;t give enough evidence for this section.</p>
             )}
-            {ex.datasets.length > 0 && (
-              <>
-                <dt className="text-ink-3">Datasets</dt>
-                <dd>{ex.datasets.join(", ")}</dd>
-              </>
-            )}
-            {ex.sample_size ? (
-              <>
-                <dt className="text-ink-3">Sample size</dt>
-                <dd>{ex.sample_size.toLocaleString()}</dd>
-              </>
-            ) : null}
-          </dl>
-          {ex.results.length > 0 && (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[480px] text-sm">
-                <thead>
-                  <tr className="border-b border-rule-2 text-left text-ink-3">
-                    <th className="py-2 pr-4 font-medium">Method</th>
-                    <th className="py-2 pr-4 font-medium">Dataset</th>
-                    <th className="py-2 pr-4 font-medium">Metric</th>
-                    <th className="py-2 pr-4 text-right font-medium">Value</th>
-                    <th className="py-2 font-medium">Page</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ex.results.map((r, i) => (
-                    <tr key={i} className="border-b border-rule" title={r.evidence}>
-                      <td className="py-2 pr-4">{r.method}</td>
-                      <td className="py-2 pr-4">{r.dataset}</td>
-                      <td className="py-2 pr-4">
-                        {r.metric} <span className="text-ink-3">{r.higher_is_better ? "(higher is better)" : "(lower is better)"}</span>
-                      </td>
-                      <td className="py-2 pr-4 text-right font-medium tabular-nums">{r.value.toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
-                      <td className="py-2">
-                        {r.page ? (
-                          <button className="text-pen underline underline-offset-2" onClick={() => onOpen({ marker: 0, chunk_id: "", doc_id: report.doc_id, title: report.title, page: r.page!, section: "", snippet: r.evidence, year: report.year })}>
-                            p. {r.page}
-                          </button>
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                    </tr>
+          </section>
+        ))}
+      </div>
+      <section className="folio">
+        <h2 className="mb-3 font-serif text-xl">Datasets and metrics</h2>
+        {ex?.results.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr>
+                  {["Method", "Dataset", "Metric", "Value", "Evidence"].map((h) => (
+                    <th className="p-2" key={h}>
+                      {h}
+                    </th>
                   ))}
-                </tbody>
-              </table>
-              <p className="mt-2 text-xs text-ink-3">Each number was found verbatim in the paper. Press a page to see it.</p>
-            </div>
-          )}
-        </section>
-      )}
+                </tr>
+              </thead>
+              <tbody>
+                {ex.results.map((r, i) => {
+                  if (!r.verified || !r.page || !r.evidence)
+                    return (
+                      <tr key={i}>
+                        <td colSpan={5} className="p-2 text-warn">
+                          Unverified · value withheld{" "}
+                          {r.page && (
+                            <button
+                              className="underline"
+                              onClick={() =>
+                                onOpen({
+                                  marker: i + 1,
+                                  doc_id: report.doc_id,
+                                  title: report.title,
+                                  year: report.year,
+                                  page: r.page!,
+                                  section: "Results",
+                                  snippet: r.evidence,
+                                  chunk_id: "",
+                                })
+                              }
+                            >
+                              Inspect p. {r.page}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  return (
+                    <tr key={i} className="border-t border-rule">
+                      {[r.method, r.dataset, r.metric, String(r.value), "Verified · p. " + r.page].map((v, j) => (
+                        <td key={j} className="p-2">
+                          <button
+                            className="text-left text-pen underline"
+                            onClick={() =>
+                              onOpen({
+                                marker: i + 1,
+                                doc_id: report.doc_id,
+                                title: report.title,
+                                year: report.year,
+                                page: r.page!,
+                                section: "Results",
+                                snippet: r.evidence,
+                                chunk_id: "",
+                              })
+                            }
+                          >
+                            {v}
+                          </button>
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>No numerical results could be linked to a passage.</p>
+        )}
+      </section>
 
       {report.warnings.length > 0 && <p className="text-sm text-ink-3">{report.warnings.join(" ")}</p>}
     </div>

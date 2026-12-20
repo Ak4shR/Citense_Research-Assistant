@@ -20,6 +20,9 @@ export function AnswerChecks({
   const [open, setOpen] = useState(false);
   const kept = sentences.filter((s) => !s.removed);
   const supported = kept.filter((s) => s.supported).length;
+  if (removed && !kept.length) {
+    return <p role="status" className="text-sm text-ink-2">We removed {removed} unsupported {removed === 1 ? "sentence" : "sentences"}. Try a narrower question or add another source.</p>;
+  }
   if (status === "insufficient" || status === "error" || !sentences.length) return null;
   const tone = faithfulness >= 0.8 ? "ok" : faithfulness >= 0.5 ? "warn" : "bad";
   return (
@@ -38,17 +41,15 @@ export function AnswerChecks({
       </button>
       {open && (
         <ul className="space-y-2 border-t border-rule px-3 py-3 text-sm">
-          {sentences.map((s, i) => (
+          {kept.map((s, i) => (
             <li key={i} className="flex gap-2">
-              {s.removed ? (
-                <CircleSlash className="mt-0.5 size-4 shrink-0 text-bad" aria-label="Removed" />
-              ) : s.supported ? (
+              {s.supported ? (
                 <CircleCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-label="Supported" />
               ) : (
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-label="Weakly supported" />
               )}
               <span className="min-w-0">
-                <span className={cx("font-serif text-[15px]", s.removed && "text-ink-3 line-through")}>{s.sentence}</span>
+                <span className="font-serif text-[15px]">{s.sentence}</span>
                 {s.reason && <span className="block text-xs text-ink-3">{s.reason}</span>}
               </span>
             </li>

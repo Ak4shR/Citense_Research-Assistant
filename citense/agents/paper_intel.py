@@ -29,7 +29,10 @@ Both pipelines work without a generative model (extractive fallback), so they ar
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 import re
+
+from ..extraction.extractor import located_results
 import time
 from typing import Any, Callable, Optional, TypedDict
 
@@ -241,11 +244,12 @@ def focus_passages(title: str, contexts: list[RetrievedChunk], k: int) -> list[R
 
     own = [rc for rc in contexts if kind(rc) < 3]
     pool = own if len(own) >= min(2, len(contexts)) else contexts
-    # The reranker's two best passages always stay (it may know better, e.g. limitations kept in an appendix);
-    # the rest of the room goes to the part of the paper that usually answers this section.
-    keep = pool[:2]
-    rest = sorted(pool[2:], key=kind)  # stable: keeps the reranker's order within each group
-    return (keep + rest)[:k]
+    # Prefer evidence in the matching section, preserving rerank order within ties.
+    # Retain an appendix leader: some papers move all limitations to the supplement.
+    # Keep direct matches for technical sections where results often span several headings.
+    if title not in {"Summary", "Research problem", "Key contributions"} or (pool and kind(pool[0]) == 2):
+        return (pool[:2] + sorted(pool[2:], key=kind))[:k]
+    return sorted(pool, key=kind)[:k]
 
 
 def _step(steps: list[AgentStep], agent: str, action: str, detail: str, t0: float) -> list[AgentStep]:
@@ -328,7 +332,7 @@ class PaperReportAgents(LiteratureReviewAgents):
             try:
                 ex = self.citense.extract(doc_id, use_llm=self.use_llm_extraction)
             except Exception as e:  # extraction is best-effort; the report still works without it
-                log.warning("Extraction failed for %s: %s", doc_id, e)
+                log.warning("Extraction failed")
                 ex = None
         corpus = [self.citense.db.get_full_text(d.doc_id) for d in self.citense.documents()[:60]]
         own = self.citense.db.get_full_text(doc_id)
@@ -350,14 +354,16 @@ class PaperReportAgents(LiteratureReviewAgents):
         verified = [s for s in sections if s.status == "verified"]
         overall = sum(s.faithfulness for s in verified) / len(verified) if verified else 0.0
         ex: Optional[PaperExtraction] = state.get("extraction")
+        if ex and ex.results:
+            ex = located_results(ex, self.citense.db.list_chunks(doc.doc_id))
         md = [f"# {doc.title}", "", f"_{', '.join(doc.authors[:6]) or 'Unknown authors'} · {doc.year or 'n.d.'}_", ""]
         if state.get("keywords"):
             md += ["**Keywords:** " + ", ".join(state["keywords"]), ""]
         for s in sections:
             md += [f"## {s.title}", "", s.text or "_Not enough evidence in the paper for this section._", ""]
-        if ex and ex.results:
+        if ex and any(r.verified for r in ex.results):
             md += ["## Reported results", "", "| Method | Dataset | Metric | Value |", "|---|---|---|---|"]
-            md += [f"| {r.method} | {r.dataset} | {r.metric} | {r.value:g} |" for r in ex.results]
+            md += [f"| {r.method} | {r.dataset} | {r.metric} | {r.value:g} (p. {r.page}) |" for r in ex.results if r.verified]
             md.append("")
         if references:
             md += ["## References", ""] + [f"[{r.marker}] p.{r.page}" + (f", {r.section}" if r.section else "")
@@ -455,7 +461,7 @@ class PaperComparisonAgents:
                 try:
                     ex = self.citense.extract(d, use_llm=self.use_llm_extraction)
                 except Exception as e:
-                    log.warning("Extraction failed for %s: %s", d, e)
+                    log.warning("Extraction failed")
             out[d] = ex
         n = sum(len(e.results) for e in out.values() if e)
         return {"extractions": out, "steps": _step(state["steps"], "Extractor", "extract",
@@ -501,7 +507,7 @@ class PaperComparisonAgents:
         if not ctx:
             return {a: INSUFFICIENT for a in self.aspects}
         if self.llm.is_extractive:
-            return {a: extractive_answer(q, ctx, max_sentences=2) for a, q in COMPARE_ASPECTS}
+            return {a: extractive_answer(q, ctx, max_sentences=2, check_question=False) for a, q in COMPARE_ASPECTS}
         guide = "\n".join(f"- {a}: {q}" for a, q in COMPARE_ASPECTS)
         user = f"PASSAGES:\n{format_context(ctx, 1400)}\n\nASPECTS:\n{guide}"
         try:
@@ -515,8 +521,8 @@ class PaperComparisonAgents:
                 out[a] = v if v and not v.lower().startswith("not reported") else INSUFFICIENT
             return out
         except (LLMError, ValueError, AttributeError, TypeError) as e:
-            log.warning("Analyst failed for %s, using extractive cells: %s", doc_id, e)
-            return {a: extractive_answer(q, ctx, max_sentences=2) for a, q in COMPARE_ASPECTS}
+            log.warning("Analyst failed, using extractive cells")
+            return {a: extractive_answer(q, ctx, max_sentences=2, check_question=False) for a, q in COMPARE_ASPECTS}
 
     def analyst(self, state: CompareState) -> dict:
         t0 = time.perf_counter()
@@ -543,17 +549,20 @@ class PaperComparisonAgents:
             ctx = state["contexts"].get(d, [])
             prep = PreparedQuery(question="", search_query="", contexts=ctx, messages=[],
                                  context_text=format_context(ctx))
-            for aspect, question in COMPARE_ASPECTS:
-                prep.question = question
-                raw = state["drafts"].get(d, {}).get(aspect, INSUFFICIENT)
-                ans = self.pipeline.finalize(prep, raw, strict=True)
-                text = _clean_section_text(ans.answer)
-                ok = (ans.status != "insufficient_evidence" and ans.citations and
-                      len(tokenize(re.sub(r"\[\d+\]", "", text))) >= 3)
-                new.append(ComparisonCell(doc_id=d, aspect=aspect, text=text if ok else NOT_REPORTED,
-                                          citations=ans.citations if ok else [],
-                                          faithfulness=ans.faithfulness if ok else 0.0,
-                                          status="verified" if ok else "not_reported"))
+            batch = getattr(getattr(self.pipeline, "nli", None), "batch", None)
+            drafts = state["drafts"].get(d, {})
+            with batch(drafts.values(), prep.contexts) if batch else nullcontext():
+                for aspect, question in COMPARE_ASPECTS:
+                    prep.question = question
+                    raw = state["drafts"].get(d, {}).get(aspect, INSUFFICIENT)
+                    ans = self.pipeline.finalize(prep, raw, strict=True)
+                    text = _clean_section_text(ans.answer)
+                    ok = (ans.status == "ok" and ans.citations and
+                          len(tokenize(re.sub(r"\[\d+\]", "", text))) >= 3)
+                    new.append(ComparisonCell(doc_id=d, aspect=aspect, text=text if ok else NOT_REPORTED,
+                                              citations=ans.citations if ok else [],
+                                              faithfulness=ans.faithfulness if ok else 0.0,
+                                              status="verified" if ok else "not_reported"))
         cells = keep + new
         verified = sum(c.status == "verified" for c in cells)
         return {"cells": cells, "attempts": attempts,
@@ -628,7 +637,7 @@ class PaperComparisonAgents:
                                      for b in data.get("best_for", []) if isinstance(b, dict)][:6],
                         "source": "llm"}
             except (LLMError, ValueError, AttributeError, TypeError) as e:
-                log.warning("Synthesizer failed, using rule-based summary: %s", e)
+                log.warning("Synthesizer failed, using rule-based summary")
         return {"synthesis": synthesis, "steps": _step(state["steps"], "Synthesizer", "synthesise",
                                                       f"summary from {synthesis['source']}", t0)}
 
@@ -646,7 +655,7 @@ class PaperComparisonAgents:
             sim = np.vstack(vecs) @ np.vstack(vecs).T
             return [[round(float(x), 3) for x in row] for row in sim]
         except Exception as e:
-            log.info("Similarity unavailable: %s", e)
+            log.info("Similarity unavailable")
             return []
 
     def composer(self, state: CompareState) -> dict:
@@ -657,10 +666,12 @@ class PaperComparisonAgents:
         exs = state.get("extractions") or {}
         results = []
         for d, e in exs.items():
-            for r in (e.results if e else []):
+            if not e or not e.results:
+                continue
+            for r in located_results(e, self.citense.db.list_chunks(d)).results:
                 results.append({"paper": names[d], "doc_id": d, "method": r.method, "dataset": r.dataset,
                                 "metric": r.metric, "value": r.value, "higher_is_better": r.higher_is_better,
-                                "page": r.page, "evidence": r.evidence[:300]})
+                                "page": r.page, "verified": r.verified, "evidence": r.evidence})
         syn = state["synthesis"]
         verified = [c for c in state["cells"] if c.status == "verified"]
         overall = sum(c.faithfulness for c in verified) / len(verified) if verified else 0.0
@@ -669,16 +680,14 @@ class PaperComparisonAgents:
         md = ["# Paper comparison", "", "| Aspect | " + " | ".join(names[d] for d in state["doc_ids"]) + " |",
               "|---|" + "---|" * len(state["doc_ids"])]
         for aspect in self.aspects:
-            row = [re.sub(r"\s*\[\d+\]", "", c.text).replace("|", "/").replace("\n", " ")
-                   for d in state["doc_ids"] for c in cells if c.doc_id == d and c.aspect == aspect]
+            row = [c.text.replace("|", "/").replace("\n", " ") for d in state["doc_ids"]
+                   for c in cells if c.doc_id == d and c.aspect == aspect]
             md.append(f"| **{aspect}** | " + " | ".join(row) + " |")
-        md += ["", "## Summary", "", syn["summary"], ""]
-        if syn["similarities"]:
-            md += ["## Similarities", ""] + [f"- {s}" for s in syn["similarities"]] + [""]
-        if syn["differences"]:
-            md += ["## Differences", ""] + [f"- {s}" for s in syn["differences"]] + [""]
-        if syn["best_for"]:
-            md += ["## Best for", ""] + [f"- **{b['paper']}**: {b['use_when']}" for b in syn["best_for"]] + [""]
+        md += ["", "## Evidence by cell", ""]
+        for cell in verified:
+            md.extend(f"- {names[cell.doc_id]}, {cell.aspect} [{ref.marker}], p. {ref.page}: {ref.snippet}"
+                      for ref in cell.citations)
+        md.append("")
         md += ["## Papers", ""] + [f"- **{names[d]}**: {docs[d].title} ({docs[d].year or 'n.d.'})" for d in state["doc_ids"]]
         steps = _step(state["steps"], "Composer", "assemble",
                       f"{len(verified)}/{len(cells)} verified cells, {len(results)} results", t0)

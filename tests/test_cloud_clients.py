@@ -187,7 +187,7 @@ def _ctx(text, i=0):
 
 def test_claims_match_what_the_fact_checker_sees():
     text = "Overview:\n- Hybrid search helps [1].\n- It needs tuning [2].\n\nShort. Also, BM25 is strong [1]."
-    assert answer_claims(text) == ["Hybrid search helps.", "It needs tuning.", "Also, BM25 is strong."]
+    assert answer_claims(text) == ["Hybrid search helps.", "It needs tuning.", "Short.", "Also, BM25 is strong."]
 
 
 def test_judge_scores_by_verdict_and_falls_back_when_it_fails():
@@ -228,3 +228,34 @@ def test_new_style_keys_go_in_the_apikey_header_only():
     assert s.requests[1][2]["headers"]["Authorization"] == "Bearer user.jwt.sig"
     Supabase("https://x.supabase.co", "eyJlegacy", session=s).select("papers")
     assert s.requests[2][2]["headers"]["Authorization"] == "Bearer eyJlegacy"
+
+
+def test_quota_timeout_never_replays_a_debit():
+    session = Session(Resp(503, {"message": "temporary"}), Resp(200, True))
+    client = Supabase("https://x.supabase.co", "anon", session=session)
+    with pytest.raises(SupabaseError):
+        client.rpc("consume_quota", {})
+    assert len(session.requests) == 1
+
+
+def test_cell_batch_keeps_verdicts_local_and_separate():
+    ctx = [_ctx("A first statement. A second statement.")]
+    llm = FakeLLM(replies=[json.dumps({"claims": [
+        {"claim": 1, "verdict": "supported", "passages": [1]},
+        {"claim": 2, "verdict": "contradicted", "passages": []}]})])
+    nli = JudgedNLI(llm)
+    with nli.batch(["A first statement [1].", "A second statement [1]."], ctx):
+        assert nli.verdict("A first statement", ctx[0].chunk.text) == "supported"
+        assert nli.verdict("A second statement", ctx[0].chunk.text) == "contradicted"
+    assert len(llm.calls) == 1
+    assert nli.verdict("A first statement", ctx[0].chunk.text) is None
+
+
+def test_worker_deadline_stops_database_retries():
+    from unittest.mock import Mock
+    http = Mock()
+    client = Supabase("http://localhost", "offline", session=http)
+    client.deadline = 0
+    with pytest.raises(SupabaseError, match="deadline"):
+        client.select("papers")
+    http.request.assert_not_called()

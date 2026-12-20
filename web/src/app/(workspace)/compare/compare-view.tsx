@@ -1,18 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CircleAlert, Download, RefreshCw } from "lucide-react";
 import { getPapers } from "@/lib/data";
 import { useAsync } from "@/lib/hooks";
+import { PartialEvidence } from "@/components/partial-evidence";
 import { useAgentJob } from "@/lib/job";
-import type { Citation, Comparison, ComparisonResult, Paper } from "@/lib/types";
+import type { Citation, Comparison, Paper } from "@/lib/types";
 import { AgentFlow } from "@/components/agent-flow";
 import { CitedText } from "@/components/cited-text";
 import { download } from "@/components/report-view";
 import { SourceDrawer } from "@/components/source-drawer";
 import { Button, EmptyState, ErrorNote, Skeleton, StatusPill, percent } from "@/components/ui";
+
+const Results = dynamic(() => import("@/components/verified-results"));
 
 function shortName(title: string, n = 4) {
   const head = title.split(/[:—–]\s|\s-\s/)[0].trim();
@@ -43,7 +47,14 @@ export function CompareView() {
 
   if (ids.length < 2) {
     return (
-      <EmptyState title="Choose papers to compare" action={<Link href="/library" className="font-medium text-pen">Go to your projects</Link>}>
+      <EmptyState
+        title="Choose papers to compare"
+        action={
+          <Link href="/library" className="font-medium text-pen">
+            Go to your projects
+          </Link>
+        }
+      >
         In a project, tick two to six papers and press Compare.
       </EmptyState>
     );
@@ -59,7 +70,7 @@ export function CompareView() {
         </Link>
       )}
       <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Comparing {ids.length} papers</h1>
+        <h1 className="font-serif text-4xl tracking-tight">Comparing {ids.length} papers</h1>
         {comp && (
           <div className="flex gap-1">
             <Button variant="ghost" size="sm" onClick={() => download("comparison.md", comp.report_markdown)}>
@@ -88,64 +99,77 @@ export function CompareView() {
         ))}
       </ol>
 
-      {(job.running || (!comp && Object.keys(job.flow).length > 0)) && (
+      {job.running && (
         <div className="mt-6 space-y-3">
           <AgentFlow kind="compare" state={job.flow} message={job.message} />
-          <p className="text-sm text-ink-3">Comparisons of the demo papers are shared and appear instantly; new ones take one to three minutes.</p>
+          <p className="text-sm text-ink-3">
+            Each paper is saved after checking. Reopen this comparison to resume.
+          </p>
         </div>
       )}
       <div className="mt-4">
         <ErrorNote error={job.error} onRetry={() => run()} />
       </div>
+      <PartialEvidence parts={job.parts} open={setSource} />
       {comp && <Dashboard comp={comp} papers={byId} onOpen={setSource} />}
       <SourceDrawer citation={source} onClose={() => setSource(null)} />
     </div>
   );
 }
 
-function Dashboard({ comp, papers, onOpen }: { comp: Comparison; papers: Map<string, Paper>; onOpen: (c: Citation) => void }) {
+function Dashboard({
+  comp,
+  papers,
+  onOpen,
+}: {
+  comp: Comparison;
+  papers: Map<string, Paper>;
+  onOpen: (c: Citation) => void;
+}) {
   const letter = (id: string) => String.fromCharCode(65 + comp.doc_ids.indexOf(id));
   const name = (id: string) => shortName(comp.titles[id] ?? papers.get(id)?.title ?? id);
   return (
-    <div className="mt-8 space-y-12">
-      <section className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        <div>
-          <h2 className="text-lg font-semibold">In short</h2>
-          <p className="prose-read mt-2">{comp.summary}</p>
-          {comp.best_for.length > 0 && (
-            <dl className="mt-5 space-y-3">
-              {comp.best_for.map((b) => (
-                <div key={b.paper}>
-                  <dt className="font-medium">{b.paper}</dt>
-                  <dd className="text-ink-2">Use when {b.use_when.replace(/^use (it )?when /i, "")}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-        <div className="space-y-6">
-          {comp.similarities.length > 0 && (
-            <div>
-              <h3 className="font-semibold">What they share</h3>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink-2">{comp.similarities.map((s) => <li key={s}>{s}</li>)}</ul>
-            </div>
-          )}
-          {comp.differences.length > 0 && (
-            <div>
-              <h3 className="font-semibold">Where they differ</h3>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink-2">{comp.differences.map((s) => <li key={s}>{s}</li>)}</ul>
-            </div>
-          )}
-        </div>
+    <div className="comparison mt-8 space-y-12">
+      <section className="folio">
+        <h2 className="font-serif text-2xl">Timeline of approaches</h2>
+        <ol className="mt-4 grid gap-4 md:grid-cols-2">
+          {[...comp.doc_ids]
+            .sort((a, b) => (comp.years[a] ?? Infinity) - (comp.years[b] ?? Infinity))
+            .map((id) => {
+              const cell = comp.cells.find(
+                (c) => c.doc_id === id && c.aspect === "Approach & architecture" && c.status === "verified",
+              );
+              return (
+                <li className="border-l-2 border-pen pl-4" key={id}>
+                  <Link href={"/papers/" + id} className="font-medium text-pen">
+                    {comp.years[id] ?? "Undated"} · {name(id)}
+                  </Link>
+                  {cell && (
+                    <CitedText
+                      text={cell.text}
+                      onCite={(n) => {
+                        const ref = cell.citations.find((c) => c.marker === n);
+                        if (ref) onOpen(ref);
+                      }}
+                    />
+                  )}
+                </li>
+              );
+            })}
+        </ol>
       </section>
-
       <section>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">Side by side</h2>
-          <StatusPill status={comp.overall_faithfulness >= 0.8 ? "ok" : "warn"}>Average support {percent(comp.overall_faithfulness)}</StatusPill>
+          <StatusPill status={comp.overall_faithfulness >= 0.8 ? "ok" : "warn"}>
+            Average support {percent(comp.overall_faithfulness)}
+          </StatusPill>
         </div>
         <div className="mt-3 overflow-x-auto rounded-[var(--radius-panel)] border border-rule bg-sheet">
-          <table className="w-full min-w-[720px] table-fixed text-left">
+          <table
+            className="w-full min-w-[720px] table-fixed text-left"
+            style={{ minWidth: 144 + comp.doc_ids.length * 255 }}
+          >
             <thead>
               <tr className="border-b border-rule-2">
                 <th className="w-36 px-4 py-3 text-sm font-medium text-ink-3">Aspect</th>
@@ -168,11 +192,15 @@ function Dashboard({ comp, papers, onOpen }: { comp: Comparison; papers: Map<str
                     const refs = new Map((cell?.citations ?? []).map((c) => [c.marker, c]));
                     return (
                       <td key={d} className="px-4 py-4">
-                        {cell?.text ? (
-                          <CitedText text={cell.text} className="text-[15px] leading-relaxed" onCite={(n) => refs.get(n) && onOpen(refs.get(n)!)} />
+                        {cell?.status === "verified" && cell.text && cell.citations.length ? (
+                          <CitedText
+                            text={cell.text}
+                            className="text-[15px] leading-relaxed"
+                            onCite={(n) => refs.get(n) && onOpen(refs.get(n)!)}
+                          />
                         ) : (
                           <span className="inline-flex items-center gap-1 text-sm text-ink-3">
-                            <CircleAlert className="size-3.5" /> Not stated in the paper
+                            <CircleAlert className="size-3.5" /> No verified passage
                           </span>
                         )}
                       </td>
@@ -185,12 +213,39 @@ function Dashboard({ comp, papers, onOpen }: { comp: Comparison; papers: Map<str
         </div>
       </section>
 
-      {comp.results.length > 0 && <Results results={comp.results} letter={letter} />}
-
+      <Results results={comp.results} open={onOpen} />
+      <section>
+        <h2 className="font-serif text-2xl">Agreements and conflicts</h2>
+        <p className="mt-1 text-ink-2">
+          Inspect checked findings together. A difference in experimental setup alone cannot establish a conflict.
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {comp.cells
+            .filter((c) => c.aspect === "Key results" && c.status === "verified")
+            .map((c) => (
+              <article key={c.doc_id} className="folio">
+                <h3 className="font-semibold">{name(c.doc_id)}</h3>
+                <CitedText
+                  text={c.text}
+                  onCite={(n) => {
+                    const ref = c.citations.find((r) => r.marker === n);
+                    if (ref) onOpen(ref);
+                  }}
+                />
+              </article>
+            ))}
+        </div>
+        {!comp.cells.some((c) => c.aspect === "Key results" && c.status === "verified") && (
+          <p>No verified results to compare.</p>
+        )}
+      </section>
       {comp.similarity.length > 1 && (
         <section>
           <h2 className="text-lg font-semibold">How close the topics are</h2>
-          <p className="mt-1 max-w-[65ch] text-sm text-ink-3">Similarity of each pair&apos;s text, from their passage embeddings. Higher means the papers cover more of the same ground.</p>
+          <p className="mt-1 max-w-[65ch] text-sm text-ink-3">
+            Similarity of each pair&apos;s text, from their passage embeddings. Higher means the papers cover more of
+            the same ground.
+          </p>
           <Heatmap ids={comp.doc_ids} matrix={comp.similarity} letter={letter} name={name} />
         </section>
       )}
@@ -198,64 +253,17 @@ function Dashboard({ comp, papers, onOpen }: { comp: Comparison; papers: Map<str
   );
 }
 
-/** Reported numbers grouped by dataset and metric; the best value in each group is marked. */
-function Results({ results, letter }: { results: ComparisonResult[]; letter: (id: string) => string }) {
-  const groups = useMemo(() => {
-    const m = new Map<string, ComparisonResult[]>();
-    for (const r of results) {
-      const k = `${r.dataset}|${r.metric}`;
-      m.set(k, [...(m.get(k) ?? []), r]);
-    }
-    return [...m.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 8);
-  }, [results]);
-  return (
-    <section>
-      <h2 className="text-lg font-semibold">Reported results</h2>
-      <p className="mt-1 text-sm text-ink-3">Numbers as each paper reports them. Setups can differ, so compare within a paper&apos;s own conditions.</p>
-      <div className="mt-4 grid gap-8 md:grid-cols-2">
-        {groups.map(([key, rows]) => {
-          const [dataset, metric] = key.split("|");
-          const higher = rows[0].higher_is_better;
-          const max = Math.max(...rows.map((r) => Math.abs(r.value))) || 1;
-          const best = higher ? Math.max(...rows.map((r) => r.value)) : Math.min(...rows.map((r) => r.value));
-          const sorted = [...rows].sort((a, b) => (higher ? b.value - a.value : a.value - b.value)).slice(0, 8);
-          return (
-            <figure key={key}>
-              <figcaption className="text-sm">
-                <span className="font-medium">{metric}</span> on {dataset} <span className="text-ink-3">({higher ? "higher" : "lower"} is better)</span>
-              </figcaption>
-              <ul className="mt-2 space-y-1.5">
-                {sorted.map((r, i) => (
-                  <li key={i} className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 text-sm" title={r.evidence}>
-                    <span className="truncate text-ink-2">
-                      <span className="mr-1 font-semibold text-ink">{letter(r.doc_id)}</span>
-                      {r.method}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span
-                        className="h-3.5 rounded-r-[4px]"
-                        style={{
-                          width: `${Math.max(2, (Math.abs(r.value) / max) * 100) * 0.78}%`,
-                          background: r.value === best ? "var(--color-pen)" : "color-mix(in srgb, var(--color-pen) 35%, white)",
-                        }}
-                      />
-                      <span className="tabular-nums text-ink">
-                        {r.value.toLocaleString(undefined, { maximumFractionDigits: 3 })}
-                        {r.value === best && <span className="ml-1 text-ink-3">best</span>}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </figure>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function Heatmap({ ids, matrix, letter, name }: { ids: string[]; matrix: number[][]; letter: (id: string) => string; name: (id: string) => string }) {
+function Heatmap({
+  ids,
+  matrix,
+  letter,
+  name,
+}: {
+  ids: string[];
+  matrix: number[][];
+  letter: (id: string) => string;
+  name: (id: string) => string;
+}) {
   const off = matrix.flatMap((row, i) => row.filter((_, j) => j !== i));
   const lo = Math.min(...off);
   const hi = Math.max(...off);
@@ -287,8 +295,11 @@ function Heatmap({ ids, matrix, letter, name }: { ids: string[]; matrix: number[
                     <div
                       className="flex size-14 items-center justify-center rounded-[4px] tabular-nums"
                       style={{
-                        background: i === j ? "var(--color-rule)" : `color-mix(in srgb, var(--color-pen) ${Math.round(12 + t * 70)}%, white)`,
-                        color: t > 0.55 && i !== j ? "#fff" : "var(--color-ink)",
+                        background:
+                          i === j
+                            ? "var(--color-rule)"
+                            : `color-mix(in srgb, var(--color-pen) ${Math.round(6 + t * 20)}%, var(--color-sheet))`,
+                        color: "var(--color-ink)",
                       }}
                       title={`${name(a)} and ${name(b)}: ${v.toFixed(2)}`}
                     >

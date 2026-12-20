@@ -1,0 +1,41 @@
+# Engineering decisions
+
+## Phase 4
+
+- Keep the existing free provider chain and manual evaluation schedule. Automated checks run on local fixtures and the checksum-pinned corpus. No live database, embedding index, authentication or provider configuration changes.
+- Preserve the reviewed branch stack. Each pull request targets the previous phase. Production stays on main until the owner merges.
+- Progress events replace public drafts. Only the checked answer is saved and unsupported text stays out of public sentence metadata.
+- Use the existing self-hosted serif and sans faces, semantic colors and system appearance by default. Remember explicit preferences locally. The original PDF page stays on a white sheet to preserve charts and scanned images, surrounded by the themed reader and evidence controls.
+- Show existing reports and activity only within the authorized project. Never start model work from navigation. Treat account quotas as an upper bound since other users on a shared network may also consume its allowance.
+- Research notes use two fixed sections, saving the planning call. The preview counts logical model operations for two passes, excluding provider retries. Report batches default to three and stop on error. Reading activity uses reports and cited answers because there is no persistent open event.
+- The map is built on demand from readable bibliography titles, with at most five spaced Semantic Scholar corroborations for papers with public IDs. Never send uploaded text to Scholar. These are candidate references, with exact page evidence. Ambiguous titles are skipped. Method groups require matching text in a verified section and its passage, leaving other papers unclassified.
+- Keep chart scales local to the comparison route. Only chart exact, page-backed percentages from distinct papers with the same dataset, metric and direction. Show cited findings together for interpretation. Differences alone cannot establish a scientific contradiction. Omit unchecked free-form synthesis from comparison exports.
+- Bump cached report and comparison results to cloud-5. Saved extracts are checked again against chunks. Regeneration can consume quota. Do not automatically reseed the live demo.
+- Project-scoped digest IDs deduplicate new PDF uploads through the existing primary key. Avoid replaying ambiguous non-idempotent writes. Failed imports can be claimed again. Legacy rows have random IDs, and storage cleanup for abandoned uploads remains separate.
+- The 120-page cloud limit now rejects long PDFs before extraction to avoid silently losing evidence. Parser isolation and fully automatic recovery of interrupted cloud imports remain release risks.
+
+## Phase 5
+
+- Keep CI on pull requests, main and manual dispatch. Cancel superseded runs to avoid duplicate work. The 85% gate measures aggregate lines across both Python packages. Publish every module, including those below 85%.
+- Freeze the offline minimums in evals/regression.py with small tolerances for ranking variation. Zero paper diversions and all six blocker checks remain mandatory. These checks cannot establish hosted model quality.
+- Run browser tests against a local fake auth exchange and disposable users. Check the real web request and streamed response together. Use platform-specific Chromium snapshots with 2.5% pixel tolerance and size-specific baselines. Check serious and critical axe results with WCAG through 2.2 tags. Automated checks cover selected flows only.
+
+## Phase 6
+
+- Keep the release on hold. A successful build does not exercise protected previews, hosted inference or production configuration. Vercel authentication redirects and the connector's unavailable deployment blocked application-level smoke checks. Keep protection intact.
+- Require the 13 GitHub Actions contexts on main via the Citense release checks ruleset. It applies only to main. Merge the stack into its preceding branches before the final main review so the final PR includes the workflow definitions. No branch was merged by the assistant.
+- Maintain separate Linux visual baselines after CI showed platform rendering differences. Preserve the 2.5% tolerance, include direct keyboard access to the PDF scroller and rerun browser checks on both platforms.
+- Keep the 55-question hosted run manual. Use only the existing 17-case panel for the historical diagnosis. Four misses lacked visible gold passages and two had visible evidence but failed generation or grading.
+
+## Bounded research jobs
+- A poll claims one paper or one report/review section. A FastAPI background task finishes that unit after the response. The browser drives subsequent polls, so closing it pauses scheduling after the current unit. Repeat the same action to resume. A 120-second lease recovers an interrupted worker. Checkpoints are pruned on new work after one day and removed on paper or account deletion.
+- Hosted work requires the new SQL migration and existing service role. Only checkpoint and budget operations use elevated access. Paper access is rechecked with the caller's token. Deploy the migration to an isolated preview database before testing, then obtain operator approval before production rollout.
+- Comparison cells share one fact-check batch per paper, with smaller context windows. Existing report references guide retrieval and are checked against the paper again. The worker uses one pass and deterministic synthesis to limit cost. This can reduce recall. Hosted evaluations are paused.
+- A rolling database reservation estimates Groq tokens for these jobs only. Interactive traffic and provider token accounting can still result in limits. No provider retry sleeps in the worker. Per-request timeouts and a generation deadline bound normal work, but do not guarantee the latency target.
+- Run `python -m scripts.build_demo` after bumping RESULTS_VERSION with all five pinned PDFs available. Editorial captions have literal passage anchors. The bundle omits scores that require live embeddings. It covers all 26 subsets and the full library's notes. Custom review topics still run separately.
+
+## Highlighter and rollout
+
+- Use the existing self-hosted Source Serif 4 and Schibsted Grotesk. Reserve saturated yellow for evidence, the primary invitation and active controls. Use a darker marker under light text in dark mode. The animated connector tracks the citation button and the source line, with movement disabled on reduced motion.
+- Capture the marketing visuals from working components with the public PDFs. Pair the previous and current local builds on identical browser fixtures, then add a second gallery showing the actual five-paper edition.
+- Keep database access bounded in worker requests. Three failed attempts on the same step require a new quota check before another attempt. Keep the partial results when the check fails.

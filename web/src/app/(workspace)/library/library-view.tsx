@@ -25,11 +25,11 @@ export function LibraryView() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10 lg:px-10">
+    <div className="library-index mx-auto max-w-5xl px-6 py-10 lg:px-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-          <p className="mt-1 text-ink-2">A project is a set of papers you read, question and compare together.</p>
+          <p className="mt-1 text-ink-2">Open a project to read, question and compare its papers.</p>
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus className="size-4" /> New project

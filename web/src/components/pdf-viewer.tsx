@@ -100,7 +100,7 @@ export default function PdfViewer({ url, target, onPages }: { url: string; targe
   }
 
   return (
-    <div ref={box} className="h-full overflow-y-auto bg-[#e6e9f0] px-4 py-4">
+    <div ref={box} role="region" aria-label="PDF pages" tabIndex={0} className="h-full overflow-y-auto bg-rule px-4 py-4">
       <Document
         file={url}
         options={DOC_OPTIONS}
@@ -116,7 +116,7 @@ export default function PdfViewer({ url, target, onPages }: { url: string; targe
         }
       >
         {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => (
-          <div key={p} data-page={p} className="mx-auto mb-4 bg-white shadow-sm" style={{ width, minHeight: visible.has(p) ? undefined : width * 1.29 }}>
+          <div key={p} data-page={p} className="mx-auto mb-4 bg-white shadow-sm" style={{ width, minHeight: width * 1.29 }}>
             {visible.has(p) && (
               <Page
                 pageNumber={p}

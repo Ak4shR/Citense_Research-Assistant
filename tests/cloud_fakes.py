@@ -47,8 +47,9 @@ class FakeDB:
         "reviews": {"project_id": None},
         "extractions": {},
         "usage_events": {},
+        "work_items": {},
     }
-    UNIQUE = {"reports": ("paper_id", "owner"), "comparisons": ("cache_key", "owner"), "extractions": ("paper_id",),
+    UNIQUE = {"work_items": ("id",), "papers": ("id",), "reports": ("paper_id", "owner"), "comparisons": ("cache_key", "owner"), "extractions": ("paper_id",),
               "chunks": ("id",)}
 
     def __init__(self):
@@ -105,6 +106,8 @@ class FakeDB:
 def _match(row: dict, filters) -> bool:
     for col, op, val in filters or []:
         v = row.get(col)
+        if op == "gt" and str(v) <= str(val):
+            return False
         if op == "eq" and str(v).lower() != str(val).lower():
             return False
         if op == "neq" and str(v) == str(val):
@@ -147,7 +150,17 @@ class FakeSupabase:
             rows = rows[:limit]
         if columns != "*":
             cols = [c.strip() for c in columns.split(",")]
-            rows = [{c: r.get(c) for c in cols} for r in rows]
+            def project(row, col):
+                value = row
+                for key in col.split(":")[-1].replace("->>", "->").split("->"):
+                    if isinstance(value, dict):
+                        value = value.get(key)
+                    elif isinstance(value, list) and key.isdigit() and int(key) < len(value):
+                        value = value[int(key)]
+                    else:
+                        return None
+                return value
+            rows = [{c.split(":")[0]: project(r, c) for c in cols} for r in rows]
         return copy.deepcopy(rows)
 
     def select_one(self, table, columns="*", filters=None):

@@ -1,0 +1,192 @@
+{
+ "Summary": {
+  "attention": [
+   1,
+   2,
+   10
+  ],
+  "rag": [
+   1,
+   2,
+   9
+  ],
+  "dpr": [
+   1,
+   2,
+   9
+  ],
+  "colbert": [
+   1,
+   2,
+   3,
+   9
+  ],
+  "selfrag": [
+   1,
+   2,
+   3,
+   10
+  ]
+ },
+ "Research problem": {
+  "attention": [
+   1,
+   2
+  ],
+  "rag": [
+   1,
+   2
+  ],
+  "dpr": [
+   1,
+   2
+  ],
+  "colbert": [
+   1,
+   2
+  ],
+  "selfrag": [
+   1,
+   2,
+   3
+  ]
+ },
+ "Key contributions": {
+  "attention": [
+   1,
+   2,
+   10
+  ],
+  "rag": [
+   1,
+   2,
+   9
+  ],
+  "dpr": [
+   1,
+   2,
+   9
+  ],
+  "colbert": [
+   1,
+   2,
+   3,
+   9
+  ],
+  "selfrag": [
+   1,
+   2,
+   3,
+   10
+  ]
+ },
+ "Method & architecture": {
+  "attention": [
+   3,
+   4,
+   5,
+   6
+  ],
+  "rag": [
+   2,
+   3,
+   4
+  ],
+  "dpr": [
+   2,
+   3,
+   4
+  ],
+  "colbert": [
+   3,
+   4,
+   5,
+   6
+  ],
+  "selfrag": [
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ "Data & experimental setup": {
+  "attention": [
+   7,
+   8
+  ],
+  "rag": [
+   4,
+   5
+  ],
+  "dpr": [
+   4,
+   5,
+   7
+  ],
+  "colbert": [
+   6,
+   7
+  ],
+  "selfrag": [
+   6,
+   7
+  ]
+ },
+ "Key results": {
+  "attention": [
+   1,
+   8,
+   9,
+   10
+  ],
+  "rag": [
+   1,
+   6,
+   7,
+   8
+  ],
+  "dpr": [
+   1,
+   5,
+   6,
+   7,
+   8
+  ],
+  "colbert": [
+   1,
+   7,
+   8,
+   9
+  ],
+  "selfrag": [
+   1,
+   8,
+   9,
+   10
+  ]
+ },
+ "Limitations & future work": {
+  "attention": [
+   7,
+   10
+  ],
+  "rag": [
+   9,
+   10
+  ],
+  "dpr": [
+   7,
+   9
+  ],
+  "colbert": [
+   8,
+   9
+  ],
+  "selfrag": [
+   9,
+   10,
+   11
+  ]
+ }
+}

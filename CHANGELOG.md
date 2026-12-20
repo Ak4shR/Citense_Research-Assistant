@@ -1,0 +1,44 @@
+# Changelog
+
+## Phase 8 — Highlighter
+
+- Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
+- Publish [before and after screenshots](docs/highlighter/README.md), local measurements and updated visual checks.
+
+## Phase 7 — Research job performance
+
+- Persist one paper or section per step. Reuse report sources, batch comparison checks and reserve fallback capacity before sending requests.
+- Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
+
+## Phase 6 — Release review
+
+- Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.
+- Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
+
+## Phase 5 — Regression coverage
+
+- Add generated citation cases, PDF ingestion and quota tests, an Ask stream contract check, account flows, keyboard checks, axe and responsive screenshots.
+- Gate CI on offline metrics, dependency audits and aggregate line coverage. Restrict HTTP load checks to loopback.
+
+## Phase 4 — Research workspace
+
+- Stream progress before checked answers. Redact operational details and reject malformed quota responses.
+- Add project activity, explicit notes, a reference map, appearance controls and a keyboard command menu.
+- Connect result rows to passages and withhold unverified values. See [screenshots and measurements](docs/quality/README.md).
+
+## Phase 3 — Verification and retrieval
+
+- Added [metered Workers AI evaluations and paired results](evals/PHASE3.md) on public demo papers.
+- Tightened source checks, routed non-research requests, improved follow-up and report ranking, and skipped unnecessary refusal checks.
+- Restricted hosted inference to direct Workers AI and Groq with operator-confirmed zero data retention. Saved results rebuild on next use.
+- Five mandatory cases now pass. C3 remains release-blocking until verified streaming ships.
+
+## Phase 2 — Research evaluation baseline
+
+- Added a checksum-pinned public paper downloader, 55 core questions, 15 paraphrase families, 15 conversations and 52 labelled routing examples.
+- Recorded the [offline baseline](evals/baseline/results.md) for the five demo papers, including report citation relevance and confidence intervals.
+- Added six mandatory verification checks and a pull request evaluation job. All six checks currently fail on the audited application.
+
+## Phase 1 — Audit
+
+- Reviewed the deployed application and repository at `a3a1737` and ran existing tests against local fakes and PostgreSQL. No application code changed.

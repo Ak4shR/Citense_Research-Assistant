@@ -139,7 +139,7 @@ class OpenAICompatibleClient:
                 retry_after = r.headers.get("Retry-After", "")
                 if retry_after.replace(".", "", 1).isdigit():
                     delay = min(float(retry_after), 30.0)
-            log.warning("LLM request failed (%s); retrying in %.1fs", last, delay)
+            log.warning("LLM request failed. Retrying in %.1fs", delay)
             time.sleep(delay)
             delay = min(delay * 2, 30.0)
         raise LLMError(last or "LLM request failed")
@@ -276,7 +276,7 @@ class RouterClient:
         with self._lock:
             self._until[client.name] = time.time() + (self.cooldown_s * 20 if long_wait else self.cooldown_s)
             self.last_errors[client.name] = str(err)[:300]
-        log.warning("Provider %s failed (%s); trying the next one", client.name, str(err)[:160])
+        log.warning("Provider %s failed. Trying the next one", client.name)
 
     def generate(self, messages, *, temperature=0.1, max_tokens=900, json_schema=None) -> str:
         errors = []

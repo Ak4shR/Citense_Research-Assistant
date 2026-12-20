@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from enum import Enum
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator, Optional, Union
 
@@ -19,6 +20,11 @@ from .query_transform import transform_query
 from .verification import NLIScorer
 
 log = logging.getLogger(__name__)
+
+
+class AskStage(Enum):
+    WRITING = "writing"
+    CHECKING = "checking"
 
 
 @dataclass
@@ -90,7 +96,7 @@ class RAGPipeline:
                 sp.outputs = out
             return out if 3 < len(out) < 400 else question
         except LLMError as e:
-            log.warning("Condense step failed, using raw question: %s", e)
+            log.warning("Condense step failed, using raw question")
             return question
 
     def prepare(
@@ -119,6 +125,8 @@ class RAGPipeline:
         use_rw = self.settings.use_query_rewriting if use_rw is None else use_rw
         use_hyde = self.settings.use_hyde if use_hyde is None else use_hyde
         cfg = retrieval_config_from(self.settings, **retrieval_overrides)
+        cfg.conversation = history
+        cfg.original_question = q
         warnings: list[str] = []
         rewrites: list[str] = []
         hyde: list[str] = []
@@ -209,17 +217,22 @@ class RAGPipeline:
             return ans
 
     def ask_stream(self, question: str, doc_ids=None, year_range=None, history=None,
-                   **overrides) -> Iterator[Union[str, GroundedAnswer]]:
-        """Yield answer text pieces as they are generated; the final item is the GroundedAnswer."""
+                   *, progress_only: bool = False, **overrides) -> Iterator[Union[str, AskStage, GroundedAnswer]]:
+        """Web clients receive stage transitions instead of raw pieces before the final answer."""
         with self.tracer.span("ask_stream", "chain", inputs={"question": question}) as root:
             try:
                 prepared = self.prepare(question, doc_ids, year_range, history, **overrides)
             except Exception as e:
                 yield self._error(question, e)
                 return
+            if progress_only and prepared.contexts:
+                yield AskStage.WRITING
             if not prepared.contexts or self.llm.is_extractive:
                 raw = extractive_answer(prepared.question, prepared.contexts) if prepared.contexts else INSUFFICIENT
-                yield raw
+                if progress_only:
+                    yield AskStage.CHECKING
+                else:
+                    yield raw
                 ans = self.finalize(prepared, raw)
                 ans.trace_id = root.span_id
                 yield ans
@@ -233,16 +246,19 @@ class RAGPipeline:
                             continue
                         piece = piece if isinstance(piece, str) else str(piece)
                         pieces.append(piece)
-                        yield piece
+                        if not progress_only:
+                            yield piece
                     sp.outputs = "".join(pieces)
             except LLMError as e:
                 yield self._error(question, e, prepared)
                 return
             except Exception as e:  # never surface a raw stack/validation error to the reader
-                log.exception("Streaming generation failed")
+                log.warning("Streaming generation failed")
                 yield self._error(question, LLMError(f"The AI service returned an unexpected response ({type(e).__name__})."),
                                   prepared)
                 return
+            if progress_only:
+                yield AskStage.CHECKING
             ans = self.finalize(prepared, "".join(pieces), (time.perf_counter() - t) * 1000)
             ans.trace_id = root.span_id
             root.outputs = {"status": ans.status, "faithfulness": ans.faithfulness}

@@ -44,6 +44,7 @@ class Supabase:
         self.key = key
         self.token = token
         self.timeout = timeout
+        self.deadline = None
         self.http = session or requests.Session()
 
     def with_token(self, token: Optional[str]) -> "Supabase":
@@ -64,16 +65,25 @@ class Supabase:
     def _request(self, method: str, path: str, *, params=None, json_body=None, data=None, headers=None,
                  retries: int = 2) -> requests.Response:
         url = f"{self.url}{path}"
+        # A timeout after a successful insert or quota debit must not replay the write.
+        if method not in ("GET", "HEAD") and "resolution=merge-duplicates" not in (headers or {}).get("Prefer", ""):
+            retries = 0
         for attempt in range(retries + 1):
+            timeout = self.timeout
+            if self.deadline is not None:
+                remaining = self.deadline - time.monotonic()
+                if remaining < 0.1:
+                    raise SupabaseError(503, "worker deadline reached")
+                timeout = min(timeout, remaining, 5)
             try:
                 r = self.http.request(method, url, params=params, json=json_body, data=data,
-                                      headers=self._headers(headers), timeout=self.timeout)
+                                      headers=self._headers(headers), timeout=timeout)
             except requests.RequestException as e:
                 if attempt < retries:
                     time.sleep(0.5 * (attempt + 1))
                     continue
                 raise SupabaseError(503, f"database unreachable ({type(e).__name__})") from e
-            if r.status_code in (502, 503, 504) and attempt < retries:
+            if r.status_code in (429, 502, 503, 504) and attempt < retries:
                 time.sleep(0.5 * (attempt + 1))
                 continue
             if r.status_code >= 400:

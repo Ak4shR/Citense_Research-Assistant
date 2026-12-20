@@ -8,9 +8,9 @@ import type { Answer, Citation, Conversation } from "@/lib/types";
 import { AnswerChecks } from "./checks";
 import { CitedText } from "./cited-text";
 import { SourceList } from "./sources";
-import { Button, ErrorNote, Spinner, cx, timeAgo } from "./ui";
+import { Button, ErrorNote, Spinner, timeAgo } from "./ui";
 
-type Turn = { id: string; question: string; text: string; answer: Answer | null; stage?: string; error?: string };
+type Turn = { id: string; question: string; text: string; answer: Answer | null; stage?: string; papers?: number; error?: string };
 
 /** The source sentence(s) that support the claims citing marker n (more precise than the whole passage). */
 function evidenceFor(a: Answer, n: number): string | undefined {
@@ -18,16 +18,19 @@ function evidenceFor(a: Answer, n: number): string | undefined {
 }
 
 const STAGE: Record<string, string> = {
+  understanding: "Understanding your question…",
   searching: "Searching the papers…",
   writing: "Writing the answer…",
-  checked: "Checking every sentence against its source…",
+  checking: "Checking each sentence against its sources…",
+  checked: "Saving the checked answer…",
 };
 
 /**
- * Ask questions about a project or specific papers. Answers stream in, then arrive checked: unsupported
+ * Ask questions about a project or specific papers. Progress streams while the draft stays private. Unsupported
  * sentences are removed and each citation opens its passage. Give it a `key` per scope to start afresh.
  */
 export function Chat({
+  initialQuestion="",
   projectId,
   paperIds,
   paperId,
@@ -36,6 +39,7 @@ export function Chat({
   placeholder = "Ask a question about these papers",
   showTitles = true,
 }: {
+  initialQuestion?: string;
   projectId?: string;
   paperIds?: string[];
   paperId?: string;
@@ -48,7 +52,7 @@ export function Chat({
   const [conversation, setConversation] = useState<string | null>(null);
   const [history, setHistory] = useState<Conversation[]>([]);
   const [showHistory, setShowHistory] = useState(false);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuestion);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<{ turn: string; marker: number } | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -94,9 +98,9 @@ export function Chat({
 
   async function ask(question: string) {
     question = question.trim();
-    if (question.length < 3 || busy) return;
+    if (!question || busy) return;
     const id = crypto.randomUUID();
-    setTurns((t) => [...t, { id, question, text: "", answer: null, stage: "searching" }]);
+    setTurns((t) => [...t, { id, question, text: "", answer: null, stage: "understanding" }]);
     setQ("");
     setBusy(true);
     const ctrl = new AbortController();
@@ -110,9 +114,10 @@ export function Chat({
           if (e.event === "meta") {
             const d = e.data as { conversation_id: string };
             if (!conversation) setConversation(d.conversation_id);
-          } else if (e.event === "status") update((t) => ({ ...t, stage: (e.data as { stage: string }).stage }));
-          else if (e.event === "token") update((t) => ({ ...t, text: t.text + String(e.data) }));
-          else if (e.event === "answer") update((t) => ({ ...t, answer: e.data as Answer, text: (e.data as Answer).answer, stage: undefined }));
+          } else if (e.event === "status") {
+            const { stage, papers } = e.data as { stage: string; papers?: number };
+            update((t) => ({ ...t, stage, papers }));
+          } else if (e.event === "answer") update((t) => ({ ...t, answer: e.data as Answer, text: (e.data as Answer).answer, stage: undefined }));
         },
         ctrl.signal,
       );
@@ -172,9 +177,12 @@ export function Chat({
         {turns.map((t) => (
           <article key={t.id} className="space-y-4">
             <h3 className="text-[17px] font-semibold leading-snug text-ink">{t.question}</h3>
-            {t.stage && !t.text && (
-              <div className="flex items-center gap-2 text-sm text-ink-3">
-                <Spinner className="size-4" /> {STAGE[t.stage] ?? "Working…"}
+            {t.stage && (
+              <div role="status" className="flex items-center gap-2 text-sm text-ink-3">
+                <Spinner className="size-4" />
+                {t.stage === "searching" && t.papers
+                  ? `Searching ${t.papers} ${t.papers === 1 ? "paper" : "papers"}…`
+                  : STAGE[t.stage] ?? "Working…"}
               </div>
             )}
             {t.text && (
@@ -188,13 +196,7 @@ export function Chat({
                   setActive({ turn: t.id, marker: n });
                   onOpenSource(c, evidenceFor(t.answer!, n));
                 }}
-                className={cx(t.stage && "opacity-80")}
               />
-            )}
-            {t.stage && t.text && (
-              <div className="flex items-center gap-2 text-sm text-ink-3">
-                <Spinner className="size-4" /> {STAGE[t.stage] ?? "Working…"}
-              </div>
             )}
             {t.error && <ErrorNote error={t.error} />}
             {t.answer && (
@@ -207,6 +209,16 @@ export function Chat({
                       {w}
                     </p>
                   ))}
+                {t.answer.route === "general" && !t.question.startsWith("General explanation: ") && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={busy} onClick={() => ask("General explanation: " + t.question)}>
+                      General explanation
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => ask("According to my papers, " + t.question)}>
+                      Search my papers
+                    </Button>
+                  </div>
+                )}
                 <AnswerChecks sentences={t.answer.sentences} faithfulness={t.answer.faithfulness} removed={t.answer.removed_sentences} status={t.answer.status} />
                 {t.answer.citations.length > 0 && (
                   <div>
@@ -260,7 +272,7 @@ export function Chat({
             <Square className="size-3.5" />
           </button>
         ) : (
-          <button type="submit" aria-label="Ask" disabled={q.trim().length < 3} className="absolute bottom-3.5 right-2 rounded-full bg-pen p-1.5 text-white disabled:bg-rule-2">
+          <button type="submit" aria-label="Ask" disabled={!q.trim()} className="absolute bottom-3.5 right-2 rounded-full bg-pen p-1.5 text-white disabled:bg-rule-2">
             <ArrowUp className="size-4" />
           </button>
         )}

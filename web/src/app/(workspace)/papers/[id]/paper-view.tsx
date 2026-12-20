@@ -9,6 +9,7 @@ import { apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { getPages, getPaper, getProject, pdfUrl } from "@/lib/data";
 import { useAsync } from "@/lib/hooks";
+import { PartialEvidence } from "@/components/partial-evidence";
 import { useAgentJob } from "@/lib/job";
 import { useMediaQuery } from "@/lib/media";
 import { useProjects } from "@/lib/projects";
@@ -49,7 +50,7 @@ export function PaperView({ id }: { id: string }) {
   const p = paper.data;
   if (paper.loading && !p) {
     return (
-      <div className="space-y-4 px-6 py-10">
+      <div key="paper-loading" className="space-y-4 px-6 py-10">
         <Skeleton className="h-8 w-2/3" />
         <Skeleton className="h-64" />
       </div>
@@ -63,8 +64,8 @@ export function PaperView({ id }: { id: string }) {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col lg:h-dvh">
-      <header className="border-b border-rule bg-sheet px-6 py-4">
+    <div className="flex h-[calc(100dvh-65px)] flex-col">
+      <header className="max-h-[38dvh] shrink-0 overflow-auto border-b border-rule bg-sheet px-5 py-4 sm:px-6">
         <Link href={`/projects/${p.project_id}`} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-pen">
           <ArrowLeft className="size-3.5" /> Project
         </Link>
@@ -94,7 +95,7 @@ export function PaperView({ id }: { id: string }) {
         <section className={cx("flex min-h-0 min-w-0 flex-col", showReader && wide && "border-r border-rule")}>
           <div className="px-6">
             <Tabs
-              className="mt-2"
+              className="mt-2 project-tabs"
               value={tab}
               onChange={setTab}
               items={[
@@ -105,7 +106,7 @@ export function PaperView({ id }: { id: string }) {
               ]}
             />
           </div>
-          <div className={cx("min-h-0 flex-1 px-6 py-5", tab === "ask" ? "flex flex-col" : "overflow-y-auto")}>
+          <div role="region" aria-label="Paper details" tabIndex={0} className={cx("min-h-0 flex-1 px-6 py-5", tab === "ask" ? "flex flex-col" : "overflow-y-auto")}>
             <div className={cx("mx-auto w-full max-w-[72ch]", tab === "ask" && "flex min-h-0 flex-1 flex-col")}>
               {tab === "report" && <ReportTab paper={p} onOpen={open} />}
               {tab === "ask" && (
@@ -198,12 +199,13 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
 
   if (cached.loading && !shown) return <Skeleton className="h-64" />;
   if (cached.error) return <ErrorNote error={cached.error} onRetry={cached.reload} />;
-  if (job.running || (!shown && Object.keys(job.flow).length)) {
+  if (job.running || job.parts.length) {
     return (
       <div className="space-y-4">
         <AgentFlow kind="report" state={job.flow} message={job.message} />
-        <p className="text-sm text-ink-3">This takes two to four minutes on the free models; keep this tab open. Sections the fact-checker rejects are searched and written again.</p>
-        <ErrorNote error={job.error} />
+        <p className="text-sm text-ink-3">Sections are saved as they finish. Run this report again to resume.</p>
+        <PartialEvidence parts={job.parts} open={onOpen} />
+        <ErrorNote error={job.error} onRetry={() => write()} />
       </div>
     );
   }
@@ -225,7 +227,7 @@ function ReportTab({ paper, onOpen }: { paper: Paper; onOpen: (c: Citation) => v
     );
   }
   // demo-library reports are shared by everyone, so only your own papers offer a rewrite
-  return <ReportView report={shown} onOpen={onOpen} onRefresh={paper.is_public ? undefined : () => write(true)} refreshing={job.running} />;
+  return <><ErrorNote error={job.error}/><ReportView report={shown} onOpen={onOpen} onRefresh={paper.is_public ? undefined : () => write(true)} refreshing={job.running} /></>;
 }
 
 function RelatedTab({ paper }: { paper: Paper }) {

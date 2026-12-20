@@ -1,0 +1,66 @@
+{
+  "small_talk": [
+    "hi",
+    "how's your day",
+    "Thanks!",
+    "good morning",
+    "hello there",
+    "bye",
+    "hola",
+    "thank you so much"
+  ],
+  "help": [
+    "What can you do?",
+    "How do I upload?",
+    "Can I export citations?",
+    "How do I delete my account?",
+    "How can I compare two papers in Citense?",
+    "How do I add an arXiv paper?",
+    "How do I open a citation?",
+    "How do I start a project?"
+  ],
+  "library": [
+    "Which papers do I have?",
+    "Which paper is newest?",
+    "How many PDFs are in this project?",
+    "List the authors in my library",
+    "Which paper is oldest?",
+    "List my papers by year",
+    "Do I have Self-RAG?",
+    "Show the titles in this project"
+  ],
+  "paper": [
+    "What are the limitations?",
+    "Hi, how does DPR work?",
+    "Compare RAG and Self-RAG",
+    "What datasets did ColBERT use?",
+    "What is a transformer according to these papers?",
+    "How did they test it?",
+    "DPR demerits",
+    "¿Cómo funciona Self-RAG?",
+    "What's new here?",
+    "Thanks, but which metric did they use?",
+    "How does the second paper rank passages?",
+    "What did the authors find?"
+  ],
+  "general": [
+    "What is a transformer?",
+    "Explain gravity",
+    "What is the capital of France?",
+    "How does photosynthesis work?",
+    "Explain recursion in general terms",
+    "Why is the sky blue?",
+    "What is a black hole?",
+    "What is calculus?"
+  ],
+  "unclear": [
+    "",
+    "?",
+    "do it",
+    "that one",
+    "can you elaborate",
+    "what about",
+    "hmm",
+    "which?"
+  ]
+}

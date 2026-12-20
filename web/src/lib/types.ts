@@ -73,6 +73,7 @@ export type AnswerContext = {
 };
 
 export type Answer = {
+  route?: "paper" | "help" | "library" | "small_talk" | "general" | "unclear";
   question: string;
   answer: string;
   citations: Citation[];
@@ -153,6 +154,7 @@ export type ComparisonCell = {
 };
 
 export type ComparisonResult = {
+  verified: boolean;
   paper: string;
   doc_id: string;
   method: string;
@@ -187,6 +189,8 @@ export type Comparison = {
 };
 
 export type LiteratureReview = {
+  scope?: string[];
+  notes?: boolean;
   topic: string;
   sections: ReviewSection[];
   report_markdown: string;

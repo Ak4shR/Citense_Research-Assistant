@@ -21,11 +21,11 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 /* ------------------------------------------------------------------ brand */
 export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
   return (
-    <Link href={href} className={cx("inline-flex items-center gap-2 font-semibold tracking-tight text-ink", size === "lg" ? "text-2xl" : "text-lg")}>
+    <Link href={href} className={cx("wordmark inline-flex items-center gap-2 font-semibold tracking-tight text-ink", size === "lg" ? "text-2xl" : "text-lg")}>
       <svg aria-hidden viewBox="0 0 64 64" className={size === "lg" ? "size-7" : "size-6"}>
-        <rect width="64" height="64" rx="14" fill="#2f45c8" />
+        <rect width="64" height="64" rx="10" fill="#103dbb" />
         <path d="M40.5 22.6a12 12 0 1 0 0 18.8" fill="none" stroke="#fff" strokeWidth="6.5" strokeLinecap="round" />
-        <rect x="42" y="12" width="12" height="12" rx="3" fill="#ffe35a" />
+        <path d="M30 28h30l-4 10H26z" fill="#ffed54" />
       </svg>
       Citense
     </Link>
@@ -179,12 +179,16 @@ export function Dialog({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      d.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cx(

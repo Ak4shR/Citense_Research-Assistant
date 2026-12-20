@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { browser } from "react-dom";
-import { BookOpen, FlaskConical, FolderClosed, LogOut, Menu, Plus, Settings, X } from "lucide-react";
+import { ChevronDown, CircleUserRound, Folders, LogOut, Plus, Search, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { createProject } from "@/lib/data";
 import { ProjectsProvider, useProjects } from "@/lib/projects";
+import { Appearance } from "./appearance";
 import { Button, Dialog, Field, Logo, Spinner, cx, inputClass, useToast } from "./ui";
 
 export function Workspace({ children }: { children: ReactNode }) {
@@ -37,137 +38,68 @@ export function FullPageSpinner() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  // the mobile menu belongs to the page it was opened on, so navigating closes it
-  const pathname = usePathname();
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const open = openOn === pathname;
-  const setOpen = (v: boolean) => setOpenOn(v ? pathname : null);
-  return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[256px_1fr]">
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-rule bg-paper/95 px-4 backdrop-blur lg:hidden">
-        <Logo href="/library" />
-        <button aria-label="Open navigation" onClick={() => setOpen(true)} className="rounded p-2 text-ink-2 hover:bg-pen-wash">
-          <Menu className="size-5" />
-        </button>
-      </header>
-      <aside
-        className={cx(
-          "fixed inset-y-0 left-0 z-40 w-[256px] border-r border-rule bg-sheet transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
-          open ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <Sidebar onClose={() => setOpen(false)} />
-      </aside>
-      {open && <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setOpen(false)} />}
-      <main className="min-w-0">{children}</main>
-    </div>
-  );
-}
-
-function NavLink({ href, icon, children, active }: { href: string; icon: ReactNode; children: ReactNode; active: boolean }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cx(
-        "flex items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-[15px] transition-colors",
-        active ? "bg-pen-wash font-medium text-ink" : "text-ink-2 hover:bg-paper hover:text-ink",
-      )}
-    >
-      <span className={cx("shrink-0", active ? "text-pen" : "text-ink-3")}>{icon}</span>
-      <span className="truncate">{children}</span>
-    </Link>
-  );
-}
-
-function Sidebar({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { projects, reload, loading } = useProjects();
   const { user, isGuest, signOut } = useAuth();
-  const { mine, demo, loading, preparingDemo, reload } = useProjects();
-  const [creating, setCreating] = useState(false);
-
+  const [menu, setMenu] = useState<"switch" | "commands" | "profile" | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const close = () => { setMenu(null); setQuery(""); };
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog[open]")) setMenu("commands");
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const project = projects.find((p) => pathname === `/projects/${p.id}`);
+  const matches = projects.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const item = "flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-pen-wash";
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center justify-between px-4">
-        <Logo href="/library" />
-        <button aria-label="Close navigation" onClick={onClose} className="rounded p-1.5 text-ink-3 hover:bg-pen-wash lg:hidden">
-          <X className="size-4" />
-        </button>
-      </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
-        <div className="space-y-0.5">
-          <NavLink href="/library" icon={<BookOpen className="size-4" />} active={pathname === "/library"}>
-            All projects
-          </NavLink>
-        </div>
-        <div>
-          <div className="mb-1 flex items-center justify-between px-2.5">
-            <span className="text-sm font-medium text-ink-3">Your projects</span>
-            <button onClick={() => setCreating(true)} aria-label="New project" className="rounded p-1 text-ink-3 hover:bg-pen-wash hover:text-pen">
-              <Plus className="size-4" />
-            </button>
-          </div>
-          <div className="space-y-0.5">
-            {loading && <div className="px-2.5 py-1.5 text-sm text-ink-3">Loading…</div>}
-            {mine.map((p) => (
-              <NavLink key={p.id} href={`/projects/${p.id}`} icon={<FolderClosed className="size-4" />} active={pathname === `/projects/${p.id}`}>
-                {p.name}
-              </NavLink>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div className="mb-1 px-2.5 text-sm font-medium text-ink-3">Demo library</div>
-          <div className="space-y-0.5">
-            {demo.map((p) => (
-              <NavLink key={p.id} href={`/projects/${p.id}`} icon={<FlaskConical className="size-4" />} active={pathname === `/projects/${p.id}`}>
-                {p.name.replace(/ \(demo\)$/, "")}
-              </NavLink>
-            ))}
-            {!demo.length && !loading && (
-              <div className="flex items-center gap-2 px-2.5 py-1.5 text-sm text-ink-3">
-                {preparingDemo ? (
-                  <>
-                    <Spinner className="size-3.5" /> Preparing the demo papers…
-                  </>
-                ) : (
-                  "Not available yet"
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
-      <div className="border-t border-rule p-3">
-        <NavLink href="/settings" icon={<Settings className="size-4" />} active={pathname === "/settings"}>
-          Account and usage
-        </NavLink>
-        <div className="mt-2 flex items-center justify-between gap-2 px-2.5">
-          <span className="truncate text-sm text-ink-3" title={user?.email ?? ""}>
-            {isGuest ? "Guest session" : user?.email}
-          </span>
-          <button
-            onClick={async () => {
-              await signOut();
-              router.replace("/");
-            }}
-            aria-label="Sign out"
-            title="Sign out"
-            className="rounded p-1.5 text-ink-3 hover:bg-pen-wash hover:text-ink"
-          >
-            <LogOut className="size-4" />
+    <div className="min-h-screen">
+      <header className="workbar sticky top-0 z-30 border-b border-rule bg-sheet/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-8">
+          <Logo href="/library" />
+          <span className="h-5 border-l border-rule" />
+          <button className="flex items-center gap-1 py-2 text-sm font-medium" onClick={() => setMenu("switch")}>
+            <Folders className="hidden size-4 sm:block" /> Projects <ChevronDown className="size-4" />
+          </button>
+          <span className="hidden min-w-0 truncate text-sm text-ink-3 md:block">{project?.name}</span>
+          <div className="flex-1" />
+          <button onClick={() => setMenu("commands")} aria-label="Command menu · ⌘ / Ctrl K" aria-keyshortcuts="Meta+k Control+k"
+            className="flex min-h-9 min-w-8 items-center justify-center gap-2 rounded-lg text-ink-2 hover:text-pen sm:border sm:border-rule sm:px-3">
+            <Search className="size-4" /><kbd className="hidden text-xs sm:inline">⌘ / Ctrl K</kbd>
+          </button>
+          <Appearance />
+          <button aria-label={isGuest ? "Guest profile menu" : "Profile menu"} onClick={() => setMenu("profile")} className="flex items-center gap-2 py-2 text-sm">
+            <CircleUserRound className="size-6" /><span className="hidden sm:inline">{isGuest ? "Guest" : "Profile"}</span>
           </button>
         </div>
-      </div>
-      <NewProjectDialog
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreated={async (id) => {
-          await reload();
-          router.push(`/projects/${id}`);
-        }}
-      />
+      </header>
+      <Dialog open={menu === "profile"} onClose={close} title="Profile">
+        <p className="break-all px-3 pb-2 text-sm text-ink-3">{isGuest ? "Guest session" : user?.email}</p>
+        <Link className={item} href="/settings" onClick={close}><Settings className="size-4" />Account and usage</Link>
+        <button className={item} onClick={async () => { close(); await signOut(); router.replace("/"); }}><LogOut className="size-4" />Sign out</button>
+      </Dialog>
+      <Dialog open={menu === "switch" || menu === "commands"} onClose={() => { if (menu !== "new") close(); }}
+        title={menu === "commands" ? "Command menu" : "Switch projects"}>
+        <input data-initial-focus className={inputClass} type="search" aria-label="Search projects" placeholder="Search projects"
+          value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && matches[0]) { close(); router.push(`/projects/${matches[0].id}`); } }} />
+        {!query && <>
+          <Link href="/library" className={item} onClick={close}><Folders className="size-4" />All projects</Link>
+          <button className={item} onClick={() => setMenu("new")}><Plus className="size-4" />New project</button>
+          <Link href="/settings" className={item} onClick={close}><Settings className="size-4" />Account and usage</Link>
+        </>}
+        {loading && <Spinner />}
+        {matches.map((p) => <Link className={cx(item, p.id === project?.id && "bg-pen-wash")} href={`/projects/${p.id}`} key={p.id} onClick={close}>{p.name}</Link>)}
+        {!matches.length && !loading && <p className="p-3 text-ink-3">No matching projects.</p>}
+      </Dialog>
+      <NewProjectDialog open={menu === "new"} onClose={close} onCreated={async (id) => { await reload(); router.push(`/projects/${id}`); }} />
+      <main className="min-w-0">{children}</main>
     </div>
   );
 }

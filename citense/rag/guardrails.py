@@ -62,6 +62,8 @@ def _expand_marker(group: str) -> list[int]:
     nums: list[int] = []
     for part in re.split(r"\s*[,;]\s*", group):
         rng = re.split(r"\s*[–\-—]\s*", part)
+        if any(len(x) > 9 for x in rng):
+            continue
         if len(rng) == 2 and rng[0].isdigit() and rng[1].isdigit():
             a, b = int(rng[0]), int(rng[1])
             if 0 < b - a <= 10:
@@ -159,7 +161,7 @@ def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_thre
     best, best_rc = 0.0, None
     for rc in cited:
         sc = content_overlap(core, rc.chunk.text)
-        if sc > best:
+        if best_rc is None or sc > best:
             best, best_rc = sc, rc
     evidence = best_evidence(core, best_rc.chunk.text)[0] if best_rc else ""
     bad_nums = unsupported_numbers(claim, [rc.chunk.text for rc in cited]) if cited else []
@@ -174,10 +176,14 @@ def _verify_claim(claim: str, cited: list, nli, semantic_nli: bool, support_thre
             (lexical_ok and ent is not None and ent >= 0.2 and (con or 0.0) < 0.2)
     else:
         semantic_ok = lexical_ok
+    # An explicit verdict has precedence over lexical proxies, even for near-identical claims.
+    verdict = nli.verdict(claim, best_rc.chunk.text) if best_rc and hasattr(nli, "verdict") else None
+    if verdict is not None:
+        semantic_ok = verdict == "supported"
     reason = ""
     if bad_nums:
         reason = f"number(s) {', '.join(bad_nums)} not in the cited source"
-    elif con is not None and con >= 0.5:
+    elif verdict == "contradicted" or (con is not None and con >= 0.5):
         reason = "contradicts the cited source"
     elif not semantic_ok:
         reason = "weakly supported by the cited source"
@@ -232,9 +238,14 @@ def check_answer(
         for s, markers in zip(merged, markers_per):
             claim = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
             claim = re.sub(r"\s+([.,;:!?])", r"\1", claim)
-            if len(tokenize(claim)) < 3 or claim.endswith(":"):  # headings, intros, list labels
+            if not claim or claim.endswith(":") or (not strict and len(tokenize(claim)) < 3):  # headings, intros, list labels
                 kept.append(s)
                 continue
+            original = markers
+            if strict and len(markers) > 1:
+                markers = [mk for mk in markers if not _verify_claim(
+                    claim, [contexts[mk - 1]], nli, semantic_nli, support_threshold, entailment_threshold
+                )["reason"]]
             cited = [contexts[mk - 1] for mk in markers]
             v = _verify_claim(claim, cited, nli, semantic_nli, support_threshold, entailment_threshold)
             has_bad_quote = any(q.lower()[:40] in s.lower() for q in bad_quotes)
@@ -259,6 +270,14 @@ def check_answer(
                 v["reason"] = "no citation"
             elif has_bad_quote and v["reason"] in ("", "weakly supported by the cited source"):
                 v["reason"] = "quoted text not found in sources"
+            if strict and not v["reason"] and set(original) - set(markers):
+                # A judge can validate one clause while discarding another clause's only source.
+                for name in set(re.findall(r"\b[A-Z]{2,}\b", claim)):
+                    pattern = re.compile(rf"\b{name}\b", re.I)
+                    if (any(pattern.search(contexts[m - 1].chunk.text) for m in original)
+                            and not any(pattern.search(contexts[m - 1].chunk.text) for m in markers)):
+                        v["reason"] = "named term missing from retained citations"
+                        break
             reason = v["reason"]
             best, best_rc, evidence, ent, con, bad_nums = (v["overlap"], v["rc"], v["evidence"], v["ent"], v["con"],
                                                             v["bad_nums"])
@@ -269,6 +288,11 @@ def check_answer(
                                    contradiction=None if con is None else round(con, 3),
                                    numbers_ok=not bad_nums, reason=reason, removed=strict and not supported)
             sentences.append(item)
+            if strict and supported and extract_markers(s) != markers:
+                # Make inherited citations visible and remove irrelevant secondary references.
+                base = _MARKER_RE.sub("", s).strip()
+                suffix = base[-1:] if base.endswith((".", "!", "?")) else ""
+                s = base.removesuffix(suffix).rstrip() + " " + "".join(f"[{m}]" for m in markers) + suffix
             if supported or not strict:
                 kept.append(s)
         kept_units.append(kept)
@@ -340,8 +364,45 @@ _METADATA_LINE = re.compile(r"^\s*(authors?|year|keywords?|doi|arxiv|affiliation
                             re.IGNORECASE)
 
 
-def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentences: int = 4) -> str:
-    """Compose an answer purely from verbatim evidence sentences (no LLM)."""
+def _addresses_question(question: str, contexts: list[RetrievedChunk], cited: set[int]) -> bool:
+    """Cheap abstention check for a quote writer, which has no semantic answerability judge."""
+    terms = set(tokenize(question))
+    # Use the whole retrieval for topic coverage: a multi-paper question may
+    # name several concepts whose wording differs from the selected quotes.
+    # The English tokenizer splits accented words into spurious fragments.
+    if len(terms) >= 4 and all(c.isascii() for c in question if c.isalpha()):
+        passages = " ".join(f"{rc.title} {rc.chunk.section} {rc.chunk.text}" for rc in contexts)
+        if content_overlap(" ".join(terms), passages) < 0.5:
+            return False
+
+    # Explicit constraints must appear in a cited chunk. Match a label and
+    # version together so an unrelated measurement cannot supply the number.
+    evidence = [contexts[i - 1].chunk.text for i in cited]
+    tokens = set(tokenize(" ".join(evidence), remove_stopwords=False))
+    for term in tokenize(question, remove_stopwords=False):
+        if any(c.isdigit() for c in term) and term not in tokens:
+            return False
+    for label in re.findall(r"\b[a-z]*[A-Z][a-zA-Z]*\s+\d+\b", question):
+        pattern = r"\b" + r"\s+".join(label.split()) + r"\b"
+        if not any(re.search(pattern, text, re.I) for text in evidence):
+            return False
+
+    # A short trailing qualifier can change the answer (e.g. "in yen").
+    # After "to", require a capitalized destination to avoid infinitives.
+    match = re.search(r"\b(in|on|for|to|with|against|at)\s+(\w+)\s*[?.!]*$", question, re.I)
+    if match:
+        prep, word = match.groups()
+        if word.lower() in terms and (prep.lower() != "to" or word[0].isupper()):
+            return any(re.search(r"\b" + word + r"\b", text, re.I) for text in evidence)
+    return True
+
+
+def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentences: int = 4,
+                      *, check_question: bool = True) -> str:
+    """Compose a verbatim answer. Only Ask checks the question as a whole.
+
+    Report and comparison templates contain optional search hints, not user constraints.
+    """
     if not contexts:
         return INSUFFICIENT
     # Report/comparison questions end with "(hint, hint, ...)": the paper's own section headings and typical phrasing
@@ -373,7 +434,7 @@ def extractive_answer(question: str, contexts: list[RetrievedChunk], max_sentenc
             continue  # prefer diversity across sources for the first sentences
         picked.append((rank, s))
         seen_ranks.add(rank)
-    if not picked:
+    if not picked or (check_question and not _addresses_question(question, contexts, seen_ranks)):
         return INSUFFICIENT
     lines = [f"- {s.rstrip()} [{rank}]" for rank, s in picked]
     return "Most relevant evidence from your library:\n\n" + "\n".join(lines)

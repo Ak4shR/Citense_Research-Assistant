@@ -1,5 +1,6 @@
 "use client";
 
+import {Overview} from "@/components/overview";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -8,6 +9,7 @@ import { apiDelete, apiGet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { deleteProject, getProject, listPapers, listReviews, renameProject } from "@/lib/data";
 import { useAsync, useInterval } from "@/lib/hooks";
+import { PartialEvidence } from "@/components/partial-evidence";
 import { useAgentJob } from "@/lib/job";
 import { useProjects } from "@/lib/projects";
 import type { Citation, LiteratureReview, Paper, ScholarPaper } from "@/lib/types";
@@ -27,6 +29,7 @@ export function ProjectView({ id }: { id: string }) {
   const { user } = useAuth();
   const project = useAsync(`project:${id}`, () => getProject(id));
   const papers = useAsync(`papers:${id}`, () => listPapers(id));
+  const [draft,setDraft]=useState("");
   const [tab, setTab] = useState<Tab>("papers");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -54,11 +57,11 @@ export function ProjectView({ id }: { id: string }) {
 
   const selectedIds = [...selected].filter((x) => ready.some((r) => r.id === x));
   return (
-    <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 pt-8 lg:px-10">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{p.name}</h1>
+    <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-8 lg:px-10">
+      <header className="flex flex-wrap items-start justify-between gap-4 project-mast">
+        <div className="min-w-0 lg:max-w-[66%]">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-3xl sm:text-[2.65rem] tracking-tight">{p.is_public?p.name.replace(/ \(demo\)$/i,""):p.name}</h1>
             {p.is_public && <StatusPill status="info">Demo, read-only</StatusPill>}
             {own && (
               <button onClick={() => setEditing(true)} aria-label="Edit project" className="rounded p-1 text-ink-3 hover:bg-pen-wash hover:text-ink">
@@ -76,11 +79,11 @@ export function ProjectView({ id }: { id: string }) {
       </header>
 
       <Tabs
-        className="mt-6"
+        className="mt-6 project-tabs"
         value={tab}
-        onChange={setTab}
+        onChange={v=>{setDraft("");setTab(v)}}
         items={[
-          { value: "papers", label: `Papers${list.length ? ` (${list.length})` : ""}` },
+          { value: "papers", label: "Overview" },
           { value: "ask", label: "Ask" },
           { value: "review", label: "Literature review" },
           { value: "discover", label: "Find papers" },
@@ -89,8 +92,9 @@ export function ProjectView({ id }: { id: string }) {
 
       <div className={cx("flex-1 py-6", tab === "ask" && "flex min-h-0 flex-col")}>
         {tab === "papers" && (
-          <PapersTab
-            papers={list}
+          <Overview key={id+ready.map(x=>x.id).join()} project={p} papers={list} open={c=>setSource({c})} ask={q=>{setDraft(q);setSelected(new Set());setTab("ask")}}>
+          {items=><PapersTab
+            papers={items}
             loading={papers.loading && !papers.data}
             error={papers.error}
             own={own}
@@ -99,7 +103,7 @@ export function ProjectView({ id }: { id: string }) {
             onAdd={() => setAdding(true)}
             onDiscover={() => setTab("discover")}
             onChanged={() => papers.reload()}
-          />
+          />}</Overview>
         )}
         {tab === "ask" &&
           (ready.length ? (
@@ -112,7 +116,7 @@ export function ProjectView({ id }: { id: string }) {
                   </button>
                 </p>
               )}
-              <Chat
+              <Chat initialQuestion={draft}
                 key={selectedIds.join(",")}
                 projectId={id}
                 paperIds={selectedIds}
@@ -243,10 +247,10 @@ function PapersTab({
     <div>
       {papers.length > 6 && (
         <div className="mb-3 max-w-xs">
-          <label className="sr-only" htmlFor="filter">
+          <label className="sr-only" htmlFor={papers[0].id+"-filter"}>
             Filter papers
           </label>
-          <input id="filter" className={inputClass} placeholder="Filter by title, author or keyword" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input id={papers[0].id+"-filter"} className={inputClass} placeholder="Filter by title, author or keyword" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
       )}
       <ul className="divide-y divide-rule rounded-[var(--radius-panel)] border border-rule bg-sheet">
@@ -279,7 +283,7 @@ function PapersTab({
                   <CircleAlert className="size-3.5" /> {p.error ?? "Processing failed"}
                 </div>
               )}
-              {p.keywords.length > 0 && <div className="mt-1.5 text-sm text-ink-2">{p.keywords.slice(0, 5).join(", ")}</div>}
+              {p.keywords.length > 0 && papers.length < 5 && <div className="mt-1.5 text-sm text-ink-2">{p.keywords.slice(0, 5).join(", ")}</div>}
             </div>
             <div className="flex shrink-0 items-center gap-3 text-sm text-ink-3">
               <span className="hidden sm:inline">{sourceLabel(p)}</span>
@@ -361,7 +365,6 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
 
   if (!papers.length) return <EmptyState title="Add papers to write a review">The review is written only from this project&apos;s papers.</EmptyState>;
   const review = current?.review;
-  const refs = new Map((review?.references ?? []).map((r) => [r.marker, r]));
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_15rem]">
       <div className="min-w-0">
@@ -404,6 +407,7 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
           </div>
         )}
         <div className="mt-4">
+          <PartialEvidence parts={job.parts} open={setSource} />
           <ErrorNote error={job.error} />
         </div>
         {review && (
@@ -421,12 +425,12 @@ function ReviewTab({ projectId, projectName, papers, selectedIds }: { projectId:
             {review.sections.map((s) => (
               <section key={s.title} className="mt-6">
                 <h3 className="mb-2 text-base font-semibold">{s.title}</h3>
-                {s.text ? (
+                {s.status === 'verified' && s.text ? (
                   <CitedText
                     text={s.text}
                     active={active}
                     onCite={(n) => {
-                      const c = refs.get(n);
+                      const c = s.citations.find(ref => ref.marker === n);
                       if (c) {
                         setActive(n);
                         setSource(c);

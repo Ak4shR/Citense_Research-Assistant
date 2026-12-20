@@ -42,7 +42,10 @@ Return the JSON object now."""
 QGEN_SYSTEM = """You write evaluation questions for a retrieval system. Given a passage from a scientific paper, write ONE specific factual question that this passage answers, and a short reference answer. Return JSON: {"question": "...", "answer": "..."}"""
 
 
-def format_context(chunks: list[RetrievedChunk], max_chars_per_chunk: int = 1800) -> str:
+CONTEXT_CHARS = 1800
+
+
+def format_context(chunks: list[RetrievedChunk], max_chars_per_chunk: int = CONTEXT_CHARS) -> str:
     blocks = []
     for i, rc in enumerate(chunks, start=1):
         c = rc.chunk

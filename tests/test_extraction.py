@@ -169,3 +169,27 @@ def test_verify_evidence():
     assert verify_evidence(good, text, 71.3)
     bad = good.model_copy(update={"evidence": "Our model reaches 99.0 accuracy on the test set."})
     assert not verify_evidence(bad, text, 99.0)
+
+
+def test_result_requires_entire_quote_and_exact_number():
+    text = "The model reaches 71.3 accuracy on the test set."
+    for value in (1.3, 71, 0, -71.3):
+        rec = ResultRecord(method="A", dataset="D", metric="score", value=value, evidence=text)
+        assert not verify_evidence(rec, text, value)
+    quote = "The model reaches 71.3 accuracy. " * 10
+    rec = ResultRecord(method="A", dataset="D", metric="score", value=80, evidence=quote + "Another 80.")
+    assert not verify_evidence(rec, quote, 80)
+
+
+def test_results_are_bound_to_a_unique_value_on_a_real_page():
+    from citense.extraction.extractor import located_results
+    from citense.schemas import Chunk, PaperExtraction
+
+    text = "Atlas gets 72% accuracy on News."
+    rec = ResultRecord(method="Atlas", dataset="News", metric="accuracy", value=72, evidence=text, verified=True)
+    chunk = Chunk(chunk_id="1", doc_id="d", index=0, text=text, page=4)
+    ex = PaperExtraction(doc_id="d", results=[rec, rec.model_copy(update={"method": "Other"})])
+    valid, invalid = located_results(ex, [chunk]).results
+    assert valid.verified and valid.page == 4
+    assert not invalid.verified
+    assert not located_results(ex, []).results[0].verified

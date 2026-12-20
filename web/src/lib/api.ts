@@ -19,7 +19,7 @@ async function token(): Promise<string> {
 }
 
 function friendly(status: number, detail?: string): string {
-  if (detail) return detail;
+  if (typeof detail === "string" && status < 500) return detail;
   if (status === 401) return "Your session has expired. Please sign in again.";
   if (status === 429) return "You've reached an hourly limit. Please try again later.";
   if (status >= 500) return "The research service is having trouble. Please try again in a moment.";
@@ -32,6 +32,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
+      signal: AbortSignal.any([AbortSignal.timeout(init.headers && new Headers(init.headers).has("Accept") ? 300000 : 45000), ...(init.signal ? [init.signal] : [])]),
       headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
     });
   } catch (e) {

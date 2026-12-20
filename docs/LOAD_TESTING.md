@@ -48,14 +48,13 @@ calls at once. Each visitor loops over a weighted mix of actions with 0.5–2 s 
 python scripts/loadtest.py --users 500 --duration 60
 ```
 
-**HTTP mode** hits a running deployment's health check and page shell:
+**HTTP mode** accepts only a local HTTP server:
 
 ```bash
-python scripts/loadtest.py --mode http --url https://your-app.streamlit.app --users 100 --duration 30 --mixed
+python scripts/loadtest.py --mode http --url http://127.0.0.1:8501 --users 100 --duration 30 --mixed
 ```
 
-Use HTTP mode against a **staging** copy, not someone else's infrastructure, and keep runs short: Community
-Cloud may throttle an app that saturates its CPU.
+Use only a local instance with fake providers and disposable storage. Redirects are disabled.
 
 ## Results
 

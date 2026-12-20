@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..ingest.text_utils import content_overlap
+from decimal import Decimal
 from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
 from ..rag.prompts import EXTRACT_SYSTEM, EXTRACT_USER
 from ..schemas import Chunk, PaperExtraction, ResultRecord
@@ -79,10 +79,25 @@ def verify_evidence(record: ResultRecord, full_text: str, raw_value: float) -> b
     if len(ev) < 10:
         return False
     hay = re.sub(r"\s+", " ", full_text).lower()
-    in_text = ev[:200] in hay or content_overlap(ev, hay) >= 0.9
-    num_str = f"{raw_value:g}"
-    has_num = num_str in record.evidence or num_str.rstrip("0").rstrip(".") in record.evidence
-    return in_text and has_num
+    numbers = re.findall(r"(?<![\w.,+−-])[+−-]?\d+(?:\.\d+)?(?!\w|[.,]\d)", ev)
+    return ev in hay and any(Decimal(n.replace("−", "-")) == Decimal(str(raw_value)) for n in numbers)
+
+
+def located_results(extraction: PaperExtraction, chunks: list[Chunk]) -> PaperExtraction:
+    """Revalidate cached and heuristic records before reporting or comparing them."""
+    pages = [(c.page, " ".join(c.text.lower().split())) for c in chunks]
+    output = extraction.model_copy(deep=True)
+    for r in output.results:
+        quote = " ".join(r.evidence.lower().split())
+        page = next((n for n, text in pages if n > 0 and quote in text), None)
+        # Ambiguous multi-value passages cannot reliably bind a method to its score.
+        values = re.findall(r"(?<![\w.,+−-])[+−-]?\d+(?:\.\d+)?(?!\w|[.,]\d)", quote)
+        labels = (r.method, r.dataset, r.metric)
+        r.verified = bool(r.verified and page and len(values) == 1 and verify_evidence(r, quote, r.value)
+                          and all(re.search(r"(?<!\w)" + re.escape(label.lower()) + r"(?!\w)", quote)
+                                  for label in labels))
+        r.page = page
+    return output
 
 
 def _records(raw_results: list[Any], full_text: str, warnings: list[str]) -> list[ResultRecord]:
@@ -127,12 +142,12 @@ def llm_extract(llm: LLMClient, doc_id: str, title: str, chunks: list[Chunk], fu
             )
         except (ValueError, ValidationError) as e:
             last_err = str(e)[:800]
-            log.info("Extraction attempt %d failed validation: %s", attempt + 1, last_err)
+            log.info("Extraction attempt %d failed validation", attempt + 1)
             messages = messages + [
                 Message("assistant", raw[:4000]),
                 Message("user", f"Your output failed validation: {last_err}\nReturn ONLY a corrected JSON object."),
             ]
-    raise LLMError(f"LLM extraction failed after {max_retries + 1} attempts: {last_err}")
+    raise LLMError("Extraction response failed validation.")
 
 
 def extract_paper(llm: Optional[LLMClient], doc_id: str, title: str, chunks: list[Chunk], full_text: str,
@@ -143,8 +158,8 @@ def extract_paper(llm: Optional[LLMClient], doc_id: str, title: str, chunks: lis
         return heur
     try:
         ex = llm_extract(llm, doc_id, title, chunks, full_text, year)
-    except LLMError as e:
-        heur.warnings.append(f"LLM extraction unavailable ({e}); used rule-based extraction.")
+    except LLMError:
+        heur.warnings.append("LLM extraction unavailable. Used rule-based extraction.")
         return heur
     if not ex.results and heur.results:
         ex.results = heur.results

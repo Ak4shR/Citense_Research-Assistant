@@ -1,0 +1,670 @@
+{
+  "baseline": {
+    "real": {
+      "recall5": 0.4583333333333333,
+      "recall6": 0.4583333333333333,
+      "mrr": 0.3333333333333333,
+      "correct": 0.5,
+      "refusal": 0,
+      "correct_refusal": 1,
+      "claims": 0.9032258064516129,
+      "citations": 0.8787878787878788
+    },
+    "offline_panel": {
+      "recall5": 0.375,
+      "recall6": 0.4583333333333333,
+      "mrr": 0.2638888888888889,
+      "correct": 0.25,
+      "refusal": 0.16666666666666666,
+      "correct_refusal": 0,
+      "claims": 0.9166666666666666,
+      "citations": 0.9166666666666666
+    },
+    "offline_full": {
+      "Recall@5": 0.5111111111111111,
+      "Recall@6": 0.5777777777777777,
+      "MRR@6": 0.35296296296296287,
+      "Answer correctness": 0.4222222222222222,
+      "Over-refusal": 0.044444444444444446,
+      "Correct refusal": 0.0,
+      "Citation precision": 0.9033816425120773,
+      "Faithfulness": 0.9033816425120773,
+      "Retrieval consistency": 0.05555555555555555,
+      "Answer consistency": 0.05555555555555555,
+      "Follow-up recall@5": 0.2,
+      "Follow-up correctness": 0.06666666666666667,
+      "Report citation relevance": 0.5409836065573771,
+      "Router accuracy": 0.23076923076923078,
+      "Paper questions sent away": 0.0
+    },
+    "gates": {
+      "C1": false,
+      "C2": false,
+      "C3": false,
+      "H1": false,
+      "H2": false,
+      "H3": false
+    },
+    "ask": {
+      "calls": 102,
+      "median_sum_ms": 6682.92,
+      "neurons": 2147.75
+    },
+    "reports": [
+      110,
+      210
+    ],
+    "routes": [
+      12,
+      52
+    ],
+    "search": [
+      7,
+      15
+    ],
+    "turns": [
+      5,
+      9
+    ],
+    "intended": [
+      37,
+      54
+    ],
+    "paired_real": {
+      "A1": {
+        "ranks": [
+          3
+        ],
+        "hits": [
+          "A1"
+        ],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          2,
+          2
+        ],
+        "status": "ok"
+      },
+      "R2": {
+        "ranks": [
+          1
+        ],
+        "hits": [
+          "R2"
+        ],
+        "claims": [
+          3,
+          4
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "D7": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          4,
+          4
+        ],
+        "citations": [
+          4,
+          4
+        ],
+        "status": "ok"
+      },
+      "C5": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          2,
+          3
+        ],
+        "citations": [
+          2,
+          4
+        ],
+        "status": "ok"
+      },
+      "S7": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          3,
+          3
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "M1": {
+        "ranks": [
+          null,
+          null
+        ],
+        "hits": [],
+        "claims": [
+          3,
+          3
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "U-attention-0": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "U-selfrag-1": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "A7": {
+        "ranks": [
+          3
+        ],
+        "hits": [
+          "A7"
+        ],
+        "claims": [
+          1,
+          1
+        ],
+        "citations": [
+          1,
+          1
+        ],
+        "status": "ok"
+      },
+      "R1": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          1,
+          1
+        ],
+        "citations": [
+          1,
+          1
+        ],
+        "status": "ok"
+      },
+      "D1": {
+        "ranks": [
+          3
+        ],
+        "hits": [
+          "D1"
+        ],
+        "claims": [
+          3,
+          3
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "C4": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          2,
+          2
+        ],
+        "status": "ok"
+      },
+      "S4": {
+        "ranks": [
+          1
+        ],
+        "hits": [
+          "S4"
+        ],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "M4": {
+        "ranks": [
+          null,
+          1
+        ],
+        "hits": [
+          "C1",
+          "D1"
+        ],
+        "claims": [
+          2,
+          3
+        ],
+        "citations": [
+          2,
+          4
+        ],
+        "status": "ok"
+      },
+      "U-dpr-0": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "U-colbert-1": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "U-rag-0": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      }
+    }
+  },
+  "candidate": {
+    "real": {
+      "recall5": 0.4583333333333333,
+      "recall6": 0.4583333333333333,
+      "mrr": 0.3333333333333333,
+      "correct": 0.5,
+      "refusal": 0,
+      "correct_refusal": 1,
+      "claims": 0.9666666666666667,
+      "citations": 0.9375
+    },
+    "offline_panel": {
+      "recall5": 0.375,
+      "recall6": 0.4583333333333333,
+      "mrr": 0.2638888888888889,
+      "correct": 0.25,
+      "refusal": 0.16666666666666666,
+      "correct_refusal": 0,
+      "claims": 0.9166666666666666,
+      "citations": 0.9166666666666666
+    },
+    "offline_full": {
+      "Recall@5": 0.5111111111111111,
+      "Recall@6": 0.5777777777777777,
+      "MRR@6": 0.35296296296296287,
+      "Answer correctness": 0.4222222222222222,
+      "Over-refusal": 0.044444444444444446,
+      "Correct refusal": 0.0,
+      "Citation precision": 0.9033816425120773,
+      "Faithfulness": 0.9033816425120773,
+      "Retrieval consistency": 0.05555555555555555,
+      "Answer consistency": 0.05555555555555555,
+      "Follow-up recall@5": 0.26666666666666666,
+      "Follow-up correctness": 0.13333333333333333,
+      "Report citation relevance": 0.5819672131147541,
+      "Router accuracy": 1.0,
+      "Paper questions sent away": 0.0
+    },
+    "gates": {
+      "C1": true,
+      "C2": true,
+      "C3": false,
+      "H1": true,
+      "H2": true,
+      "H3": true
+    },
+    "ask": {
+      "calls": 97,
+      "median_sum_ms": 6465.49,
+      "neurons": 1909.61
+    },
+    "reports": [
+      113,
+      210
+    ],
+    "routes": [
+      52,
+      52
+    ],
+    "search": [
+      8,
+      15
+    ],
+    "turns": [
+      5,
+      9
+    ],
+    "intended": [
+      50,
+      54
+    ],
+    "paired_real": {
+      "A1": {
+        "ranks": [
+          3
+        ],
+        "hits": [
+          "A1"
+        ],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          2,
+          2
+        ],
+        "status": "ok"
+      },
+      "R2": {
+        "ranks": [
+          1
+        ],
+        "hits": [
+          "R2"
+        ],
+        "claims": [
+          4,
+          4
+        ],
+        "citations": [
+          4,
+          4
+        ],
+        "status": "ok"
+      },
+      "D7": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          4,
+          4
+        ],
+        "citations": [
+          4,
+          4
+        ],
+        "status": "ok"
+      },
+      "C5": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          2,
+          2
+        ],
+        "status": "ok"
+      },
+      "S7": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          3,
+          3
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "M1": {
+        "ranks": [
+          null,
+          null
+        ],
+        "hits": [],
+        "claims": [
+          3,
+          3
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "U-attention-0": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "U-selfrag-1": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "A7": {
+        "ranks": [
+          3
+        ],
+        "hits": [
+          "A7"
+        ],
+        "claims": [
+          1,
+          1
+        ],
+        "citations": [
+          1,
+          1
+        ],
+        "status": "ok"
+      },
+      "R1": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          1,
+          1
+        ],
+        "citations": [
+          1,
+          1
+        ],
+        "status": "ok"
+      },
+      "D1": {
+        "ranks": [
+          3
+        ],
+        "hits": [
+          "D1"
+        ],
+        "claims": [
+          3,
+          3
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "C4": {
+        "ranks": [
+          null
+        ],
+        "hits": [],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          2,
+          2
+        ],
+        "status": "ok"
+      },
+      "S4": {
+        "ranks": [
+          1
+        ],
+        "hits": [
+          "S4"
+        ],
+        "claims": [
+          2,
+          2
+        ],
+        "citations": [
+          3,
+          3
+        ],
+        "status": "ok"
+      },
+      "M4": {
+        "ranks": [
+          null,
+          1
+        ],
+        "hits": [
+          "C1",
+          "D1"
+        ],
+        "claims": [
+          2,
+          3
+        ],
+        "citations": [
+          2,
+          4
+        ],
+        "status": "ok"
+      },
+      "U-dpr-0": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "U-colbert-1": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      },
+      "U-rag-0": {
+        "ranks": [],
+        "hits": [],
+        "claims": [
+          0,
+          0
+        ],
+        "citations": [
+          0,
+          0
+        ],
+        "status": "insufficient_evidence"
+      }
+    }
+  }
+}

@@ -157,4 +157,4 @@ class CloudStore:
                 self.db.insert("extractions", {"paper_id": ex.doc_id, "owner": row.get("owner"), "data": data},
                                upsert=True, on_conflict="paper_id", returning=False)
         except SupabaseError as e:  # caching is best-effort; the result is still returned
-            log.warning("Could not save extraction for %s: %s", ex.doc_id, e)
+            log.warning("Could not save extraction")

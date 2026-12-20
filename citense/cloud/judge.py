@@ -11,10 +11,12 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from typing import Optional
 
 from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
 from ..rag.guardrails import _MARKER_RE, _units
+from ..rag.prompts import INSUFFICIENT
 from ..rag.pipeline import PreparedQuery, RAGPipeline
 from ..rag.verification import LexicalNLI
 from ..schemas import GroundedAnswer, RetrievedChunk
@@ -33,7 +35,7 @@ SUPPORTED, CONTRADICTED, UNSUPPORTED = (0.95, 0.02), (0.03, 0.92), (0.05, 0.05)
 
 
 def _norm(text: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", _MARKER_RE.sub("", text).lower()))
+    return " ".join(re.findall(r"\w+", _MARKER_RE.sub("", text).lower()))
 
 
 def answer_claims(text: str) -> list[str]:
@@ -43,7 +45,7 @@ def answer_claims(text: str) -> list[str]:
         for s in unit:
             c = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
             c = re.sub(r"\s+([.,;:!?])", r"\1", c)
-            if len(c.split()) >= 3 and not c.endswith(":"):
+            if c and not c.endswith(":"):
                 out.append(c)
     return out
 
@@ -67,7 +69,27 @@ class JudgedNLI:
     def judge(self, answer: str, contexts: list[RetrievedChunk]) -> bool:
         """Judge every claim of ``answer`` against ``contexts`` in one call. Returns False if the judge failed."""
         self._local.verdicts = None
-        claims = answer_claims(answer)[: self.max_claims]
+        if answer.strip() == INSUFFICIENT:
+            return False
+        return self._judge(answer_claims(answer)[: self.max_claims], contexts)
+
+    @contextmanager
+    def batch(self, drafts, contexts):
+        """Share passage numbering only within a paper. Never truncate later cells."""
+        claims = list(dict.fromkeys(c for d in drafts if d.strip() != INSUFFICIENT for c in answer_claims(d)))
+        verdicts = []
+        try:
+            for start in range(0, len(claims), self.max_claims):
+                if self._judge(claims[start:start + self.max_claims], contexts):
+                    verdicts.extend(self._verdicts or [])
+            self._local.verdicts = verdicts
+            self._local.contexts = contexts
+            yield
+        finally:
+            self._local.contexts = None
+            self.clear()
+
+    def _judge(self, claims, contexts):
         if not claims or not contexts or getattr(self.llm, "is_extractive", False):
             return False
         passages = "\n\n".join(f"[{i}] {rc.chunk.text[:1800]}" for i, rc in enumerate(contexts, 1))
@@ -79,18 +101,26 @@ class JudgedNLI:
                                     json_schema={"type": "object"})
             data = parse_json_response(raw)
         except (LLMError, ValueError) as e:
-            log.warning("Fact-check judge failed, using lexical checks: %s", e)
+            log.warning("Fact-check judge failed, using lexical checks")
             return False
         verdicts = []
-        for item in (data or {}).get("claims", []) if isinstance(data, dict) else []:
-            try:
-                n = int(item.get("claim"))
-            except (TypeError, ValueError):
-                continue
-            if not 1 <= n <= len(claims):
-                continue
-            verdict = str(item.get("verdict", "")).lower()
-            nums = {int(p) for p in item.get("passages", []) or [] if str(p).isdigit() and 1 <= int(p) <= len(contexts)}
+        items = data.get("claims") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return False
+        seen = set()
+        for item in items:
+            if not isinstance(item, dict):
+                return False
+            n = item.get("claim")
+            verdict = item.get("verdict")
+            nums = item.get("passages")
+            if (type(n) is not int or not 1 <= n <= len(claims) or n in seen
+                    or verdict not in ("supported", "unsupported", "contradicted")
+                    or not isinstance(nums, list)
+                    or any(type(p) is not int or not 1 <= p <= len(contexts) for p in nums)
+                    or bool(nums) != (verdict == "supported")):
+                return False
+            seen.add(n)
             supporting = {contexts[p - 1].chunk.text for p in nums}
             verdicts.append((_norm(claims[n - 1]), verdict, supporting))
         self._local.verdicts = verdicts
@@ -103,16 +133,16 @@ class JudgedNLI:
         h = _norm(hypothesis)
         if not h or not self._verdicts:
             return None
-        hs = set(h.split())
-        best, best_j = None, 0.0
-        for claim, verdict, supporting in self._verdicts:
-            if claim == h or claim in h or h in claim:
-                return claim, verdict, supporting
-            cs = set(claim.split())
-            j = len(hs & cs) / max(1, len(hs | cs))
-            if j > best_j:
-                best, best_j = (claim, verdict, supporting), j
-        return best if best_j >= 0.8 else None
+        return next((v for v in self._verdicts if v[0] == h), None)
+
+    def verdict(self, hypothesis: str, passage: str) -> Optional[str]:
+        hit = self._find(hypothesis)
+        if hit is None:
+            return None
+        _, verdict, supporting = hit
+        if verdict == "supported" and passage not in supporting:
+            return "unsupported"
+        return verdict
 
     def score(self, premise: str, hypothesis: str) -> tuple[float, float]:
         hit = self._find(hypothesis)
@@ -133,6 +163,8 @@ class JudgedPipeline(RAGPipeline):
 
     def finalize(self, prepared: PreparedQuery, raw_answer: str, gen_ms: float = 0.0,
                  strict: Optional[bool] = None) -> GroundedAnswer:
+        if isinstance(self.nli, JudgedNLI) and getattr(self.nli._local, "contexts", None) is prepared.contexts:
+            return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
         if isinstance(self.nli, JudgedNLI):
             self.nli.judge(raw_answer, prepared.contexts)
         try:

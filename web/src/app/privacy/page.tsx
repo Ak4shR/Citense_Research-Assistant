@@ -1,3 +1,4 @@
+import { Appearance } from "@/components/appearance";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/ui";
@@ -19,7 +20,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-6 py-5">
-        <Logo />
+        <div className="flex items-center gap-3"><Logo /><Appearance /></div>
         <Link href="/library" className="text-sm font-medium text-pen hover:underline">
           Open Citense
         </Link>
@@ -70,11 +71,10 @@ export default function PrivacyPage() {
             </li>
             <li>
               <span className="font-medium text-ink">Cloudflare Workers AI</span> reads the passages needed to answer
-              a question or write a report. Cloudflare doesn&apos;t keep this content or use it to train models.
+              a question or write a report. Cloudflare does not use this content for training. Standard inference uses zero data retention, subject to legal obligations.
             </li>
             <li>
-              <span className="font-medium text-ink">Groq</span> is used as a backup model when Cloudflare is busy.
-              Groq doesn&apos;t train on what it is sent.
+              <span className="font-medium text-ink">Groq</span> can serve as a backup only after the operator confirms zero data retention.
             </li>
             <li>
               <span className="font-medium text-ink">Semantic Scholar and arXiv</span> receive search terms and paper
@@ -104,16 +104,6 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="Questions">
-          <p>
-            Open an issue on{" "}
-            <a href="https://github.com/Ak4shR/Citense_Research-Assistant/issues" className="font-medium text-pen hover:underline">
-              GitHub
-            </a>
-            . Please report security problems privately through GitHub&apos;s &quot;Report a vulnerability&quot; on the
-            repository&apos;s Security tab.
-          </p>
-        </Section>
       </main>
     </div>
   );

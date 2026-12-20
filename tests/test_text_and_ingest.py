@@ -146,3 +146,26 @@ def test_repeated_unnumbered_heading_is_not_a_new_section():
              "Method\nNQ 41.5"]
     chunks = chunk_pages("d", pages, chunk_size=200)
     assert [c.section for c in chunks] == ["Method", "Results"]
+
+
+def test_pdf_errors_never_echo_input():
+    with pytest.raises(LoaderError) as err:
+        load_pdf(b"broken example contents")
+    assert "example contents" not in str(err.value)
+
+
+def test_pdf_limits_before_extraction_and_password_protection():
+    from io import BytesIO
+    from pypdf import PdfWriter
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.add_blank_page(width=200, height=200)
+    data = BytesIO()
+    writer.write(data)
+    with pytest.raises(LoaderError, match="page limit"):
+        load_pdf(data.getvalue(), max_pages=1)
+    writer.encrypt("local-test")
+    data = BytesIO()
+    writer.write(data)
+    with pytest.raises(LoaderError, match="encrypted"):
+        load_pdf(data.getvalue())

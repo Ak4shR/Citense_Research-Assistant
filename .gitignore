@@ -9,3 +9,12 @@ build/
 dist/
 .DS_Store
 .streamlit/secrets.toml
+
+/evals/corpus/
+/evals/results/
+.env.eval
+
+/evals/.meter/
+
+.coverage
+.hypothesis/
