@@ -12,6 +12,7 @@
 
 ## Phase 6 — Release review
 
+- v2.1 · Record [redacted API and streaming timings](docs/request-timing.md).
 - Document the architecture, current measurements, manual benchmark resumption, environment names, smoke checklist and paired rollback.
 - Record main-branch quality gates, evidence and outstanding release risks in the [readiness report](docs/RELEASE.md).
 

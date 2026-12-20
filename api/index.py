@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field  # noqa: E402
 
 from citense.cloud.service import CloudCitense, CloudRuntime, ServiceError, seed_demo  # noqa: E402
+from citense.cloud.timing import RequestTiming, record_event  # noqa: E402
 
 logging.basicConfig(level=os.environ.get("CITENSE_LOG_LEVEL", "INFO"))
 log = logging.getLogger("citense.api")
@@ -70,7 +71,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     max_age=86400,
+    expose_headers=["X-Request-ID"],
 )
+
+app.add_middleware(RequestTiming)
 
 _runtime: Optional[CloudRuntime] = None
 _runtime_lock = threading.Lock()
@@ -97,9 +101,12 @@ def _service_error(_: Request, exc: ServiceError) -> JSONResponse:
 
 
 @app.exception_handler(Exception)
-def _unexpected(_: Request, exc: Exception) -> JSONResponse:
+def _unexpected(request: Request, exc: Exception) -> JSONResponse:
     log.error("Unhandled error")
-    return JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500)
+    headers = {**SECURITY_HEADERS, "Cache-Control": "no-store"}
+    if request_id := getattr(request.state, "request_id", None):
+        headers["X-Request-ID"] = request_id
+    return JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500, headers=headers)
 
 
 def client_ip(request: Request) -> str:
@@ -156,6 +163,7 @@ def _job(work: Callable[[Callable[[str, Any], None]], Any], result_event: str = 
                 continue
             if event == "__end__":
                 return
+            record_event(event, data)
             yield _sse(event, data)
 
     return _stream(events())
@@ -345,6 +353,7 @@ def _step(svc, kind, ids, **options):
     try:
         value, task = poll(svc, kind, ids, **options)
     except ServiceError as exc:
+        record_event("error", {})
         return _stream(iter([_sse("error", {"message": str(exc), "status": exc.status})]))
     response = _stream(iter([_sse("result", value)]))
     if task:
