@@ -28,6 +28,7 @@ Prevent captions from lending a model name to an unrelated claim.
 
 ## Phase 4 — Research workspace
 
+- v2.1 · Recover when an answer stream ends without a checked result.
 - Stream progress before checked answers. Redact operational details and reject malformed quota responses.
 - Add project activity, explicit notes, a reference map, appearance controls and a keyboard command menu.
 - Connect result rows to passages and withhold unverified values. See [screenshots and measurements](docs/quality/README.md).
