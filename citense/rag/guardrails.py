@@ -405,6 +405,21 @@ def _addresses_question(question: str, contexts: list[RetrievedChunk], cited: se
     # version together so an unrelated measurement cannot supply the number.
     evidence = [contexts[i - 1].chunk.text for i in cited]
     tokens = set(tokenize(" ".join(evidence), remove_stopwords=False))
+    # For direct counts, overlap with the experiment or the verb does not
+    # establish evidence about the thing being counted. Accept hyphen and
+    # space variants, and skip complex clauses that need semantic resolution.
+    count = re.search(
+        r"\bhow many\s+([a-z]+(?:[- ][a-z]+){0,3}?)\s+(?:of|are|were|did|does|do|have|has)\b",
+        question, re.I,
+    )
+    if count and (words := tokenize(count[1])):
+        # Do not use a checklist question as the answer to another question.
+        statements = " ".join(s for text in evidence for s in split_sentences(text) if not s.endswith("?"))
+        terms_in_statements = {token.removesuffix("s") for token in tokenize(statements, remove_stopwords=False)}
+        item = words[-1]
+        if item.removesuffix("s") not in terms_in_statements:
+            if "-" not in item or item.replace("-", " ") not in statements.lower():
+                return False
     for term in tokenize(question, remove_stopwords=False):
         if any(c.isdigit() for c in term) and term not in tokens:
             return False
