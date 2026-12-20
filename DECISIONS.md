@@ -12,6 +12,7 @@
 - Keep chart scales local to the comparison route. Only chart exact, page-backed percentages from distinct papers with the same dataset, metric and direction. Show cited findings together for interpretation. Differences alone cannot establish a scientific contradiction. Omit unchecked free-form synthesis from comparison exports.
 - Bump cached report and comparison results to cloud-5. Saved extracts are checked again against chunks. Regeneration can consume quota. Do not automatically reseed the live demo.
 - Project-scoped digest IDs deduplicate new PDF uploads through the existing primary key. Avoid replaying ambiguous non-idempotent writes. Failed imports can be claimed again. Legacy rows have random IDs, and storage cleanup for abandoned uploads remains separate.
+- v2.1 · The global session listener initialized account state even for privacy readers. Scope it to the login and workspace layouts. A pathname allowlist could drift and would still import the client. The callback already performs its own explicit exchange.
 - The 120-page cloud limit now rejects long PDFs before extraction to avoid silently losing evidence. Parser isolation and fully automatic recovery of interrupted cloud imports remain release risks.
 
 ## Phase 5

@@ -24,6 +24,7 @@
 
 - Stream progress before checked answers. Redact operational details and reject malformed quota responses.
 - Add project activity, explicit notes, a reference map, appearance controls and a keyboard command menu.
+- v2.1 · Skip account initialization on public pages.
 - Connect result rows to passages and withhold unverified values. See [screenshots and measurements](docs/quality/README.md).
 
 ## Phase 3 — Verification and retrieval
