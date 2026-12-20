@@ -13,6 +13,7 @@ from ..llm.clients import LLMClient, LLMError, Message
 from ..observability.tracing import Tracer
 from ..retrieval.retriever import HybridRetriever, RetrievalConfig
 from ..schemas import GroundedAnswer, RetrievedChunk
+from ..ingest.chunker import separate_captions
 from .guardrails import check_answer, extractive_answer, sanitize_passage, validate_question
 from .lc_chain import build_generator
 from .prompts import ANSWER_SYSTEM, ANSWER_USER, CONDENSE_SYSTEM, INSUFFICIENT, format_context
@@ -152,9 +153,11 @@ class RAGPipeline:
             warnings.append("None of your papers seem to cover this question closely enough to answer it.")
             contexts = []
         for rc in contexts:
-            clean, flagged = sanitize_passage(rc.chunk.text)
-            if flagged:
+            text, _ = separate_captions(rc.chunk.text)
+            clean, flagged = sanitize_passage(text)
+            if clean != rc.chunk.text:
                 rc.chunk = rc.chunk.model_copy(update={"text": clean})
+            if flagged:
                 warnings.append(f"Ignored instruction-like text found in a source ({rc.title}, p.{rc.chunk.page}).")
         context_text = format_context(contexts)
         messages = [

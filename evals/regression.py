@@ -16,7 +16,7 @@ def check(result):
         failed.append("Over-refusal")
     if metrics["Paper questions sent away"]["value"] > 0:
         failed.append("Paper questions sent away")
-    failed.extend(case for case in ("C1", "C2", "C3", "H1", "H2", "H3")
+    failed.extend(case for case in ("C1", "C2", "C3", "H1", "H2", "H3", "C4")
                   if result["blockers"].get(case) is not True)
     if failed:
         raise SystemExit("Research regressions: " + ", ".join(failed))

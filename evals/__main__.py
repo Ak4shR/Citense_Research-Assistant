@@ -28,7 +28,7 @@ def main():
     report = markdown(result)
     (output / "results.md").write_text(report)
     print(report)
-    required = {"C1", "C2", "C3", "H1", "H2", "H3"}
+    required = {"C1", "C2", "C3", "H1", "H2", "H3", "C4"}
     return int(not all(result["blockers"].get(case) is True for case in required))
 
 

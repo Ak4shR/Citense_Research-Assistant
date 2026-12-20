@@ -1,5 +1,9 @@
 # Engineering decisions
 
+## v2.1 · caption-attribution
+
+The Self-RAG page break left the subject on page 1. A caption on page 2 supplied a misleading match. Separate interrupted captions, suppress the dangling clause in legacy Ask context and reject clearly mismatched named subjects even after a positive judge verdict. Splitting all captions reduced offline recall@5 to 47.8%, so indexing requires an unfinished relative clause. Full layout reconstruction remains out of scope.
+
 ## Phase 4
 
 - Keep the existing free provider chain and manual evaluation schedule. Automated checks run on local fixtures and the checksum-pinned corpus. No live database, embedding index, authentication or provider configuration changes.

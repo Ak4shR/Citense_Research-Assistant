@@ -21,6 +21,10 @@
 - Add generated citation cases, PDF ingestion and quota tests, an Ask stream contract check, account flows, keyboard checks, axe and responsive screenshots.
 - Gate CI on offline metrics, dependency audits and aggregate line coverage. Restrict HTTP load checks to loopback.
 
+## v2.1 · caption-attribution
+
+Prevent captions from lending a model name to an unrelated claim.
+
 ## Phase 4 — Research workspace
 
 - Stream progress before checked answers. Redact operational details and reject malformed quota responses.
