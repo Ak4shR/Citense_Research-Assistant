@@ -10,11 +10,11 @@ import { Button } from "../ui";
 /** Starts a guest session and opens the workspace; if guest sessions are unavailable, says so and offers email sign-in. */
 export function TryButton({
   children,
-  demo = false,
+  destination = "demo",
   variant = "primary",
 }: {
   children: React.ReactNode;
-  demo?: boolean;
+  destination?: "demo" | "library";
   variant?: "primary" | "secondary";
 }) {
   const router = useRouter();
@@ -38,7 +38,7 @@ export function TryButton({
               const guest = await sb.auth.signInAnonymously();
               if (guest.error) throw guest.error;
             }
-            if (!demo) return router.push("/library");
+            if (destination === "library") return router.push("/library");
             stage = "demo";
             const project = (await listProjects()).find(
               (p) => p.is_public && p.name === "Retrieval-augmented generation (demo)",

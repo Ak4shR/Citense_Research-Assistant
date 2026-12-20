@@ -20,14 +20,14 @@ it("opens the public demo even if a private project has the same title", async (
     { name, id: "private" },
     { name, id: "shared", is_public: true },
   ]);
-  render(<TryButton demo>Explore</TryButton>);
+  render(<TryButton>Explore</TryButton>);
   fireEvent.click(screen.getByRole("button"));
   await waitFor(() => expect(push).toHaveBeenCalledWith("/projects/shared"));
 });
 
 it("offers a recovery link when the demo lookup fails", async () => {
   list.mockRejectedValueOnce(new Error("internal"));
-  render(<TryButton demo>Explore</TryButton>);
+  render(<TryButton>Explore</TryButton>);
   fireEvent.click(screen.getByRole("button"));
   expect(await screen.findByRole("alert")).not.toHaveTextContent("internal");
   expect(screen.getByRole("link")).toHaveAttribute("href", "/library");
