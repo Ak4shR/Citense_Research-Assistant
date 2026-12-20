@@ -1,3 +1,4 @@
+import { AuthProvider } from "@/lib/auth";
 import { Suspense } from "react";
 import { FullPageSpinner, Workspace } from "@/components/shell";
 
@@ -7,7 +8,9 @@ export const instant = false;
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<FullPageSpinner />}>
-      <Workspace>{children}</Workspace>
+      <AuthProvider>
+        <Workspace>{children}</Workspace>
+      </AuthProvider>
     </Suspense>
   );
 }
