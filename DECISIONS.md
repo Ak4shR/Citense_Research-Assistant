@@ -76,6 +76,10 @@ After removing a preceding claim, drop a dependent example or transition prefix 
 
 The dashboard only passed a draft to Chat. Carry a one-shot submission from the explicit form through the existing stream, consuming it on mount and cancelling pending work on cleanup. Sending every initial question would spend quota when reopening history. Keep history and suggestions editable.
 
+## v2.2 · source-light
+
+Use a single published experiment throughout the landing page. Selecting a method moves the evidence line and updates the sentence from the same row. A static arc gives contrast without an animated background. The connector is optional on small screens.
+
 ## v2.2 · news-landing
 
 Follow one news summarisation example from a matched comparison to the exact source row. A labelled detail dot plot shows small differences without implying that truncated bars are proportional. Retain the keyboard-accessible table.
