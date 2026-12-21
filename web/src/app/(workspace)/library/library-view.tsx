@@ -93,10 +93,10 @@ function ProjectList({
       {!projects.length ? (
         <p className="mt-3 text-sm text-ink-3">{empty ?? "None yet."}</p>
       ) : (
-        <ul className="mt-3 divide-y divide-rule overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet">
+        <ul className="project-shelf mt-3">
           {projects.map((p) => (
             <li key={p.id}>
-              <Link href={`/projects/${p.id}`} className="flex items-center gap-4 px-4 py-3.5 hover:bg-paper">
+              <Link onNavigate={() => window.scrollTo({ top: 0, behavior: "instant" })} data-public={p.is_public} href={`/projects/${p.id}`} className="flex items-center gap-4 px-4 py-3.5 hover:bg-paper">
                 <span className="text-ink-3">{icon}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{p.name}</span>

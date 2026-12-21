@@ -22,7 +22,7 @@ export function Overview({
   papers: Paper[];
   ask: (q: string, submit?: boolean) => void;
   open: (c: Citation) => void;
-  children: (p: Paper[]) => ReactNode;
+  children: (p: Paper[], reported?: ReadonlySet<string>) => ReactNode;
 }) {
   const ready = papers.filter((p) => p.status === "ready");
   const key = project.id + ready.map((p) => p.id).join();
@@ -36,6 +36,7 @@ export function Overview({
   const job = useAgentJob<{ review: LiteratureReview }>();
   const toast = useToast();
   const reports = stats.data?.reports ?? {};
+  const reported = stats.data ? new Set(Object.keys(reports)) : undefined;
   const done = ready.filter((p) => reports[p.id]);
   const missing = ready.filter((p) => !reports[p.id]);
   const questions = stats.data?.questions ?? [];
@@ -118,47 +119,9 @@ export function Overview({
         )
       )}
       <ErrorNote error={stats.error} onRetry={stats.reload} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(290px,1fr)]">
+      <div className="grid gap-6 source-grid">
         <div className="min-w-0 space-y-5">
-          <form
-            className="folio project-ask space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (draft.trim()) ask(draft.trim(), true);
-            }}
-          >
-            <label className="font-semibold" htmlFor="across">
-              Ask across this project
-            </label>
-            <div className="mt-3 flex gap-2">
-              <input
-                className={inputClass+" min-w-0 flex-1"}
-                id="across"
-                value={draft}
-                maxLength={2000}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Ask about your papers"
-              />
-              <Button type="submit" className="shrink-0 whitespace-nowrap">
-                Ask <ArrowUpRight size={16} />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {[
-                "What does “" + ready[0].title + "” contribute?",
-                multi ? "Where do these papers disagree?" : "What limitations do the authors discuss?",
-              ].map((q) => (
-                <button
-                  type="button"
-                  key={q}
-                  className="max-w-full truncate rounded-full bg-pen-wash px-3 py-1 text-sm text-pen"
-                  onClick={() => ask(q)}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-          </form>
+
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="mr-auto flex items-center gap-2 text-lg font-semibold">
               <LibraryBig size={19} /> Papers
@@ -204,13 +167,53 @@ export function Overview({
                           )}
                         </h3>
                       )}
-                      {children(items)}
+                      {children(items, reported)}
                     </section>
                   );
                 })}
             </>
           )}
         </div>
+        <div className="min-w-0 space-y-5 source-tools">
+          <form
+            className="folio project-ask space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) ask(draft.trim(), true);
+            }}
+          >
+            <label className="font-semibold" htmlFor="across">
+              Ask across this project
+            </label>
+            <div className="mt-3 flex gap-2">
+              <input
+                className={inputClass+" min-w-0 flex-1"}
+                id="across"
+                value={draft}
+                maxLength={2000}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Ask about your papers"
+              />
+              <Button type="submit" className="shrink-0 whitespace-nowrap">
+                Ask <ArrowUpRight size={16} />
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                "What does “" + ready[0].title + "” contribute?",
+                multi ? "Where do these papers disagree?" : "What limitations do the authors discuss?",
+              ].map((q) => (
+                <button
+                  type="button"
+                  key={q}
+                  className="max-w-full truncate rounded-full bg-pen-wash px-3 py-1 text-sm text-pen"
+                  onClick={() => ask(q)}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </form>
         <aside className="folio h-fit space-y-4">
           <h2 className="flex items-center gap-2 font-serif text-2xl">
             <NotebookPen size={20} className="text-pen" /> Research notes
@@ -259,6 +262,7 @@ export function Overview({
             </>
           )}
         </aside>
+        </div>
       </div>
       <Dialog
         open={!!dialog}

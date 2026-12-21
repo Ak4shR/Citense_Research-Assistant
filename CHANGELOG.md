@@ -108,6 +108,10 @@ Avoid redundant project startup requests.
 
 Render the sign-in form before hydration.
 
+## v2.2 · source-light-workspace
+
+Bring Source light into the research workspace.
+
 ## v2.2 · answer-latency
 
 Search before rewriting and stream a verified opening sentence.
