@@ -16,8 +16,10 @@ test("create, compare, export a review and remove a paper @mobile", async ({ pag
     await expect(page.getByRole("dialog").getByText(/^Ready/)).toBeVisible();
     await page.getByRole("button", { name: "Close" }).click();
   }
+  await page.getByRole("button", { name: "Select all to compare" }).click();
+  await expect(page).toHaveURL(project);
   for (const name of [/^Select HyRAG/, /^Select Sparse Still Matters/])
-    await page.getByRole("checkbox", { name }).check();
+    await expect(page.getByRole("checkbox", { name })).toBeChecked();
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.getByRole("heading", { name: "Side by side" })).toBeVisible();
   await page.goto(project);

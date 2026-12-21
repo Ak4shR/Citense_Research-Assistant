@@ -253,6 +253,8 @@ test("main layouts and both palettes @mobile", async ({ page }) => {
   await capture("library");
   await openDemo(page);
   await expect(page.getByLabel("Paper view")).toBeVisible();
+  const mast = page.getByRole("heading", { level: 1 });
+  expect((await mast.boundingBox())!.y).toBeGreaterThanOrEqual(64);
   await capture("project");
   await page.getByRole("combobox", { name: "Appearance" }).selectOption("dark");
   await capture("project-dark");

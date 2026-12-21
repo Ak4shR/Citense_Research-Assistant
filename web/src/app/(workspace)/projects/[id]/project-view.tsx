@@ -61,7 +61,7 @@ export function ProjectView({ id }: { id: string }) {
 
   const selectedIds = [...selected].filter((x) => ready.some((r) => r.id === x));
   return (
-    <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-8 lg:px-10">
+    <div data-view={tab} className="project-space mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-8 lg:px-10">
       <header className="flex flex-wrap items-start justify-between gap-4 project-mast">
         <div className="min-w-0 lg:max-w-[66%]">
           <div className="flex flex-wrap items-center gap-2">
@@ -73,8 +73,13 @@ export function ProjectView({ id }: { id: string }) {
               </button>
             )}
           </div>
-          {p.description && <p className="mt-1 max-w-[70ch] text-ink-2">{p.description}</p>}
+          {tab !== "ask" && p.description && <p className="mt-1 max-w-[70ch] text-ink-2">{p.description}</p>}
         </div>
+        {tab === "papers" && !selectedIds.length && ready.length >= 2 && ready.length <= 6 && (
+          <Button variant="ghost" onClick={() => setSelected(new Set(ready.map(x => x.id)))}>
+            <Columns3 size={16} /> Select all to compare
+          </Button>
+        )}
         {own && (
           <Button onClick={() => setAdding(true)}>
             <Plus className="size-4" /> Add papers
@@ -101,7 +106,13 @@ export function ProjectView({ id }: { id: string }) {
             setSelected(new Set());
             setTab("ask");
           }}>
-          {items=><PapersTab
+          {(items, reported)=><PapersTab
+            reported={reported}
+            onAskPaper={paperId => {
+              setDraft(null);
+              setSelected(new Set([paperId]));
+              setTab("ask");
+            }}
             papers={items}
             loading={papers.loading && !papers.data}
             error={papers.error}
@@ -115,7 +126,7 @@ export function ProjectView({ id }: { id: string }) {
         )}
         {tab === "ask" &&
           (ready.length ? (
-            <div className="h-[calc(100vh-13rem)] min-h-[420px]">
+            <div className="ask-desk flex flex-col h-[calc(100dvh-16rem)] min-h-[420px]">
               {selectedIds.length > 0 && (
                 <p className="mb-2 text-sm text-ink-3">
                   Asking about {selectedIds.length} selected {selectedIds.length === 1 ? "paper" : "papers"}.{" "}
@@ -189,6 +200,8 @@ function suggestionsFor(name: string): string[] {
 
 /* ------------------------------------------------------------------ papers */
 function PapersTab({
+  reported,
+  onAskPaper,
   papers,
   loading,
   error,
@@ -199,6 +212,8 @@ function PapersTab({
   onDiscover,
   onChanged,
 }: {
+  reported?: ReadonlySet<string>;
+  onAskPaper: (id: string) => void;
   papers: Paper[];
   loading: boolean;
   error: Error | null;
@@ -265,9 +280,11 @@ function PapersTab({
       )}
       <ul className="divide-y divide-rule rounded-[var(--radius-panel)] border border-rule bg-sheet">
         {shown.map((p) => (
-          <li key={p.id} className="flex items-start gap-3 px-4 py-3.5">
+          <li key={p.id} className="source-row flex items-start gap-3 px-4 py-3.5">
+            <span className="source-spine" aria-hidden="true">{Array.from(p.title.trim())[0]}</span>
             <input
               type="checkbox"
+              id={`select-${p.id}`}
               aria-label={`Select ${p.title}`}
               className="mt-1.5 size-4 accent-[var(--color-pen)]"
               checked={selected.has(p.id)}
@@ -294,6 +311,15 @@ function PapersTab({
                 </div>
               )}
               {p.keywords.length > 0 && papers.length < 5 && <div className="mt-1.5 text-sm text-ink-2">{p.keywords.slice(0, 5).join(", ")}</div>}
+              {p.status === "ready" && (
+                <div className="source-actions">
+                  {reported && (reported.has(p.id)
+                    ? <Link href={`/papers/${p.id}`} aria-label={`Report ready for ${p.title}`}>Report ready</Link>
+                    : <span>No report yet</span>)}
+                  <button aria-label={`Ask about ${p.title}`} onClick={() => onAskPaper(p.id)}>Ask</button>
+                  <label htmlFor={`select-${p.id}`}>{selected.has(p.id) ? "Selected" : "Compare"}</label>
+                </div>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-3 text-sm text-ink-3">
               <span className="hidden sm:inline">{sourceLabel(p)}</span>

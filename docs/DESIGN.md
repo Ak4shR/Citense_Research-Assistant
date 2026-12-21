@@ -23,3 +23,14 @@ The runtime definitions live in [globals.css](../web/src/app/globals.css). The l
 Start at 360px with a long title and a missing year. Repeat at 768px and 1280px in both palettes. Check keyboard traversal and focus after dismissing evidence, text zoom, reduced motion and the reading order when rows become cards. Always offer text or a table alongside charts. Retain dataset, units, variant and source page. Withhold an axis comparison if the setups differ.
 
 These conventions describe the shared styles and the intended spacing scale. Some page-specific styles still contain literals. Migrate them only alongside a reviewed change to that component.
+
+## Reading room
+
+- Use the project shelf for selection, the rail for direct jumps, and the switcher for search and creation. At 1100px the rail takes 14.5rem or 4.5rem collapsed. Below that width the switcher and command menu stay in the header. Keep the header opaque on small screens.
+- Start with the project name and task tabs. Show project context once on Overview and leave space for the question on Ask. Bulk selection must be reversible before starting a comparison.
+- Scope layout tokens to `.reading-room`. Use `--inset` for fluid padding, `--folio-edge` for separators and `--lift` on grouped content. A 48rem reading column limits line length. Keep the pane behind the rail opaque in both palettes.
+- Ink marks navigation, blue identifies active tasks and yellow anchors the current location and cited evidence. Preserve visible keyboard outlines and text labels. Only animate hover transforms when motion is permitted.
+
+## Source light
+
+The static `--aura` washes only the top of the workspace. Keep the gradient out of the paper text surface. Limit blur to 8px on the desktop workbar, with opaque controls on small screens or when reduced transparency is requested. Paper spines are decorative, never status indicators. Readiness is always text. The Compare label toggles the same checkbox used by the bulk action. Ask opens one paper without submitting a question.

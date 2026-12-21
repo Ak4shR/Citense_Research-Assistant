@@ -70,7 +70,7 @@ function Selection({ raw }: { raw: string }) {
   const back = papers.data?.[0]?.project_id;
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8 lg:px-10">
+    <div className="comparison-desk mx-auto max-w-6xl px-6 py-8 lg:px-10">
       {back && (
         <Link href={`/projects/${back}`} className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-pen">
           <ArrowLeft className="size-3.5" /> Project

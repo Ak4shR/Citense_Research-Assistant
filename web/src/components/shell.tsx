@@ -1,10 +1,11 @@
 "use client";
 
+import "./reading-room.css";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
 import { browser } from "react-dom";
-import { ChevronDown, CircleUserRound, Folders, LogOut, Plus, Search, Settings } from "lucide-react";
+import { PanelLeft, Library, Folder, ChevronDown, CircleUserRound, Folders, LogOut, Plus, Search, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { createProject } from "@/lib/data";
 import { ProjectsProvider, useProjects } from "@/lib/projects";
@@ -43,6 +44,7 @@ function Frame({ children }: { children: ReactNode }) {
   const { projects, reload, loading } = useProjects();
   const { user, isGuest, signOut } = useAuth();
   const [menu, setMenu] = useState<"switch" | "commands" | "profile" | "new" | null>(null);
+  const [compact, setCompact] = useState(false);
   const [query, setQuery] = useState("");
   const close = () => { setMenu(null); setQuery(""); };
   useEffect(() => {
@@ -59,7 +61,34 @@ function Frame({ children }: { children: ReactNode }) {
   const matches = projects.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()));
   const item = "flex w-full items-center gap-3 rounded-lg p-3 text-left hover:bg-pen-wash";
   return (
-    <div className="min-h-screen">
+    <div className="reading-room min-h-screen" data-compact={compact}>
+      <nav className="reading-rail" aria-label="Research library">
+        <div className="flex items-center justify-between">
+          {!compact && <Logo href="/library" />}
+          <button aria-label={compact ? "Expand navigation" : "Collapse navigation"}
+            aria-expanded={!compact} onClick={() => setCompact(!compact)}>
+            <PanelLeft size={18} />
+          </button>
+        </div>
+        <Link href="/library" aria-label="Library" title="Library" aria-current={pathname === "/library" ? "page" : undefined}>
+          <Library size={18} />{!compact && "Library"}
+        </Link>
+        {!compact && <div className="rail-list">
+          <p>Projects</p>
+          {projects.map(p => {
+            const name = p.is_public ? p.name.replace(/ \(demo\)$/i, "") : p.name;
+            return <Link key={p.id} href={`/projects/${p.id}`} prefetch={false}
+              aria-current={project?.id === p.id ? "page" : undefined}
+              aria-label={`Open project: ${name}`} title={p.name}>
+              <Folder size={16} /><span className="truncate">{name}</span>
+            </Link>;
+          })}
+        </div>}
+        <Link className="mt-auto" href="/settings" prefetch={false} aria-label="Settings" title="Settings"
+          aria-current={pathname === "/settings" ? "page" : undefined}>
+          <Settings size={18} />{!compact && "Settings"}
+        </Link>
+      </nav>
       <header className="workbar sticky top-0 z-30 border-b border-rule bg-sheet/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-8">
           <Logo href="/library" />

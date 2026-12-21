@@ -26,7 +26,7 @@ export function SettingsView() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10 lg:px-10">
+    <div className="account-desk mx-auto max-w-2xl px-6 py-10 lg:px-10">
       <h1 className="text-2xl font-semibold tracking-tight">Account and usage</h1>
 
       <section className="mt-8">
