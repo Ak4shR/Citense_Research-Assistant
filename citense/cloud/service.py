@@ -380,12 +380,16 @@ class CloudCitense:
                               order="created_at.desc", limit=500)
         return [str(r["id"]) for r in rows]
 
-    def require_project(self, project_id: str, writable: bool = True) -> dict:
+    def require_project(self, project_id: str, writable: bool = True, *, with_papers: bool = False) -> dict:
         try:
             uuid.UUID(str(project_id))
         except ValueError:
             raise ServiceError("Unknown project.", 404)
-        row = self.sb.select_one("projects", "id,owner,name,is_public", [("id", "eq", project_id)])
+        columns = "id,owner,name,is_public"
+        if with_papers:
+            # PostgREST embeds through papers.project_id with the caller's RLS on both tables.
+            columns += ",papers(id,title,year,status,created_at)"
+        row = self.sb.select_one("projects", columns, [("id", "eq", project_id)])
         if row is None:
             raise ServiceError("Unknown project.", 404)
         if writable and not self.admin_mode and str(row.get("owner")) != self.user_id:
@@ -681,8 +685,10 @@ class CloudCitense:
             if not project_id:
                 project_id = str(self.store.paper(scope[0])["project_id"])
         elif project_id:
-            project = self.require_project(project_id, writable=False)
-            scope = self.project_paper_ids(project_id)
+            project = self.require_project(project_id, writable=False, with_papers=True)
+            ready = [p for p in project.pop("papers") if p["status"] == "ready"]
+            ready.sort(key=lambda p: p.get("created_at") or "", reverse=True)
+            scope = self.store.remember_documents(ready[:500])
         else:
             raise ServiceError("Choose a project or papers to ask about.", 422)
         self.quota("ask")
