@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2 · deploy-budget
+
+Skip unrelated Vercel builds by project path.
+
 ## v2.2 · ask-timings
 
 Measure cloud search and verification stages.

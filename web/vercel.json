@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "base=\"$VERCEL_GIT_PREVIOUS_SHA\"; test -n \"$base\" && git diff --quiet \"$base\" HEAD -- . ':(exclude)tests/**' ':(exclude)e2e/**' ':(exclude)playwright.config.*' ':(exclude)vitest.config.*' ':(exclude)eslint.config.*' ':(exclude)*.test.*' ':(exclude)*.spec.*' ':(exclude)*.md' || exit 1"
+}
