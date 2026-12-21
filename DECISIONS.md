@@ -67,6 +67,10 @@ The dashboard only passed a draft to Chat. Carry a one-shot submission from the 
 
 The renderer put punctuation after the full touch target, creating a visible gap. Move punctuation into the word group before the buttons. Shrinking the targets would impair touch access. Stored answers and exports remain unchanged.
 
+## v2.2 · release-22
+
+Keep scripted service timing, offline quality proxies and browser lab results separate. Validate each change against the same main revision and require a combined run before release. Field and hosted latency remain open because API runtime logs returned 403.
+
 ## Highlighter and rollout
 
 - Use the existing self-hosted Source Serif 4 and Schibsted Grotesk. Reserve saturated yellow for evidence, the primary invitation and active controls. Use a darker marker under light text in dark mode. The animated connector tracks the citation button and the source line, with movement disabled on reduced motion.
