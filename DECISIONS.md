@@ -1,5 +1,9 @@
 # Engineering decisions
 
+## v2.2 · deploy-budget
+
+Compare against the previous deployed SHA to include changes across multiple commits. Build if the base is missing or inaccessible so a bad diff cannot suppress a release. The API watches its Python trees and requirements, while web excludes tests and documentation. Each project watches its own Vercel config.
+
 ## v2.2 · ask-timings
 
 The 21 December 61.8 s trace leaves 19.893 s outside the reported stages. Instrument the existing request record instead of adding a paid telemetry service. Record actual sleep time and provider-supplied usage only. A missing token count cannot be reconstructed from chunk boundaries.

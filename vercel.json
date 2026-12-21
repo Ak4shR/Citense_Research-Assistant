@@ -5,5 +5,6 @@
       "maxDuration": 300,
       "excludeFiles": "{app/**,web/**,tests/**,docs/**,scripts/**,supabase/**,data/**,.github/**,**/__pycache__/**,*.bat,*.ps1,*.sh,Dockerfile}"
     }
-  }
+  },
+  "ignoreCommand": "base=\"$VERCEL_GIT_PREVIOUS_SHA\"; test -n \"$base\" && git diff --quiet \"$base\" HEAD -- api/ citense/ 'requirements*.txt' vercel.json ':(exclude)*.md' || exit 1"
 }
