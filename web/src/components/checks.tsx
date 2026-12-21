@@ -8,7 +8,6 @@ import { StatusPill, cx } from "./ui";
 /** How well an answer is supported: every sentence was checked against the passage it cites. */
 export function AnswerChecks({
   sentences,
-  faithfulness,
   removed,
   status,
 }: {
@@ -24,16 +23,16 @@ export function AnswerChecks({
     return <p role="status" className="text-sm text-ink-2">We removed {removed} unsupported {removed === 1 ? "sentence" : "sentences"}. Try a narrower question or add another source.</p>;
   }
   if (status === "insufficient" || status === "error" || !sentences.length) return null;
-  const tone = faithfulness >= 0.8 ? "ok" : faithfulness >= 0.5 ? "warn" : "bad";
+  const tone = supported === kept.length ? "ok" : supported ? "warn" : "bad";
   return (
     <div className="rounded-[var(--radius-control)] border border-rule bg-sheet">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm">
         <StatusPill status={tone}>
           {tone === "ok" ? <CircleCheck className="size-3.5" /> : <CircleAlert className="size-3.5" />}
           {supported} of {kept.length} sentences supported
         </StatusPill>
         {removed > 0 && (
-          <span className="inline-flex items-center gap-1 text-ink-3">
+          <span className="inline-flex items-center gap-1 text-xs text-ink-3">
             <CircleSlash className="size-3.5" /> {removed} unsupported {removed === 1 ? "sentence" : "sentences"} removed
           </span>
         )}

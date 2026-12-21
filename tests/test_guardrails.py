@@ -193,3 +193,20 @@ def test_count_prompt_alone_cannot_supply_an_answer():
     q = "How many buildings were evaluated in the assessment?"
     assert extractive_answer(q, [ctx("Did the assessment state how many buildings were evaluated?")]) == INSUFFICIENT
     assert extractive_answer(q, [ctx("Only one building was evaluated in the assessment.")]) != INSUFFICIENT
+
+
+def test_dropped_opening_does_not_leave_an_orphan_connector():
+    fact = "The test included 37 participants from three clinics."
+    result = check_answer("A cure was found in 1999 [1]. For instance, the test included 37 "
+                          "participants from three clinics [1].", [ctx(fact)], strict=True)
+    assert result.removed == 1
+    assert result.answer == fact[:-1] + " [1]."
+    assert result.sentences[-1].sentence == fact
+    assert result.sentences[-1].evidence == fact
+
+
+def test_supported_examples_retain_their_transition():
+    text = "The study used several clinics. For example, the trial involved three clinics."
+    result = check_answer("The study used several clinics [1]. For example, the trial involved three clinics [1].",
+                          [ctx(text)], strict=True)
+    assert "For example," in result.answer

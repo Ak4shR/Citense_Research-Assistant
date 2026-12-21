@@ -58,6 +58,10 @@ A chunk beginning on page 10 contained the authors’ own caveat on page 11. For
 
 Both demo calls to action inherited the general guest destination. Resolve the public seed by name after authentication, avoiding environment-specific UUIDs and private namesakes. Keep the general workspace action intact. Offer a projects link on lookup failure.
 
+## v2.2 · verification-summary
+
+After removing a preceding claim, drop a dependent example or transition prefix from the next retained sentence and its inspection text. Keep citation IDs. Set badge tone from visible claims and show removals neutrally. A second model rewrite would require another verification pass and add latency.
+
 ## Phase 6
 
 - Keep the release on hold. A successful build does not exercise protected previews, hosted inference or production configuration. Vercel authentication redirects and the connector's unavailable deployment blocked application-level smoke checks. Keep protection intact.

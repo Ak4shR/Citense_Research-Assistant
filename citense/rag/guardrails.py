@@ -327,6 +327,15 @@ def check_answer(
                                    evidence=evidence, entailment=None if ent is None else round(ent, 3),
                                    contradiction=None if con is None else round(con, 3),
                                    numbers_ok=not bad_nums, reason=reason, removed=strict and not supported)
+            if strict and supported and sentences and sentences[-1].removed:
+                # Drop only a discourse marker that depended on the discarded sentence.
+                # Preserve the verified proposition, original casing of names and citation IDs.
+                def standalone(value: str) -> str:
+                    return re.sub(r"^((?:[-*•]|\d+[.)])?\s*)(?:for instance|for example|moreover|"
+                                  r"furthermore|in addition|however|additionally),\s+([a-zA-Z]+)",
+                                  lambda m: m[1] + (m[2].capitalize() if m[2].islower() and len(m[2]) > 1 else m[2]), value, flags=re.I)
+                s = standalone(s)
+                item.sentence = standalone(claim)
             sentences.append(item)
             if strict and supported and extract_markers(s) != markers:
                 # Make inherited citations visible and remove irrelevant secondary references.
