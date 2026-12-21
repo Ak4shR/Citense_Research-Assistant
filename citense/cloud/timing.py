@@ -17,12 +17,21 @@ _started = ContextVar('started', default=None)
 STAGES = frozenset(("route", "query_transform", "condense", "retrieve_dense", "retrieve_bm25",
                     "retrieve_fusion", "retrieve_rerank", "generate", "verify", "judge", "rewrite", "hyde",
                     "retrieve_metadata", "retrieve_embed", "retrieve_search", "generate_first", "save",
-                    "prepared", "author_lookup",
+                    "prepared", "author_lookup", "setup", "initial_retrieval",
                     *(f"retrieve_search_{i}" for i in range(1, 6))))
+
+
+def dispatch():
+    record = current.get()
+    if record is not None:
+        record["dispatch_ms"] = round(1000 * (perf_counter() - _started.get()), 2)
+    return record
 
 
 def record_event(event: str, data: object) -> None:
     record = current.get()
+    if record is not None and event in ("verified", "token") and _started.get() is not None:
+        record.setdefault("first_verified_ms", round(1000 * (perf_counter() - _started.get()), 2))
     if record is not None and event == "token" and _started.get() is not None:
         record.setdefault("checked_ms", round(1000 * (perf_counter() - _started.get()), 2))
     if record is None or not isinstance(data, dict):
@@ -55,7 +64,11 @@ class RequestTiming:
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message)["X-Request-ID"] = record["request"]
                 record.update(status=message["status"], headers_ms=elapsed())
+            before = perf_counter()
             await send(message)
+            if "dispatch_ms" in record:
+                duration = 1000 * (perf_counter() - before)
+                record["send_ms"] = round(record.get("send_ms", 0) + duration, 2)
             if message["type"] == "http.response.body" and not message.get("more_body"):
                 record["response_ms"] = elapsed()
 

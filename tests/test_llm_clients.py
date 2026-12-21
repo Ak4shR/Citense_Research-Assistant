@@ -368,3 +368,21 @@ def test_read_timeout_is_not_retried(monkeypatch):
     with pytest.raises(LLMError, match="ReadTimeout"):
         OpenAICompatibleClient("m", "https://x/v1", "k", max_retries=3).generate(MSGS)
     assert len(calls) == 1
+
+
+def test_retry_fallback_stream_metrics_are_numeric_and_private(monkeypatch):
+    from citense.observability.calls import collect
+    first = OpenAICompatibleClient("private-value", "https://api.cloudflare.com", "fake", max_retries=1)
+    second = OpenAICompatibleClient("openai/gpt-oss-120b", "https://api.groq.com", "fake")
+    responses = iter([FakeResp(429), FakeResp(503), FakeResp(lines=_sse(
+        {"choices": [{"delta": {"content": "private-value"}}]}, {"usage": {"completion_tokens": 4}}))])
+    monkeypatch.setattr(clients.requests, "post", lambda *a, **k: next(responses))
+    monkeypatch.setattr(clients.time, "sleep", lambda n: None)
+    metrics = {}
+    with collect(metrics):
+        assert list(RouterClient([("Cloudflare Workers AI", first), ("Groq", second)]).stream(MSGS))
+    a, b = metrics["calls"]
+    assert a["errors"] == [429, 503] and a["retries"] == 1 and a["wait_ms"] >= 0
+    assert b["fallback"] and b["provider"] == "Groq" and b["tokens"] == 4
+    assert b["ttft_ms"] >= 0 and b["tokens_s"] > 0
+    assert "private-value" not in json.dumps(metrics)

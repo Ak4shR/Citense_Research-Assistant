@@ -2,6 +2,8 @@
 -> generate (or stream) -> guardrails -> :class:`GroundedAnswer`."""
 from __future__ import annotations
 
+from ..observability.calls import role
+
 import logging
 import time
 from enum import Enum
@@ -82,6 +84,7 @@ class RAGPipeline:
                                        max_tokens=self.settings.max_tokens)
 
     # ------------------------------------------------------------------ steps
+    @role("condense")
     def condense(self, question: str, history: Optional[list[tuple[str, str]]]) -> str:
         """Rewrite a follow-up ("what about its limitations?") into a standalone query."""
         if not history or self.llm.is_extractive:

@@ -830,6 +830,7 @@ def test_request_timings_are_redacted_and_linked_to_the_stream(world, caplog):
     assert ask["response_ms"] >= 0 and ask["stages_ms"]["route"] >= 0
     assert {"retrieve_embed", "retrieve_search", "retrieve_metadata",
             "save", "verify"} <= ask["stages_ms"].keys()
+    assert {"dispatch_ms", "worker_queue_ms", "worker_ms", "send_ms", "queue_ms"} <= ask.keys()
     assert ask["checked_ms"] <= ask["response_ms"]
     assert isinstance(ask["first_request"], bool)
     assert unknown["route"] == "unmatched" and unknown["status"] == 404

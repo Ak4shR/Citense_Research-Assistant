@@ -11,6 +11,8 @@ from typing import Optional, Sequence
 import numpy as np
 import requests
 
+from ..observability import calls
+
 log = logging.getLogger(__name__)
 
 EMBED_MODEL = "@cf/baai/bge-base-en-v1.5"
@@ -37,6 +39,11 @@ class CloudflareModels:
         return bool(self.account_id and self.token)
 
     def _run(self, model: str, payload: dict) -> dict:
+        role = "embedding" if model == self.embed_model else "rerank"
+        with calls.call("Cloudflare Workers AI", model, role):
+            return self._request(model, payload)
+
+    def _request(self, model, payload):
         if not self.available:
             raise ModelError("Cloudflare Workers AI is not configured")
         url = f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/ai/run/{model}"
@@ -46,6 +53,7 @@ class CloudflareModels:
                 r = self.http.post(url, json=payload, timeout=self.timeout,
                                    headers={"Authorization": f"Bearer {self.token}"})
             except requests.RequestException as e:
+                calls.failure(0)
                 last = type(e).__name__
             else:
                 if r.status_code == 200:
@@ -53,13 +61,14 @@ class CloudflareModels:
                     if body.get("success", True) is False:
                         raise ModelError(f"Cloudflare error: {body.get('errors')}")
                     return body.get("result", body)
+                calls.failure(r.status_code)
                 last = f"HTTP {r.status_code}"
                 if r.status_code in (401, 403):
                     raise ModelError("Cloudflare rejected the API token (check CLOUDFLARE_API_TOKEN)")
                 if r.status_code not in (408, 429, 500, 502, 503, 504):
                     raise ModelError(f"Cloudflare {last}: {r.text[:200]}")
             if attempt < self.max_retries:
-                time.sleep(min(8.0, 0.8 * 2 ** attempt))
+                calls.backoff(time.sleep, min(8.0, 0.8 * 2 ** attempt))
         raise ModelError(f"Cloudflare Workers AI unavailable ({last})")
 
     # ------------------------------------------------------------------ embeddings

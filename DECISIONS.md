@@ -2,6 +2,8 @@
 
 ## v2.2 · ask-timings
 
+The 21 December 61.8 s trace leaves 19.893 s outside the reported stages. Instrument the existing request record instead of adding a paid telemetry service. Record actual sleep time and provider-supplied usage only. A missing token count cannot be reconstructed from chunk boundaries.
+
 The runtime omitted the hosted judge from verification and filtered out cloud retrieval timings. Measure these separately with a fixed numeric allowlist. Record time to checked output separately from private model startup. First process request is only a proxy for cold start.
 
 ## v2.1 · caption-attribution

@@ -8,6 +8,8 @@ model instead of a local DeBERTa. If the judge call fails, scoring falls back to
 """
 from __future__ import annotations
 
+from ..observability.calls import role
+
 import logging
 import re
 import threading
@@ -90,6 +92,7 @@ class JudgedNLI:
             self._local.contexts = None
             self.clear()
 
+    @role("judge")
     def _judge(self, claims, contexts):
         if not claims or not contexts or getattr(self.llm, "is_extractive", False):
             return False

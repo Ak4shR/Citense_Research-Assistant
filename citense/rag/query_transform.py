@@ -13,6 +13,8 @@ falls back to the original question.
 """
 from __future__ import annotations
 
+from ..observability.calls import role
+
 import time
 import logging
 import re
@@ -64,6 +66,7 @@ def keyword_query(question: str) -> str:
     return " ".join(dict.fromkeys(toks))
 
 
+@role("rewrite")
 def rewrite_queries(llm: LLMClient, question: str, n: int = 3) -> list[str]:
     if llm.is_extractive:
         kw = keyword_query(question)
@@ -75,6 +78,7 @@ def rewrite_queries(llm: LLMClient, question: str, n: int = 3) -> list[str]:
     return _clean_queries(items, question, n)
 
 
+@role("hyde")
 def hyde_passage(llm: LLMClient, question: str) -> str:
     if llm.is_extractive:
         return ""
