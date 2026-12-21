@@ -1,0 +1,32 @@
+{
+  "home": {
+    "lcp": 625,
+    "cls": 0,
+    "tbt": 0,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  },
+  "chart": {
+    "lcp": 616,
+    "cls": 0,
+    "tbt": 0,
+    "scores": [
+      100,
+      100,
+      100
+    ],
+    "failed": [
+      "legacy-javascript-insight",
+      "network-dependency-tree-insight",
+      "render-blocking-insight"
+    ]
+  }
+}

@@ -76,6 +76,10 @@ After removing a preceding claim, drop a dependent example or transition prefix 
 
 The dashboard only passed a draft to Chat. Carry a one-shot submission from the explicit form through the existing stream, consuming it on mount and cancelling pending work on cleanup. Sending every initial question would spend quota when reopening history. Keep history and suggestions editable.
 
+## v2.2 · news-landing
+
+Follow one news summarisation example from a matched comparison to the exact source row. A labelled detail dot plot shows small differences without implying that truncated bars are proportional. Retain the keyboard-accessible table.
+
 ## Bounded research jobs
 - v2.1 · Polling can start a new server step. Pause before the next request and reuse the exact scope, refresh flag and review settings on resume. Aborting an in-flight client request cannot guarantee cancellation on the server. Stop waiting is separate and explicitly leaves saved work available.
 - A poll claims one paper or one report/review section. A FastAPI background task finishes that unit after the response. The browser drives subsequent polls, so closing it pauses scheduling after the current unit. Repeat the same action to resume. A 120-second lease recovers an interrupted worker. Checkpoints are pruned on new work after one day and removed on paper or account deletion.

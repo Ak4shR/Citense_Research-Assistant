@@ -12,7 +12,7 @@ test("the news edition exposes sources without login or generation @mobile", asy
   await page.getByRole("button", { name: "Controlled chart" }).click();
   await page.getByRole("button", { name: /Nucleus/ }).press("Enter");
   await expect(page.getByRole("complementary", { name: "Original evidence" }).locator("mark")).toContainText("23.06");
-  await page.getByText("View as table").click();
+  await page.getByRole("region", {name:"News summarization demo"}).getByText("View as table").click();
   await expect(page.getByRole("table")).toContainText("23.81");
   for (const mode of ["light", "dark"]) {
     await page.getByRole("combobox", { name: "Appearance" }).selectOption(mode);
@@ -21,7 +21,7 @@ test("the news edition exposes sources without login or generation @mobile", asy
     expect(violations.filter((v) => ["serious", "critical"].includes(v.impact ?? "")).map((v) => v.id)).toEqual([]);
   }
   await page.getByRole("button", { name: "Citation map" }).click();
-  await page.getByText("BRIO → SimCLS").click();
+  await page.getByRole("region", {name:"News summarization demo"}).getByText("BRIO → SimCLS").click();
   await expect(page.getByRole("complementary", { name: "Original evidence" }).locator("mark")).toContainText("Liu and Liu");
   expect(writes).toEqual([]);
 });
