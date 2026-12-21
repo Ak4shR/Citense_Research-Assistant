@@ -1,5 +1,7 @@
 # Reading room
 
+[Review the bolder second direction and motion study](../prism/README.md).
+
 A quiet study desk with a single illuminated passage. Paper white and ink navy carry the text. A strip of highlighter yellow connects the selected claim and original evidence. Serif questions sit beside compact sans-serif controls and tabular figures. Use soft light behind the first comparison only. Keep content panels opaque and concentrate any translucency in navigation.
 
 ## Concept boards

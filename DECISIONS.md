@@ -52,6 +52,8 @@ Both demo calls to action inherited the general guest destination. Resolve the p
 
 ## v2.2 · design-direction
 
+The second proposal uses translucent navigation and a strong cobalt focal area. Keep evidence on opaque surfaces so readers can scan numbers without background interference. Reuse the matched rows from the featured library. Prototype movement on the landing page before committing to any application changes.
+
 Pair the first question with live evidence in a single news example. Use a dot plot with a stated window to expose small differences without truncating bars. A collapsible desktop rail leaves task navigation in the current project. Compact screens keep the switcher and command menu. Avoid blur over text.
 
 ## v2.1 · dashboard-ask
