@@ -33,6 +33,7 @@ const STAGE: Record<string, string> = {
   searching: "Searching the papers…",
   writing: "Writing the answer…",
   checking: "Checking each sentence against its sources…",
+  continuing: "First sentence checked. Finishing the answer…",
   checked: "Saving the checked answer…",
 };
 
@@ -144,6 +145,14 @@ export function Chat({
           } else if (e.event === "status") {
             const { stage, papers } = e.data as { stage: string; papers?: number };
             update((t) => ({ ...t, stage, papers }));
+          } else if (e.event === "verified" && completeAnswer(e.data)) {
+            const answer = e.data;
+            const sentence = answer.sentences[0];
+            if (answer.status === "ok" && answer.sentences.length === 1 && sentence.supported === true
+                && sentence.removed === false && sentence.numbers_ok === true && sentence.markers.length
+                && sentence.markers.every(n => answer.citations.some(c => c.marker === n))) {
+              update(t => ({ ...t, answer, text: answer.answer, stage: "continuing" }));
+            }
           } else if (e.event === "answer" && completeAnswer(e.data)) {
             const answer = e.data;
             received = true;
@@ -157,7 +166,7 @@ export function Chat({
     } catch (err) {
       if (received) return; // The checked result arrived before a transport error.
       const msg = err instanceof DOMException && err.name === "AbortError" ? "Stopped." : err instanceof ApiError ? err.message : "Something went wrong.";
-      update((t) => ({ ...t, stage: undefined, error: msg }));
+      update((t) => ({ ...t, stage: undefined, answer: null, text: "", error: msg }));
     } finally {
       setBusy(false);
       abort.current = null;

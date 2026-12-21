@@ -67,10 +67,10 @@ def rewrite_queries(llm: LLMClient, question: str, n: int = 3) -> list[str]:
         kw = keyword_query(question)
         return [kw] if kw and kw != question.lower() else []
     raw = llm.generate([Message("system", REWRITE_SYSTEM.format(n=n)), Message("user", question)],
-                       temperature=0.2, max_tokens=200, json_schema={})
+                       temperature=0.2, max_tokens=64 if n == 1 else 200, json_schema={})
     data = parse_json_response(raw)
     items = data.get("queries", []) if isinstance(data, dict) else data if isinstance(data, list) else []
-    return _clean_queries(items, question, n)
+    return _clean_queries(items, question, n) if isinstance(items, list) else []
 
 
 def hyde_passage(llm: LLMClient, question: str) -> str:

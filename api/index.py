@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from citense.cloud.service import CloudCitense, CloudRuntime, ServiceError, seed_demo  # noqa: E402
+from citense.cloud.service import CloudCitense, CloudRuntime, ServiceError, _slim_answer, seed_demo  # noqa: E402
 from citense.cloud.timing import RequestTiming, record_event  # noqa: E402
 
 logging.basicConfig(level=os.environ.get("CITENSE_LOG_LEVEL", "INFO"))
@@ -321,7 +321,18 @@ def delete_paper(paper_id: Id, svc: CloudCitense = Depends(session)) -> dict:
 @app.post("/v1/ask")
 def ask(body: AskIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
     def work(emit):
-        for ev in svc.ask_stream(body.question, project_id=body.project_id, paper_ids=body.paper_ids,
+        sent = False
+
+        def verified(answer):
+            nonlocal sent
+            if sent:
+                return
+            sent = True
+            preview = _slim_answer(answer)
+            preview["contexts"] = []
+            emit("verified", preview)
+
+        for ev in svc.ask_stream(body.question, on_verified=verified, project_id=body.project_id, paper_ids=body.paper_ids,
                                  conversation_id=body.conversation_id):
             emit(ev["event"], ev["data"])
         return None

@@ -735,6 +735,10 @@ class CloudCitense:
                 raise ServiceError("We couldn't finish the answer. Please try again.", 503)
             yield {"event": "status", "data": {"stage": "checked"}}
             if final.citations:
+                preview = overrides.get("on_verified")
+                if (preview and final.status == "ok" and len(final.sentences) == 1
+                        and final.sentences[0].supported and not final.removed_sentences):
+                    preview(final)
                 yield {"event": "token", "data": final.answer}
         slim = _slim_answer(final)
         slim["route"] = route

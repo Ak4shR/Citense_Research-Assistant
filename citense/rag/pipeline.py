@@ -125,24 +125,62 @@ class RAGPipeline:
         min_rel = self.settings.min_rerank_score if min_rel is None else float(min_rel)
         use_rw = self.settings.use_query_rewriting if use_rw is None else use_rw
         use_hyde = self.settings.use_hyde if use_hyde is None else use_hyde
+        adaptive = retrieval_overrides.pop("adaptive", False) and not self.llm.is_extractive
         cfg = retrieval_config_from(self.settings, **retrieval_overrides)
         cfg.conversation = history
         cfg.original_question = q
         warnings: list[str] = []
         rewrites: list[str] = []
         hyde: list[str] = []
+        initial = None
+        if adaptive:
+            # Only the interactive cloud path opts in. Never buy a speculative HyDE paragraph.
+            use_hyde = False
+            timings["query_transform"] = 0.0
+            t = time.perf_counter()
+            initial = self.retriever.retrieve(search_q, cfg, doc_ids=doc_ids, year_range=year_range,
+                                              extra_queries=[], hyde_passages=[])
+            first_ms = (time.perf_counter() - t) * 1000
+            # Match the cloud retriever's existing weak-ranking boundary. A follow-up
+            # already paid for a standalone query, so don't ask another planner.
+            strong = any(c.score >= self.settings.min_relevance and c.rerank_score is not None
+                         and c.rerank_score >= max(.2, min_rel) for c in initial.chunks)
+            use_rw = use_rw and not strong and not history
         if use_rw or use_hyde:
             t = time.perf_counter()
             with self.tracer.span("query_transform", "llm", inputs={"query": search_q}) as sp:
-                tq = transform_query(self.llm, search_q, use_rw, use_hyde, self.settings.n_query_rewrites)
+                count = 1 if adaptive else self.settings.n_query_rewrites
+                tq = transform_query(self.llm, search_q, use_rw, use_hyde, count)
                 rewrites, hyde = tq.rewrites, [tq.hyde_passage] if tq.hyde_passage else []
                 warnings += tq.warnings
                 sp.outputs = {"rewrites": rewrites, "hyde": bool(hyde)}
             timings["query_transform"] = (time.perf_counter() - t) * 1000
         with self.tracer.span("retrieve", "retriever", inputs={"query": search_q, "mode": cfg.mode,
                                                               "top_k": cfg.top_k, "rewrites": rewrites}) as sp:
-            res = self.retriever.retrieve(search_q, cfg, doc_ids=doc_ids, year_range=year_range,
-                                          extra_queries=rewrites, hyde_passages=hyde)
+            if initial is not None and not rewrites:
+                res = initial
+            else:
+                retry_start = time.perf_counter()
+                try:
+                    res = self.retriever.retrieve(search_q, cfg, doc_ids=doc_ids, year_range=year_range,
+                                                  extra_queries=rewrites, hyde_passages=hyde)
+                except (RuntimeError, TimeoutError):
+                    if initial is None:
+                        raise
+                    warnings.append("Broader search was unavailable. Using the original search results.")
+                    res = initial
+                if initial is not None:
+
+                    def peak(result):
+                        return max((c.rerank_score or 0 for c in result.chunks
+                                    if c.score >= self.settings.min_relevance), default=-1)
+
+                    if peak(initial) > peak(res):
+                        res = initial
+                    if res is initial:
+                        timings["extra_retrieval"] = (time.perf_counter() - retry_start) * 1000
+                    else:
+                        timings["initial_retrieval"] = first_ms
             sp.outputs = [{"chunk_id": r.chunk.chunk_id, "title": r.title, "page": r.chunk.page,
                            "score": round(r.score, 4)} for r in res.chunks]
         timings.update({f"retrieve_{k}": v for k, v in res.timings_ms.items()})
