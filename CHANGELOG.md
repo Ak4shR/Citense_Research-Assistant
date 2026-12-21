@@ -8,6 +8,10 @@ Measure cloud search and verification stages.
 
 Place sentence punctuation before citation buttons.
 
+## v2.2 · fast-models
+
+Route interactive inference through paced Groq models.
+
 ## v2.2 · concurrent-search
 
 Overlap bounded database searches in query order.

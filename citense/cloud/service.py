@@ -147,7 +147,6 @@ class CloudRuntime:
                                                   enable_tracing=False, request_timeout=60)
         self.tracer = Tracer(self.settings.trace_dir, enabled=False)
         self.llm_problem = ""
-        self.llm = llm or self._build_llm()
         if models is not None:
             self.models: Optional[CloudflareModels] = models
         elif self.config.cf_account_id and self.config.cf_api_token:
@@ -166,6 +165,7 @@ class CloudRuntime:
         else:
             self.admin = (Supabase(self.config.supabase_url, self.config.service_key, session=http)
                           if self.config.service_key else None)
+        self.llm = llm or self._build_llm()
         self._users: dict[str, tuple[float, dict]] = {}
         self._lock = threading.Lock()
         self._flights: dict[Any, threading.Lock] = {}
@@ -182,9 +182,14 @@ class CloudRuntime:
                       re.fullmatch(r"https://api[.]cloudflare[.]com/client/v4/accounts/[a-zA-Z0-9_-]+/ai/v1/?", p[2]))]
         if self.llm_problem or not providers:
             return ExtractiveClient()
-        return RouterClient([(label, OpenAICompatibleClient(model, url, key, s.request_timeout,
-                                                            max_retries=1 if len(providers) > 1 else 3))
-                             for label, model, url, key in providers])
+        cloudflare = [(label, OpenAICompatibleClient(model, url, key, s.request_timeout,
+                                                      max_retries=1 if len(providers) > 1 else 3))
+                      for label, model, url, key in providers if label == "Cloudflare Workers AI"]
+        for label, _, url, key in providers:
+            if label == "Groq":
+                from .fast_models import RoleRouter
+                return RoleRouter(cloudflare, url, key, getattr(self, "admin", None))
+        return RouterClient(cloudflare)
 
     @property
     def ai_connected(self) -> bool:
