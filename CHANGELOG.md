@@ -15,6 +15,10 @@ Overlap bounded database searches in query order.
 ## Phase 8 — Highlighter
 
 - Remove personal links and refresh the landing page, workspace, graph, dark surfaces and citation interactions.
+## v2.2 · api-region
+
+Place the API in Frankfurt and batch Ask metadata reads.
+
 ## v2.2 · demo-answers
 
 Serve checked answers for the three public project starters.

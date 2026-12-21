@@ -41,6 +41,7 @@ class CloudStore:
         self.admin = admin  # service-role client, only for shared demo results
         self._lock = threading.Lock()
         self._papers: dict[str, Optional[dict]] = {}
+        self._documents: dict[str, Document] = {}
         self._texts: dict[str, str] = {}
         self._chunks: dict[str, list[Chunk]] = {}
         self._extractions: dict[str, Optional[PaperExtraction]] = {}
@@ -80,8 +81,20 @@ class CloudStore:
         row = self.paper(doc_id)
         return paper_to_document(row) if row else None
 
+    def remember_documents(self, rows: list[dict]) -> list[str]:
+        # A title/year projection must never satisfy a request for a complete paper.
+        docs = {str(r["id"]): paper_to_document(r) for r in rows}
+        with self._lock:
+            self._documents.update(docs)
+        return list(docs)
+
     def documents_for(self, doc_ids: list[str]) -> dict[str, Document]:
-        return {p: paper_to_document(r) for p, r in self.papers(list(doc_ids)).items()}
+        ids = list(doc_ids)
+        with self._lock:
+            docs = {p: self._documents[p] for p in ids if p in self._documents}
+        missing = self.papers([p for p in ids if p not in docs])
+        docs.update({p: paper_to_document(r) for p, r in missing.items()})
+        return {p: docs[p] for p in ids if p in docs}
 
     def get_full_text(self, doc_id: str) -> str:
         with self._lock:

@@ -148,6 +148,14 @@ class FakeSupabase:
             rows.sort(key=lambda r: (r.get(col) is None, r.get(col)), reverse=direction.startswith("desc"))
         if limit is not None:
             rows = rows[:limit]
+        if table == "projects" and ",papers(" in columns:
+            columns, child = columns.split(",papers(")
+            fields = child.rstrip(")").split(",")
+            rows = [dict(r, papers=[{k: paper.get(k) for k in fields}
+                                   for paper in self.fdb.tables["papers"]
+                                   if paper["project_id"] == r["id"] and self.fdb.visible("papers", paper, self.uid)])
+                    for r in rows]
+            columns += ",papers"
         if columns != "*":
             cols = [c.strip() for c in columns.split(",")]
             def project(row, col):

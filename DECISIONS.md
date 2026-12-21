@@ -34,6 +34,10 @@ Five independent read RPCs blocked sequentially. Run up to three at a time for a
 - v2.1 · The global session listener initialized account state even for privacy readers. Scope it to the login and workspace layouts. A pathname allowlist could drift and would still import the client. The callback already performs its own explicit exchange.
 - The 120-page cloud limit now rejects long PDFs before extraction to avoid silently losing evidence. Parser isolation and fully automatic recovery of interrupted cloud imports remain release risks.
 
+## v2.2 · api-region
+
+The DPR trace included 4.044 seconds across nine database requests from Cleveland to Frankfurt. Place the API in fra1 and embed title and year through the project foreign key. The caller token still controls both reads. Keep the shallow projection separate from the full paper cache. Avoid a service-role shortcut or a write migration.
+
 ## v2.2 · demo-answers
 
 Use short editorial claims only for exact first-turn public demo starters with all five ready papers. Match the current page text through the caller-scoped client and run strict local checks before emitting anything. Avoid cross-user answer caching. Missing pages, subsets and follow-ups retain normal generation.
