@@ -138,10 +138,10 @@ class RAGPipeline:
             t = time.perf_counter()
             with self.tracer.span("query_transform", "llm", inputs={"query": search_q}) as sp:
                 tq = transform_query(self.llm, search_q, use_rw, use_hyde, self.settings.n_query_rewrites)
-                timings.update(tq.timings)
                 rewrites, hyde = tq.rewrites, [tq.hyde_passage] if tq.hyde_passage else []
                 warnings += tq.warnings
                 sp.outputs = {"rewrites": rewrites, "hyde": bool(hyde)}
+            timings.update(tq.timings)
             timings["query_transform"] = (time.perf_counter() - t) * 1000
         with self.tracer.span("retrieve", "retriever", inputs={"query": search_q, "mode": cfg.mode,
                                                               "top_k": cfg.top_k, "rewrites": rewrites}) as sp:
