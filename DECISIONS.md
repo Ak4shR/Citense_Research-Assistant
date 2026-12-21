@@ -65,6 +65,8 @@ The dashboard only passed a draft to Chat. Carry a one-shot submission from the 
 
 ## v2.2 · reading-room
 
+A fixed sidebar only paints the viewport. The shell paints the same ink column across the entire document using the rail width token. Controls stay fixed. This avoids a scroll listener or a second navigation tree. The browser regression compares the first and last pixels of the column on a page taller than the viewport.
+
 A collapsible rail reuses the project list for one-click switching. Keep the mobile switcher and opaque header to protect space and contrast. Select all ready papers in projects with two to six eligible papers before confirming Compare. Limit the answer column for reading and group comparison keys with their matrix. Reset navigation from library cards to avoid hiding the mobile title behind the header.
 
 ## v2.1 · citation-punctuation
