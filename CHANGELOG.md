@@ -29,6 +29,10 @@ Focus comparisons on a single aspect across screen sizes.
 
 Submit explicit project questions once.
 
+## v2.2 · own-limitations
+
+Prefer explicit author caveats for named methods.
+
 ## Phase 7 — Research job performance
 
 - Persist one paper or section per step. Reuse report sources, batch comparison checks and reserve fallback capacity before sending requests.
