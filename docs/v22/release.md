@@ -5,21 +5,29 @@ Base `9412cdf`. Each pull request targets main independently. Nothing is merged.
 ## Recommended order
 
 1. [#30 Measure cloud search and verification stages](https://github.com/Ak4shR/Citense_Research-Assistant/pull/30)
-2. [#31 Overlap bounded database searches in query order](https://github.com/Ak4shR/Citense_Research-Assistant/pull/31)
-3. [#32 Serve checked answers for the three public project starters](https://github.com/Ak4shR/Citense_Research-Assistant/pull/32)
-4. [#33 Overlap independent rewrite and HyDE calls](https://github.com/Ak4shR/Citense_Research-Assistant/pull/33)
+2. [#40 Search first and progressively show a checked lead](https://github.com/Ak4shR/Citense_Research-Assistant/pull/40) · [Rollout](https://github.com/Ak4shR/Citense_Research-Assistant/blob/fix/answer-latency/docs/answer-latency.md)
+3. [#32 Serve checked answers for public project starters](https://github.com/Ak4shR/Citense_Research-Assistant/pull/32)
+4. [#31 Overlap bounded searches](https://github.com/Ak4shR/Citense_Research-Assistant/pull/31) only if residual fan-out warrants it.
 5. [#34 Prefer explicit author caveats for named methods](https://github.com/Ak4shR/Citense_Research-Assistant/pull/34)
 6. [#35 Separate verified sentences from discarded draft text](https://github.com/Ak4shR/Citense_Research-Assistant/pull/35) · [Screenshots](https://github.com/Ak4shR/Citense_Research-Assistant/tree/02c140658843c78b52c7a5cbbf67b33fcaec7c53/docs/v22/checks)
-7. [#36 Plan the reading workspace in both themes](https://github.com/Ak4shR/Citense_Research-Assistant/pull/36) · [Mockups](https://github.com/Ak4shR/Citense_Research-Assistant/tree/60beb459ce442cb234320fe9d9d5f7a450a942b8/docs/design/reading-room)
+7. [#36 Plan the reading workspace in both themes](https://github.com/Ak4shR/Citense_Research-Assistant/pull/36) · [Mockups](https://github.com/Ak4shR/Citense_Research-Assistant/tree/db4063e224effe6518a8522558ab694856c7e898/docs/design/prism)
 8. [#37 Lead with one source-linked comparison](https://github.com/Ak4shR/Citense_Research-Assistant/pull/37) · [Screenshots](https://github.com/Ak4shR/Citense_Research-Assistant/tree/fdb2c19b548dc1716da006444e9dcaace2ce2f23/docs/v22/landing)
-9. [#38 Bring projects and evidence into one reading workspace](https://github.com/Ak4shR/Citense_Research-Assistant/pull/38) · [Screenshots](https://github.com/Ak4shR/Citense_Research-Assistant/tree/31bd84c3d6e98d41d07ef84665aa6da078e17768/docs/v22/workspace)
+9. [#38 Bring projects and evidence into one reading workspace](https://github.com/Ak4shR/Citense_Research-Assistant/pull/38) · [Screenshots](https://github.com/Ak4shR/Citense_Research-Assistant/tree/d378677cfb705b774b9f8aae14d990d5fc6cc56b/docs/v22/workspace)
 10. [#39 Release evidence and remaining gates](https://github.com/Ak4shR/Citense_Research-Assistant/pull/39)
 
 ## Latency and quality
 
-Production targets remain open. Reconnecting Vercel still returned HTTP 403 on the API runtime logs. No production test traffic, hosted model evaluations or database changes. The 20–40 second reports are user observations. The measurements below exercise the local service with controlled delays, in-memory data and a scripted judge. They cannot predict internet, model or cold-start latency.
+### Production baseline, 21 December
 
-### Ordinary questions
+One operator-supplied ColBERT dataset question took 61,800 ms. Transforms occupied 26,258 ms (42.5%), generation 14,211 ms (23.0%), routing 1,259 ms, reranking 167 ms and local verification 12 ms. The remaining 19,893 ms (32.2%) includes unreported work. The hosted judge runs outside the 12 ms. Database search was not timed individually. API region cle1, database eu-central-1. The observation does not establish provider ranking, a cold-start penalty or p50/p95.
+
+Release #30 in isolation and collect a new sample before #40. Skip #33, which spends both planner calls. On #40, strong interactive retrieval skips both. Weak retrieval waits for initial results before spending one rewrite call. Explicitly cited opening sentences may receive a separate strict judge call during writing. The remainder shares one batch. This may increase judge load. No writer switch or live measurement yet. GitHub and preview build checks passed for #30 and #40. Production log access still returns 403.
+
+On #40 the local Python suite passed 725 tests with five skips, the web suite passed 37 unit and 31 browser tests, and all seven offline gates passed. The quote-mode quality figures below were unchanged. The fake writer can be paused until the first checked callback fires. This verifies event ordering only.
+
+### Historical offline sensitivity tests
+
+The following figures predate the production trace and do not predict deployed latency. They exclude #40.
 
 Twenty serial first-turn requests for the same hybrid retrieval question per branch. Values in each cell are p50 / nearest-rank p95 milliseconds. Each experiment starts from main. The instrumentation column isolates added measurements. Search and planning use their own independent branches. Dashes mean the measurement was unavailable. Changes in an unrelated stage illustrate timing noise. Nested durations overlap.
 
@@ -46,7 +54,7 @@ Twenty serial first-turn requests for the same hybrid retrieval question per bra
 | total | 276.84 / 283.82 | 278.75 / 284.28 | 205.14 / 211.14 | 233.33 / 237.36 |
 | verify | 0.8 / 1.3 | 0.8 / 1.0 | 0.2 / 0.4 | 0.2 / 0.3 |
 
-No follow-up condensation on these first turns. The first private fragment stays private. Checked measures a server event, before persistence, not browser paint. The UI waits for the completed answer. The provider judge remains batched to avoid more calls and inconsistent cross-sentence verdicts. No partial model text, relaxed verification, speculative cache of user content or silent reduction in retrieval depth. Search preserves ordered results with at most three readers and two parallel groups per process. Planning overlaps two existing calls only with an eligible primary and available capacity. Watch concurrent fallback and rate limits on real traffic. Do not add the two savings.
+No follow-up condensation on these first turns. The first private fragment stays private. Checked measures a server event, before persistence, not browser paint. Prior to #40 the UI waited for the completed answer. The provider judge remains batched to avoid more calls and inconsistent cross-sentence verdicts. No partial model text, relaxed verification, speculative cache of user content or silent reduction in retrieval depth. Search preserves ordered results with at most three readers and two parallel groups per process. Planning overlaps two existing calls only with an eligible primary and available capacity. Watch concurrent fallback and rate limits on real traffic. Do not add the two savings.
 
 ### Special cases
 
@@ -78,6 +86,8 @@ Hash embeddings and quotes do not test real model behaviour. Tied ranks varied w
 3. Require first verified paint near 2 s, checked completion p50 ≤5 s and p95 ≤10 s. Inspect provider errors, database load and the share of checked answers. Roll back a concurrency change if saturation or failures increase. Keep re-indexing on hold.
 
 ## Interface
+
+#38 now paints the full desktop rail, including the part of a long page below the initial viewport. The updated screenshots include this correction. The mobile Lighthouse numbers below are from the original workspace run. The second #36 design is a proposal only. Await approval before implementing it.
 
 Local production build, fake API and bundled sample library. Screenshots at 360, 768 and 1280 pixels cover both palettes. The landing comparison uses vetted published scores. Workspace screenshots are test fixtures, not live project data.
 
