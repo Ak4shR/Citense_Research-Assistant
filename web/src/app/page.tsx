@@ -22,6 +22,10 @@ export default function Home() {
     <div className="home">
       <header>
         <Logo />
+        <nav className="home-sections" aria-label="Explore">
+          <a href="#demo">Example library</a>
+          <a href="#privacy">Privacy</a>
+        </nav>
         <nav aria-label="Account">
           <Appearance />
           <Link href="/login">Sign in</Link>
@@ -31,17 +35,17 @@ export default function Home() {
       <main>
         <section className="hero">
           <div>
-            <h1>Compare papers. <br />See the <em>evidence.</em></h1>
-            <p>For students and researchers reading across studies. Compare results, ask questions and follow each citation to the original passage.</p>
+            <h1>Read across papers. <br />See the <em>evidence.</em></h1>
+            <p>Compare results, ask a question and follow each claim back to the exact passage in your library.</p>
             <div className="hero-actions">
               <Link href="/demo">Try the demo <ArrowUpRight size={19} /></Link>
               <Link href="/login?next=/library">Upload a paper</Link>
             </div>
-            <small>Five studies on news summarization · No sign-up</small>
           </div>
           <Specimen />
+          <small>News summarization · Five papers · No sign-up</small>
         </section>
-        <section className="walk">
+        <section className="walk" id="demo">
           <h2>From a score to its source.</h2>
           <p>Explore the same five papers. Select a score to see the published row, or switch to Ask for a cited answer.</p>
           <Edition />
@@ -51,7 +55,7 @@ export default function Home() {
           <article><PanelLeftOpen /><h2>Compare studies</h2><p>Put the methods side by side. Check which experiments share a setup before interpreting the difference.</p></article>
           <article><Quote /><h2>Write a review</h2><p>Trace research connections in the citation map. Export your literature review with the sources attached.</p></article>
         </section>
-        <section className="trust">
+        <section className="trust" id="privacy">
           <div><ShieldCheck /><h2>Know what was checked.</h2></div>
           <div>
             <details open><summary>How are answers verified?</summary>
