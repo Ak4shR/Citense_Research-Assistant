@@ -11,9 +11,9 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar, copy_context
-from contextlib import contextmanager
 from typing import Optional
 
 from ..llm.clients import LLMClient, LLMError, Message, parse_json_response
