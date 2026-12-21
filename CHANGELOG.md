@@ -108,6 +108,10 @@ Avoid redundant project startup requests.
 
 Render the sign-in form before hydration.
 
+## v2.2 · answer-latency
+
+Search before rewriting and stream a verified opening sentence.
+
 ## Phase 1 — Audit
 
 - Reviewed the deployed application and repository at `a3a1737` and ran existing tests against local fakes and PostgreSQL. No application code changed.

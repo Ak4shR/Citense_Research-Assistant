@@ -333,7 +333,20 @@ def delete_paper(paper_id: Id, svc: CloudCitense = Depends(session)) -> dict:
 @app.post("/v1/ask")
 def ask(body: AskIn, svc: CloudCitense = Depends(session)) -> StreamingResponse:
     def work(emit):
-        for ev in svc.ask_stream(body.question, project_id=body.project_id, paper_ids=body.paper_ids,
+        from citense.cloud.service import _slim_answer
+
+        sent = False
+
+        def verified(answer):
+            nonlocal sent
+            if sent:
+                return
+            sent = True
+            preview = _slim_answer(answer)
+            preview["contexts"] = []
+            emit("verified", preview)
+
+        for ev in svc.ask_stream(body.question, on_verified=verified, project_id=body.project_id, paper_ids=body.paper_ids,
                                  conversation_id=body.conversation_id):
             emit(ev["event"], ev["data"])
         return None

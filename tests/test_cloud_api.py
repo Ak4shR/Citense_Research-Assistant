@@ -581,6 +581,24 @@ def test_ask_stream_never_exposes_rejected_draft(world, monkeypatch):
     assert "invented telescope" not in json.dumps(world.me.select("messages"))
 
 
+def test_verified_preview_has_no_private_draft(world, monkeypatch, tmp_path):
+    from tests.test_answer_latency import CLAIM, pipeline
+    paper = world.upload(PDFS[0])
+    svc = world.rt.session(world.token, {"id": world.uid})
+    llm = FakeLLM([CLAIM + " [1]. They visited 999 planets [1].",
+                   '{"claims":[{"claim":1,"verdict":"supported","passages":[1]}]}',
+                   '{"claims":[{"claim":1,"verdict":"unsupported","passages":[]}]}'])
+    svc.pipeline, _ = pipeline(tmp_path, [.9], llm)
+    monkeypatch.setattr(world.rt, "session", lambda *args, **kwargs: svc)
+    response = world.client.post("/v1/ask", headers=world.h(),
+                                 json={"question": "Which collection?", "paper_ids": [paper["id"]]})
+    events = sse(response)
+    assert [e for e, _ in events if e in ("verified", "answer")] == ["verified", "answer"]
+    assert "999" not in response.text and "planets" not in response.text
+    preview = next(d for e, d in events if e == "verified")
+    assert preview["sentences"][0]["supported"] and "raw_answer" not in preview
+
+
 def test_short_research_query_rejected_before_search(world):
     world.upload(PDFS[0])
     r = world.client.post("/v1/ask", headers=world.h(), json={"question": "Q", "project_id": world.project})
