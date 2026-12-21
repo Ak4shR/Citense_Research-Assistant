@@ -6,6 +6,9 @@ and every agent run unchanged on top of it.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
+
 import logging
 import time
 from typing import Callable, Iterable, Optional
@@ -18,6 +21,21 @@ from .models import CloudflareModels, ModelError
 from .supabase import Supabase, vector_literal
 
 log = logging.getLogger(__name__)
+
+
+# At most two requests per process can fan out. Under load the caller
+# executes its own searches serially, without queuing or bypassing RLS.
+_search_slots = BoundedSemaphore(2)
+
+
+def _ordered_searches(search, jobs):
+    if len(jobs) == 1 or not _search_slots.acquire(blocking=False):
+        return [search(job) for job in jobs]
+    try:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            return list(pool.map(search, jobs))
+    finally:
+        _search_slots.release()
 
 
 def blend_weak_ranking(candidates, k):
@@ -71,20 +89,19 @@ class SupabaseRetriever:
         t = time.perf_counter()
         ranked_lists: list[list[str]] = []
         rows: dict[str, dict] = {}
-        for i, q in enumerate(queries):
-            vec = vecs[i] if cfg.mode != "bm25" else None
-            text = q if cfg.mode != "dense" else ""
-            res = self._search(vec, text, ids, n)
-            ranked_lists.append([r["id"] for r in res])
-            for r in res:
-                rows.setdefault(r["id"], r)
-        for j, _ in enumerate(hyde):  # hypothetical answer: semantic side only
-            vec = vecs[len(queries) + j]
-            if vec is not None:
-                res = self._search(vec, "", ids, n)
-                ranked_lists.append([r["id"] for r in res])
-                for r in res:
-                    rows.setdefault(r["id"], r)
+        jobs = [(vecs[i], q if cfg.mode != "dense" else "") for i, q in enumerate(queries)]
+        jobs.extend((v, "") for v in vecs[len(queries):] if v is not None)
+
+        def measured_search(job):
+            started = time.perf_counter()
+            result = self._search(job[0], job[1], ids, n)
+            return result, (time.perf_counter() - started) * 1000
+
+        for index, (result, duration) in enumerate(_ordered_searches(measured_search, jobs), 1):
+            timings[f"search_{index}"] = duration
+            ranked_lists.append([r["id"] for r in result])
+            for row in result:
+                rows.setdefault(row["id"], row)
         timings["search"] = (time.perf_counter() - t) * 1000
         if not rows:
             return RetrievalResult([], timings)
