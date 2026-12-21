@@ -39,6 +39,10 @@ Prefer explicit author caveats for named methods.
 - v2.1 · Pause and resume research jobs at saved checkpoints.
 - Bundle the five editorial demo reports, all 26 comparisons and research notes for offline serving.
 
+## v2.2 · claim-coverage
+
+Reject partial evidence for enumerated claims.
+
 ## v2.2 · verification-summary
 
 Separate verified sentences from discarded draft text.
