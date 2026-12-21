@@ -12,6 +12,8 @@ All results are packed into the Pydantic :class:`GroundedAnswer` model.
 """
 from __future__ import annotations
 
+from .coverage import covered, scaffolding
+
 import re
 from dataclasses import dataclass, field
 
@@ -278,6 +280,8 @@ def check_answer(
         for s, markers in zip(merged, markers_per):
             claim = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", _MARKER_RE.sub("", s)).strip()
             claim = re.sub(r"\s+([.,;:!?])", r"\1", claim)
+            if strict and scaffolding(claim):
+                continue
             if not claim or claim.endswith(":") or (not strict and len(tokenize(claim)) < 3):  # headings, intros, list labels
                 kept.append(s)
                 continue
@@ -318,6 +322,8 @@ def check_answer(
                             and not any(pattern.search(contexts[m - 1].chunk.text) for m in markers)):
                         v["reason"] = "named term missing from retained citations"
                         break
+            if not v["reason"] and not covered(claim, [contexts[m - 1].chunk.text for m in markers]):
+                v["reason"] = "list item missing from cited evidence"
             reason = v["reason"]
             best, best_rc, evidence, ent, con, bad_nums = (v["overlap"], v["rc"], v["evidence"], v["ent"], v["con"],
                                                             v["bad_nums"])
