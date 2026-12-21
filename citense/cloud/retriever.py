@@ -48,7 +48,9 @@ class SupabaseRetriever:
         ids = [str(d) for d in (doc_ids or []) if d and str(d) != "__none__"]
         if not ids:  # the cloud API always searches an explicit set of papers (a project or a selection)
             return RetrievalResult([], timings)
+        t = time.perf_counter()
         docs = self.documents(ids)
+        timings["metadata"] = (time.perf_counter() - t) * 1000
         if year_range:
             lo, hi = year_range
             ids = [d for d in ids if d in docs and (docs[d].year is None or lo <= docs[d].year <= hi)]

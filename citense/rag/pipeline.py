@@ -2,6 +2,8 @@
 -> generate (or stream) -> guardrails -> :class:`GroundedAnswer`."""
 from __future__ import annotations
 
+from ..observability.calls import role
+
 import logging
 import time
 from enum import Enum
@@ -82,6 +84,7 @@ class RAGPipeline:
                                        max_tokens=self.settings.max_tokens)
 
     # ------------------------------------------------------------------ steps
+    @role("condense")
     def condense(self, question: str, history: Optional[list[tuple[str, str]]]) -> str:
         """Rewrite a follow-up ("what about its limitations?") into a standalone query."""
         if not history or self.llm.is_extractive:
@@ -112,7 +115,7 @@ class RAGPipeline:
         timings: dict[str, float] = {}
         t = time.perf_counter()
         search_q = self.condense(q, history)
-        if search_q != q:
+        if history:
             timings["condense"] = (time.perf_counter() - t) * 1000
         use_rw = retrieval_overrides.pop("use_query_rewriting", None)
         use_hyde = retrieval_overrides.pop("use_hyde", None)
@@ -138,6 +141,7 @@ class RAGPipeline:
                 rewrites, hyde = tq.rewrites, [tq.hyde_passage] if tq.hyde_passage else []
                 warnings += tq.warnings
                 sp.outputs = {"rewrites": rewrites, "hyde": bool(hyde)}
+            timings.update(tq.timings)
             timings["query_transform"] = (time.perf_counter() - t) * 1000
         with self.tracer.span("retrieve", "retriever", inputs={"query": search_q, "mode": cfg.mode,
                                                               "top_k": cfg.top_k, "rewrites": rewrites}) as sp:
@@ -248,6 +252,8 @@ class RAGPipeline:
                         if piece is None:
                             continue
                         piece = piece if isinstance(piece, str) else str(piece)
+                        if piece and "generate_first" not in prepared.timings:
+                            prepared.timings["generate_first"] = (time.perf_counter() - t) * 1000
                         pieces.append(piece)
                         if not progress_only:
                             yield piece

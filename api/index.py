@@ -25,7 +25,8 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field  # noqa: E402
 
 from citense.cloud.service import CloudCitense, CloudRuntime, ServiceError, seed_demo  # noqa: E402
-from citense.cloud.timing import RequestTiming, record_event  # noqa: E402
+from citense.observability.calls import collect  # noqa: E402
+from citense.cloud.timing import RequestTiming, record_event, dispatch  # noqa: E402
 
 logging.basicConfig(level=os.environ.get("CITENSE_LOG_LEVEL", "INFO"))
 log = logging.getLogger("citense.api")
@@ -135,21 +136,29 @@ def _stream(events: Iterator[str]) -> StreamingResponse:
 def _job(work: Callable[[Callable[[str, Any], None]], Any], result_event: str = "result",
          heartbeat: float = 10.0) -> StreamingResponse:
     """Run ``work(emit)`` in a thread, streaming whatever it emits, then its result (or a readable error)."""
-    q: "queue.Queue[tuple[str, Any]]" = queue.Queue()
+    q: queue.Queue[tuple[str, Any, float]] = queue.Queue()
+    metrics = dispatch() if result_event == "done" else None
+    submitted = time.perf_counter()
 
     def emit(event: str, data: Any) -> None:
-        q.put((event, data))
+        q.put((event, data, time.perf_counter()))
 
     def run() -> None:
         try:
-            q.put((result_event, work(emit)))
+            started = time.perf_counter()
+            if metrics is not None:
+                metrics["worker_queue_ms"] = round(1000 * (started - submitted), 2)
+            with collect(metrics):
+                emit(result_event, work(emit))
         except ServiceError as e:
-            q.put(("error", {"message": str(e), "status": e.status}))
+            emit("error", {"message": str(e), "status": e.status})
         except Exception:
             log.error("Job failed")
-            q.put(("error", {"message": "Something went wrong on our side. Please try again.", "status": 500}))
+            emit("error", {"message": "Something went wrong on our side. Please try again.", "status": 500})
         finally:
-            q.put(("__end__", None))
+            if metrics is not None:
+                metrics["worker_ms"] = round(1000 * (time.perf_counter() - started), 2)
+            emit("__end__", None)
 
     threading.Thread(target=run, daemon=True).start()
 
@@ -157,12 +166,15 @@ def _job(work: Callable[[Callable[[str, Any], None]], Any], result_event: str = 
         yield ": stream open\n\n"
         while True:
             try:
-                event, data = q.get(timeout=heartbeat)
+                event, data, queued = q.get(timeout=heartbeat)
             except queue.Empty:
                 yield ": keep-alive\n\n"
                 continue
             if event == "__end__":
                 return
+            if metrics is not None:
+                delay = 1000 * (time.perf_counter() - queued)
+                metrics["queue_ms"] = max(metrics.get("queue_ms", 0), round(delay, 2))
             record_event(event, data)
             yield _sse(event, data)
 

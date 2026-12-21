@@ -8,9 +8,12 @@ model instead of a local DeBERTa. If the judge call fails, scoring falls back to
 """
 from __future__ import annotations
 
+from ..observability.calls import role
+
 import logging
 import re
 import threading
+import time
 from contextlib import contextmanager
 from typing import Optional
 
@@ -89,6 +92,7 @@ class JudgedNLI:
             self._local.contexts = None
             self.clear()
 
+    @role("judge")
     def _judge(self, claims, contexts):
         if not claims or not contexts or getattr(self.llm, "is_extractive", False):
             return False
@@ -166,7 +170,9 @@ class JudgedPipeline(RAGPipeline):
         if isinstance(self.nli, JudgedNLI) and getattr(self.nli._local, "contexts", None) is prepared.contexts:
             return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
         if isinstance(self.nli, JudgedNLI):
+            t = time.perf_counter()
             self.nli.judge(raw_answer, prepared.contexts)
+            prepared.timings["judge"] = (time.perf_counter() - t) * 1000
         try:
             return super().finalize(prepared, raw_answer, gen_ms, strict=strict)
         finally:

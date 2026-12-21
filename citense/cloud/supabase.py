@@ -13,6 +13,8 @@ from urllib.parse import quote
 
 import requests
 
+from ..observability import calls
+
 Filter = tuple[str, str, Any]  # (column, operator, value), e.g. ("paper_id", "eq", "...") or ("id", "in", [...])
 
 
@@ -76,15 +78,16 @@ class Supabase:
                     raise SupabaseError(503, "worker deadline reached")
                 timeout = min(timeout, remaining, 5)
             try:
-                r = self.http.request(method, url, params=params, json=json_body, data=data,
-                                      headers=self._headers(headers), timeout=timeout)
+                with calls.database():
+                    r = self.http.request(method, url, params=params, json=json_body, data=data,
+                                          headers=self._headers(headers), timeout=timeout)
             except requests.RequestException as e:
                 if attempt < retries:
-                    time.sleep(0.5 * (attempt + 1))
+                    calls.backoff(time.sleep, 0.5 * (attempt + 1), database=True)
                     continue
                 raise SupabaseError(503, f"database unreachable ({type(e).__name__})") from e
             if r.status_code in (429, 502, 503, 504) and attempt < retries:
-                time.sleep(0.5 * (attempt + 1))
+                calls.backoff(time.sleep, 0.5 * (attempt + 1), database=True)
                 continue
             if r.status_code >= 400:
                 try:

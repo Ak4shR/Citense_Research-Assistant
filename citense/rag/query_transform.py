@@ -13,6 +13,9 @@ falls back to the original question.
 """
 from __future__ import annotations
 
+from ..observability.calls import role
+
+import time
 import logging
 import re
 from dataclasses import dataclass, field
@@ -38,6 +41,7 @@ class TransformedQuery:
     rewrites: list[str] = field(default_factory=list)
     hyde_passage: str = ""
     warnings: list[str] = field(default_factory=list)
+    timings: dict[str, float] = field(default_factory=dict, compare=False)
 
 
 def _clean_queries(raw: list, original: str, n: int) -> list[str]:
@@ -62,6 +66,7 @@ def keyword_query(question: str) -> str:
     return " ".join(dict.fromkeys(toks))
 
 
+@role("rewrite")
 def rewrite_queries(llm: LLMClient, question: str, n: int = 3) -> list[str]:
     if llm.is_extractive:
         kw = keyword_query(question)
@@ -73,6 +78,7 @@ def rewrite_queries(llm: LLMClient, question: str, n: int = 3) -> list[str]:
     return _clean_queries(items, question, n)
 
 
+@role("hyde")
 def hyde_passage(llm: LLMClient, question: str) -> str:
     if llm.is_extractive:
         return ""
@@ -86,15 +92,19 @@ def transform_query(llm: LLMClient, question: str, use_rewriting: bool = True, u
                     n_rewrites: int = 3) -> TransformedQuery:
     tq = TransformedQuery(original=question)
     if use_rewriting:
+        t = time.perf_counter()
         try:
             tq.rewrites = rewrite_queries(llm, question, n_rewrites)
         except (LLMError, ValueError) as e:
             tq.warnings.append("Broader search was skipped for this question.")
             log.info("query rewriting failed")
+        tq.timings["rewrite"] = (time.perf_counter() - t) * 1000
     if use_hyde:
+        t = time.perf_counter()
         try:
             tq.hyde_passage = hyde_passage(llm, question)
         except LLMError as e:
             tq.warnings.append("Broader search was partly skipped for this question.")
             log.info("HyDE failed")
+        tq.timings["hyde"] = (time.perf_counter() - t) * 1000
     return tq

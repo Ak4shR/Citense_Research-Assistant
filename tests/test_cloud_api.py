@@ -828,6 +828,11 @@ def test_request_timings_are_redacted_and_linked_to_the_stream(world, caplog):
     assert ask["request"] == response.headers["x-request-id"]
     assert ask["route"] == "/v1/ask" and ask["status"] == 200
     assert ask["response_ms"] >= 0 and ask["stages_ms"]["route"] >= 0
+    assert {"retrieve_embed", "retrieve_search", "retrieve_metadata",
+            "save", "verify"} <= ask["stages_ms"].keys()
+    assert {"dispatch_ms", "worker_queue_ms", "worker_ms", "send_ms", "queue_ms"} <= ask.keys()
+    assert ask["checked_ms"] <= ask["response_ms"]
+    assert isinstance(ask["first_request"], bool)
     assert unknown["route"] == "unmatched" and unknown["status"] == 404
 
 
@@ -842,3 +847,14 @@ def test_request_record_distinguishes_stream_errors_and_masks_ids(world, caplog)
     assert ask["stream_error"] and ask["status"] == 200
     assert overview["route"] == "/v1/projects/{project_id}/overview"
     assert "stream_error" not in overview and world.project not in json.dumps(overview)
+
+
+def test_ask_summary_only_reports_known_numeric_successes():
+    from scripts.ask_percentiles import summarize
+    r = dict(route="/v1/ask", status=200, stages_ms={"verify": 2, "untrusted": 4, "route": True})
+    assert list(summarize([json.dumps(dict(r, stages_ms={"prepared": 2})),
+                           json.dumps(dict(r, stages_ms={"author_lookup": 4, "verify": 1}))])) == [
+        ("author_lookup", 1, 4, 4), ("prepared", 1, 2, 2), ("verify", 1, 1, 1)]
+    assert list(summarize(["malformed", json.dumps(r), json.dumps(dict(r, stream_error=True)),
+                           json.dumps(dict(r, stages_ms={"verify": 4, "save": 3}))])) == [
+        ("save", 1, 3, 3), ("verify", 2, 3, 4)]

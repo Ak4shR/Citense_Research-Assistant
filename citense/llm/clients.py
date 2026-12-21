@@ -18,6 +18,8 @@ from typing import Any, Iterator, Optional, Protocol
 
 import requests
 
+from ..observability import calls
+
 log = logging.getLogger(__name__)
 
 
@@ -115,6 +117,7 @@ class OpenAICompatibleClient:
                 r = requests.post(f"{self.base_url}/chat/completions", json=payload, headers=self._headers(),
                                   stream=stream, timeout=self.timeout)
             except (requests.ConnectionError, requests.Timeout) as e:
+                calls.failure(0)
                 last = f"Cannot reach {self.base_url} ({type(e).__name__})"
                 # a hung model rarely recovers on retry: give up so the router can try the next provider
                 if attempt == self.max_retries or isinstance(e, requests.ReadTimeout):
@@ -122,6 +125,7 @@ class OpenAICompatibleClient:
             else:
                 if r.status_code < 400:
                     return r
+                calls.failure(r.status_code)
                 body = r.text[:300]
                 if r.status_code in (401, 403):
                     raise LLMError(f"API key rejected by {self.provider_label} ({r.status_code}). "
@@ -140,7 +144,7 @@ class OpenAICompatibleClient:
                 if retry_after.replace(".", "", 1).isdigit():
                     delay = min(float(retry_after), 30.0)
             log.warning("LLM request failed. Retrying in %.1fs", delay)
-            time.sleep(delay)
+            calls.backoff(time.sleep, delay)
             delay = min(delay * 2, 30.0)
         raise LLMError(last or "LLM request failed")
 
@@ -152,6 +156,7 @@ class OpenAICompatibleClient:
         r = self._post(payload)
         try:
             data = r.json()
+            calls.usage(data)
             if "error" in data and not data.get("choices"):
                 raise LLMError(f"API error: {str(data['error'])[:300]}")
             out = _as_text(data["choices"][0]["message"].get("content"))
@@ -193,6 +198,7 @@ class OpenAICompatibleClient:
                     continue
                 if obj.get("error"):
                     raise LLMError(f"API error: {str(obj['error'])[:300]}")
+                calls.usage(obj)
                 choices = obj.get("choices") or [{}]
                 delta = _as_text((choices[0].get("delta") or {}).get("content"))
                 if delta:
@@ -282,7 +288,8 @@ class RouterClient:
         errors = []
         for label, client in self._available():
             try:
-                out = client.generate(messages, temperature=temperature, max_tokens=max_tokens, json_schema=json_schema)
+                with calls.call(label, getattr(client, "model", ""), "completion", client is not self.providers[0][1]):
+                    out = client.generate(messages, temperature=temperature, max_tokens=max_tokens, json_schema=json_schema)
                 self.last_used = label
                 return out
             except LLMError as e:
@@ -296,11 +303,13 @@ class RouterClient:
         for label, client in self._available():
             started = False
             try:
-                for tok in client.stream(messages, temperature=temperature, max_tokens=max_tokens):
-                    if not started:
-                        started = True
-                        self.last_used = label
-                    yield tok
+                with calls.call(label, getattr(client, "model", ""), "writer", client is not self.providers[0][1]):
+                    for tok in client.stream(messages, temperature=temperature, max_tokens=max_tokens):
+                        if not started:
+                            calls.first_fragment()
+                            started = True
+                            self.last_used = label
+                        yield tok
                 return
             except LLMError as e:
                 if started:  # can't silently switch models mid-answer
