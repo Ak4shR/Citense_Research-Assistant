@@ -27,9 +27,11 @@ async function noSeriousA11yIssues(page: Page) {
 
 test("landing page explains the product and its citation example works", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare papers. See the evidence.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Read across papers. See the evidence.");
   await page.getByRole("button", { name: /Nucleus/ }).press("Enter");
   await expect(page.locator("figure mark")).toContainText("23.06");
+  await expect(page.getByRole("button", { name: /Nucleus/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: /Open cited table/ })).toHaveAttribute("href", /151.pdf#page=7/);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("complementary")).toContainText("reconstruct the original text");
   await noSeriousA11yIssues(page);
