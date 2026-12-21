@@ -10,6 +10,10 @@ The runtime omitted the hosted judge from verification and filtered out cloud re
 
 The Self-RAG page break left the subject on page 1. A caption on page 2 supplied a misleading match. Separate interrupted captions, suppress the dangling clause in legacy Ask context and reject clearly mismatched named subjects even after a positive judge verdict. Splitting all captions reduced offline recall@5 to 47.8%, so indexing requires an unfinished relative clause. Full layout reconstruction remains out of scope.
 
+## v2.2 · fast-models
+
+The 73 s trace spent 58.235 s writing and judging. Use separate Groq budgets for fast GPT-OSS 20B writing and planning and GPT-OSS 120B judging. A compact verdict avoids repeating field names. Keep Cloudflare fallback and the existing ZDR opt-in. A shared counter handles concurrent instances that a process timer would miss.
+
 ## v2.2 · concurrent-search
 
 Five independent read RPCs blocked sequentially. Run up to three at a time for at most two requests per process. Fall back to serial reads under contention. Keep the original authorization, query order, failure handling and fusion semantics. A batch RPC would require a migration.

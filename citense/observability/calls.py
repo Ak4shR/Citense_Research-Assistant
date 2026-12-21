@@ -7,7 +7,11 @@ _role = ContextVar("ask_role", default="completion")
 _record = ContextVar("ask_record", default=None)
 _call = ContextVar("provider_attempt", default=None)
 _MODELS = {"@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct",
-           "openai/gpt-oss-120b", "@cf/baai/bge-base-en-v1.5", "@cf/baai/bge-reranker-base"}
+           "openai/gpt-oss-120b", "openai/gpt-oss-20b", "@cf/baai/bge-base-en-v1.5", "@cf/baai/bge-reranker-base"}
+
+
+def current_role():
+    return _role.get()
 
 
 @contextmanager
