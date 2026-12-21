@@ -99,6 +99,10 @@ The renderer put punctuation after the full touch target, creating a visible gap
 - Capture the marketing visuals from working components with the public PDFs. Pair the previous and current local builds on identical browser fixtures, then add a second gallery showing the actual five-paper edition.
 - Keep database access bounded in worker requests. Three failed attempts on the same step require a new quota check before another attempt. Keep the partial results when the check fails.
 
+## v2.2 · source-light-workspace
+
+Keep direct navigation visible on desktop and use the existing compact switcher on phones. A full document rail prevents the background ending mid-page. Paper actions reuse existing report metadata and selection state. No per-row fetches or implicit comparison jobs. Limit blur to the desktop workbar.
+
 ## v2.2 · answer-latency
 
 The 21 December trace spent 26.258 seconds transforming a query. Search first and pay for one short rewrite only if needed. Speculating on every rewrite spends shared quota even on strong hits. Overlap a strict first-claim check with writing, reuse the verdict, then batch remaining claims. This can cost one more judge call. Retain the writer until production comparison data is available.
